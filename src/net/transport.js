@@ -131,17 +131,22 @@ export function hostRoom(onLink, onStatus, want) {
 }
 
 // Client: connect to a room code. Resolves with a Link.
+// Errors carry the broker's type (err.type), so net.js can tell "that room is gone" (peer-unavailable) from "can't reach
+// the broker" (our own network). Test hook __NET_OPTS.fakeRooms: { CODE: 'gone' | 'down' } answers without a broker.
+const brokerErr = (e) => Object.assign(new Error(brokerMsg(e)), { type: e && e.type });
 export function joinRoom(code) {
   let peer = null, cancelled = false;
+  const fake = opts().fakeRooms && opts().fakeRooms[code.trim().toUpperCase()];
+  if (fake) { const p = Promise.reject(brokerErr({ type: fake === 'gone' ? 'peer-unavailable' : 'network' })); p.cancel = () => {}; return p; }
   const p = loadRelay().then(() => new Promise((resolve, reject) => {
     if (cancelled) return reject(new Error('Cancelled.'));
     peer = new Peer(peerOpts());
     const t = setTimeout(() => reject(new Error('No answer from the host. Check the code, and that the host is still in the lobby.')), 25000);
     peer.on('open', () => {
       const conn = peer.connect(PREFIX + code.trim().toUpperCase(), { serialization: 'raw', reliable: true });
-      fromPeerConn(conn).then((L) => { clearTimeout(t); L.peer = peer; resolve(L); }).catch((e) => { clearTimeout(t); reject(new Error(brokerMsg(e))); });
+      fromPeerConn(conn).then((L) => { clearTimeout(t); L.peer = peer; resolve(L); }).catch((e) => { clearTimeout(t); reject(brokerErr(e)); });
     });
-    peer.on('error', (e) => { clearTimeout(t); reject(new Error(brokerMsg(e))); });
+    peer.on('error', (e) => { clearTimeout(t); reject(brokerErr(e)); });
   }));
   p.cancel = () => { cancelled = true; try { peer && peer.destroy(); } catch {} };
   return p;

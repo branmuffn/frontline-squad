@@ -51,6 +51,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `mplate.mjs` — late join into a running match, rejoin keeps score, spectator (follow cam, snapshots, no unit).
 - `mpmodes.mjs [mode]` — multiplayer Gun Game tier-up, Infection turning a joiner, CTF joiner grabbing the flag.
 - `mpmigrate.mjs` — host quits mid-match: succession list, first joiner re-hosts with time, team scores and kills kept.
+- `mpdrop.mjs` — a joiner's own link drops mid-match: it reconnects to the same room instead of taking over (A); when the broker says the room is gone the first in line takes over and keeps the others' scores (B); `ROOM=1` (needs internet) also rejoins over the real room-code broker (C). `FPS_LOOPBACK=1` on the M14.
 - `skins.mjs` — screenshot of skin combinations (/tmp/skins.png).
 - `power.mjs` — B0: quality presets, migration to Balanced, low-power menus (30 renders/s), perf readout, settings UI (/tmp/settings_b0.png).
 - `zsurvive.mjs [secs] [diffs] [map]` — B1: a stand-still pistol 'turret' player per Zombies difficulty: rounds, first death, game over, zombie speed vs your sprint.

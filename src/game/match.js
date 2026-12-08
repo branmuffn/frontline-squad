@@ -280,7 +280,8 @@ export function updateMatch(dt) {
     if (G.deployUntil <= 0) { G.state = 'playing'; play('go', null, { important: true }); hud.center(m.mode === 'survival' ? 'Survive' : 'Go', 0.8); }
     return;
   }
-  if (G.mp && G.mp.live && G.mp.client) { if (m.hook && m.hook.clientUpdate) m.hook.clientUpdate(dt); return; } // the host runs the rules
+  // the host runs the rules (also while a joiner reconnects after a drop, MP-1: it must not end rounds on its own)
+  if (G.mp && G.mp.client && (G.mp.live || G.mp.reconnecting)) { if (m.hook && m.hook.clientUpdate) m.hook.clientUpdate(dt); return; }
   m.elapsed += dt;
   if (m.timed) {
     m.time -= dt;

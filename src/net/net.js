@@ -222,6 +222,25 @@ function rejoin(tries) {
       .catch(() => { if (!S.client) return; if (tries < 5) { S.joined = j; rejoin(tries + 1); } else { status('Lost the host. Press Back, then Join again.', 'warn'); refreshUi(); } });
   }, 1500);
 }
+// lost the host mid-match (MP-1): rejoin the same room code; the host lets us back in with our score (lateJoin). If the
+// broker says the room is gone, the host really left: hand over by the succession list. Can't reach anyone after
+// LIVE_REJOIN.tries: end the match with a message instead of sitting on a frozen map.
+const LIVE_REJOIN = { tries: 8, wait: 1500 };
+function liveRejoin(code, tries, saved) {
+  const sc = S.succ, name = S.name, skin = S.skin, spec = S.spectate, cb = S.cb;
+  S.reconnecting = true; // the match keeps showing, but this page doesn't run the host's rules meanwhile (match.js)
+  status(`Lost the connection to the host. Reconnecting… (${tries}/${LIVE_REJOIN.tries})`, 'warn');
+  if (tries === 1) hud.banner('Connection lost', 'Reconnecting…', 'wave');
+  setTimeout(() => {
+    if (!S.client || S.link || !S.reconnecting) return; // quit meanwhile, or already back
+    joinCode(name, code, skin, spec).then(() => refreshUi()).catch((e) => {
+      if (!S.client || !S.reconnecting) return;
+      if (e && e.type === 'peer-unavailable' && sc && sc.code && G.match) { S.succ = sc; S.reconnecting = false; if (migrate(saved)) return; }
+      if (tries < LIVE_REJOIN.tries) { liveRejoin(code, tries + 1, saved); return; }
+      S.reconnecting = false; S.live = false; clearProxies(); cb.abort('Lost the connection to the host.'); refreshUi();
+    });
+  }, LIVE_REJOIN.wait);
+}
 export async function joinManual(name, invite, skin, spec) {
   leave(true);
   Object.assign(S, { role: 'client', host: false, client: true, name: clean(name), skin: cleanSkin(skin || S.skin), ready: false, spectate: !!spec, slot: undefined, lobby: [], joined: null }); chat.reset();
@@ -237,7 +256,12 @@ function attach(L) {
   L.onclose = () => {
     if (S.link !== L) return; // an old link we already left (re-join, Back): not news
     const was = S.live; status('Disconnected from the host.', 'warn'); S.link = null;
-    if (was && !S.leaving && S.succ && S.succ.code && migrate()) return;
+    // MP-1 (Duet find pass, 2026-12): a link that drops mid-match is often OUR side (phone Wi-Fi, an app switch, the
+    // host's watchdog dropping a silent phone), not the host leaving; a host that quits sends 'closed' first (clientMsg).
+    // So try the same room again first; only when the broker says that room is gone does the next player take over.
+    const room = (S.joined && S.joined.code) || (S.succ && S.succ.cur);
+    if (was && room) { const saved = scoreSnap(); S.live = false; liveRejoin(room, 1, saved); refreshUi(); return; }
+    if (was && S.succ && S.succ.code && migrate()) return;
     if (was) { S.live = false; S.cb.abort('Connection to the host was lost.'); }
     else if (S.client && S.joined) rejoin(1);
     refreshUi();
@@ -257,6 +281,7 @@ export function leave(silent) {
   if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
   clearProxies();
   Object.assign(S, { role: null, host: false, client: false, live: false, joined: null });
+  if (!silent) S.reconnecting = false; // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
   awake(false);
   if (G.mp === S) G.mp = null;
   if (!silent) status('');
@@ -284,12 +309,16 @@ const nextCode = (c) => { c = c || 'ROOMX'; const i = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 function sendSuccession() {
   if (!S.host || !S.live || !S.code) return;
   const order = S.remotes.filter((r) => r.hello && !r.spec).sort((a, b) => a.slot - b.slot).map((r) => r.name);
-  bcast({ t: 'succ', code: nextCode(S.code), order, cfg: S.liveCfg });
+  bcast({ t: 'succ', code: nextCode(S.code), cur: S.code, order, cfg: S.liveCfg }); // cur: the room to try first (MP-1)
 }
-function migrate() {
+// everyone's kills/deaths, taken before a rejoin attempt clears the other players off the map (MP-1)
+function scoreSnap() {
+  const s = {}; for (const u of G.units) if (u.isPlayer || u.human) s[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team };
+  return s;
+}
+function migrate(saved) {
   const sc = S.succ, m = G.match; if (!sc || !m) return false;
-  const keep = { time: m.time, ts: m.teamScores && m.teamScores.slice(), scores: {} };
-  for (const u of G.units) if (u.isPlayer || u.human) keep.scores[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team };
+  const keep = { time: m.time, ts: m.teamScores && m.teamScores.slice(), scores: saved || scoreSnap() };
   const me = S.name, first = sc.order[0] === me, cfg = { ...sc.cfg, hostWatch: false }, skin = S.skin; // the new host was playing: they keep playing
   hud.banner('Host left', first ? 'You are taking over the match…' : `${sc.order[0]} is taking over…`);
   S.live = false; clearProxies();
@@ -301,7 +330,13 @@ function migrate() {
     G.match.time = keep.time; if (keep.ts) G.match.teamScores = keep.ts; G.state = 'playing';
     chat.add('', 'You are now the host. Others are reconnecting…', 'sys');
   } else {
-    let tries = 0; const go = () => { if (S.link || tries++ > 8) return; joinCode(me, sc.code, skin).catch(() => setTimeout(go, 1500)); };
+    // MP-1: not reaching the new host used to leave a frozen map with no message; now the match ends and says why
+    S.reconnecting = true;
+    let tries = 0; const go = () => {
+      if (S.link || !S.reconnecting) return;
+      if (tries++ > 8) { S.reconnecting = false; if (S.client) { clearProxies(); S.cb.abort('Couldn’t reach the new host.'); refreshUi(); } return; }
+      joinCode(me, sc.code, skin).catch(() => setTimeout(go, 1500));
+    };
     setTimeout(go, 1800);
   }
   return true;
@@ -429,7 +464,7 @@ S.onKill = (credited, victim, info) => {
 S.shot = (u, wid, mx, my, mz, ex, ey, ez) => {
   if (!S.live || S.replay) return;
   const rec = [u.id, WIDS.indexOf(wid), r2(mx), r2(my), r2(mz), r2(ex), r2(ey), r2(ez)];
-  if (S.host) S.shots.push(rec); else S.link.sendFast({ t: 'sh', s: rec });
+  if (S.host) S.shots.push(rec); else if (S.link) S.link.sendFast({ t: 'sh', s: rec });
 };
 // host & client: grenades / rockets spawned locally are mirrored on the others
 S.spawnEv = (kind, owner, a, gk) => {
@@ -463,6 +498,9 @@ function hostMsg(r, m) {
       if (m.v !== VER) { r.link.send({ t: 'full', why: 'Version mismatch: both players need the same game file.' }); setTimeout(() => r.link.close(), 500); return; }
       r.name = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
       if (m.b && m.b !== BUILD) { const w = `${clean(m.name)} is on ${m.b}, you are on ${BUILD}. Everyone should reload the same link.`; status(w, 'warn'); r.link.send({ t: 'chat', n: '', m: w, k: 'sys' }); }
+      // MP-1/MP-13: a player coming back after a drop may find their old link still here (the watchdog waits 15 s). If
+      // that one has been silent 3 s+, it's the same person: drop it first, so they return with their score, not as NAME2.
+      { const old = S.remotes.find((x) => x !== r && x.hello && x.name === r.name); if (old && Date.now() - old.link.heard > 3000) { dropRemote(old, 'lost'); old.link.close(); } }
       { let n = 2; const base = r.name; while ([S.name, ...S.remotes.filter((x) => x !== r && x.hello).map((x) => x.name)].includes(r.name)) r.name = (base.slice(0, 12) + n++); }
       r.link.send({ t: 'welcome', slot: r.slot });
       status(`${r.name} ${r.spec ? 'is spectating' : 'joined'}.`, 'ok'); play('pickup');
@@ -580,6 +618,7 @@ function clientMsg(m) {
   }
 }
 function clientStart(m) {
+  S.reconnecting = false; // back in a match (MP-1)
   if (S.link) S.link.send({ t: 'go' });
   if (S.live && m.uid === S.uid && m.late) return; // a re-sent start we already have
   S.uid = m.uid; S.team = m.team; S.seq = m.seq; S.haveClock = false; S.mstr = '';
