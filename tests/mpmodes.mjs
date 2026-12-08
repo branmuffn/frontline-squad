@@ -105,6 +105,9 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     // the joiner revives the host
     await ev(H, () => { const F = window.__frontline, P = F.G.player; P.protectUntil = 0; F.damage(P, 999, null, { weapon: 'claws', melee: true }); });
     await run(20);
+    // the host's "is down" banner names the joiner's own Use key (it said "Hold E" on phones too; GP-2 sweep)
+    const subs = []; for (let i = 0; i < 20 && !subs.some((t) => /revive/.test(t)); i++) { subs.push(await ev(C, () => document.getElementById('bannerSub').textContent)); await run(20); }
+    check('zombies down banner names the key', subs.some((t) => /Hold E next to them to revive/.test(t)) && !subs.some((t) => t.includes('{use}')), subs.slice(-3));
     await ev(C, () => { const F = window.__frontline, G = F.G, h = F.net.session.proxies.get([...F.net.session.proxies.keys()].find((k) => F.net.session.proxies.get(k).name === 'ALPHA')); const P = G.player; P.x = h.x + 1; P.z = h.z; P.y = h.y; });
     await run(20); await E(C, true); await run(240); await E(C, false);
     const d3 = await ev(H, () => { const P = window.__frontline.G.player; return [P.alive, P.downed || 0, P.health]; });

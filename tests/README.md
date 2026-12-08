@@ -26,6 +26,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `prone.mjs [shots]` — prone toggle, height/eye, crawl speed, no sprint, getting up.
 - `vehbots.mjs [secs]` — TDM on Gorge with Vehicles On: bots board, drive, fly, fire; no NaN/errors.
 - `perf.mjs [map] [0|1]` — draw calls, triangles and frame ms in TDM with 9 bots, vehicles off/on (SwiftShader: compare runs, not absolute ms).
+- `pace.mjs` — node only, no browser: the FPS cap holds its number on 60 / 90 / 120 / 144 Hz screens, no cap draws every refresh, auto resolution lowers on a slow stretch and recovers, ignores a long pause, never flaps (PF-1, PF-2).
 - `p5.mjs <mode> <map> [secs]` — quick run of a Phase 5 mode.
 - `mp.mjs <mode> <map> [secs]` — two pages (host + joiner) connected with manual codes: sync, hit/kill claims, hurt, death/respawn, grenades, Zombies buying, FFA/TDM teams, PvP, drop handoff, end + rematch. `SHOT=1` saves /tmp/mp_lobby.png and /tmp/mp_client.png.
   `FPS_LOOPBACK=1` (all `mp*.mjs`) connects the two pages over 127.0.0.1 instead of the LAN address. Use it where a firewall
@@ -50,6 +51,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `mplate.mjs` — late join into a running match, rejoin keeps score, spectator (follow cam, snapshots, no unit).
 - `mpmodes.mjs [mode]` — multiplayer Gun Game tier-up, Infection turning a joiner, CTF joiner grabbing the flag.
 - `mpmigrate.mjs` — host quits mid-match: succession list, first joiner re-hosts with time, team scores and kills kept.
+- `mpdrop.mjs` — a joiner's own link drops mid-match: it reconnects to the same room instead of taking over (A); when the broker says the room is gone the first in line takes over and keeps the others' scores (B); `ROOM=1` (needs internet) also rejoins over the real room-code broker (C). `FPS_LOOPBACK=1` on the M14.
 - `skins.mjs` — screenshot of skin combinations (/tmp/skins.png).
 - `power.mjs` — B0: quality presets, migration to Balanced, low-power menus (30 renders/s), perf readout, settings UI (/tmp/settings_b0.png).
 - `zsurvive.mjs [secs] [diffs] [map]` — B1: a stand-still pistol 'turret' player per Zombies difficulty: rounds, first death, game over, zombie speed vs your sprint.
@@ -85,6 +87,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 Gotchas: set `__frontline.input.freeLook = true` before Deploy; scripted mouse events nudge free-look yaw, so reset yaw before
 firing tests; dispatch key events on `window`; Escape pauses via window keydown; `G.player` is a new object each deploy.
 - `touch.mjs` — phone touch controls: hidden on desktop; on a 915×412 touch screen the stick moves (rim = sprint, half push = slower), right-side drag looks, every button works (fire + slide to aim, aim, reload, crouch/prone, jump, grenade cook/throw, weapon switch, scoreboard, Use only with a prompt, pause/resume without mouse lock), light aim assist slows turning over an enemy, Balanced graphics at 2x sharpness on first start (once, touchV 2), the stick shows SPRINT at the rim, every menu screen keeps its main button on screen and the Loadout button bar stays narrow, portrait shows the rotate message. Finger events reach the page on the next real frame, so the test waits ~35 ms after each.
+- `usehold.mjs` — phone Search & Destroy: on a bomb site the 'Hold Use to plant' hint and the Use button show, a quick tap acts once, holding Use shows 'Planting… N%' and plants, the key is let go on lift (GP-1, GP-2).
 - `phoneui.mjs` — phone back buttons (top-left "‹ Back" on every screen, goes where Done / Leave went, floating Done hidden, Back stays visible when a panel scrolls), phone wording (Tap Streak, no "press B", touch Controls list, no Map editor), phones start a match looking level even after Android's tap mouse-moves; computers unchanged (Done buttons, key texts, mouse look).
 - `phonefit.mjs` — every menu / loading screen at five phone sizes (915×412, 915×356, 915×330, 740×360, 667×320): no control past the screen edge or cut off (scroll lists excepted), no "…" labels, Back on screen, no sideways page scroll. `node tests/phonefit.mjs /tmp/shots` saves a screenshot of each.
 - `menulayout.mjs` — Brian's menu layouts at phone (915×330, 915×412) and computer (1366×768, 1920×1080) sizes: phone main menu in two columns with no scrolling, every Settings tab shows only its page and fits without scrolling (no Key bindings tab or mouse sensitivity on touch), Loadout in three columns with only the choices list scrolling and all 9 slots plus Done on screen.

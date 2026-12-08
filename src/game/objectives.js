@@ -11,7 +11,7 @@ import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 
 const isClient = () => !!(G.mp && G.mp.live && G.mp.client);
-const keyE = () => { const k = G.profile.settings.keys.interact; return k.startsWith('Key') ? k.slice(3) : k; };
+const keyE = () => hud.keyName('interact'); // "E" on a computer, the Use button's name on phones (GP-2, 2026-12)
 const holdingE = (u) => (u.isPlayer ? !!input.keys[G.profile.settings.keys.interact] : u.remote ? !!u.objHold : false);
 const mine = (t) => G.player && t === G.player.team;
 const teamName = (t) => (mine(t) ? 'Your team' : TEAMS[t].name);
@@ -131,6 +131,22 @@ function newRound(first) {
   hud.banner(`Round ${sd.round}`, me ? `Attack: plant the bomb at A or B (hold ${keyE()})` : 'Defend A and B: stop the plant, or defuse', 'wave'); play('wave', null, { important: true });
   hud.scoreChanged();
 }
+// GP-2 (Duet find pass, 2026-12): the plant/defuse hints were written during updateMatch and wiped later in the same
+// frame by the weapon-pickup prompt (worldprops), so nobody saw them, and on phones the Use button (shown only while a
+// prompt is up) stayed hidden at the sites. Joiners never got them at all. sitePrompt() now says it for the host and
+// joiners, and the hook's `prompting` keeps the pickup prompt off the line while S&D has something to say.
+let sdPrompt = '';
+function sitePrompt() {
+  const P = G.player; if (!sd || sd.state !== 'live' || !P || !P.alive) return '';
+  const k = `Hold <kbd>${keyE()}</kbd>`, held = holdingE(P);
+  if (!(bomb && bomb.at)) {
+    if (P.team !== sd.att || !sites.some((z) => inZone(P, z))) return '';
+    return P.plantT ? `Planting… ${Math.round(P.plantT / SND.plant * 100)}%` : isClient() && held ? 'Planting…' : `${k} to plant`;
+  }
+  if (P.team !== 1 - sd.att || Math.hypot(P.x - bomb.x, P.z - bomb.z) >= 1.6) return '';
+  return bomb.def && held ? `Defusing… ${Math.round(bomb.def / SND.defuse * 100)}%` : isClient() && held ? 'Defusing…' : `${k} to defuse`;
+}
+function showSitePrompt() { sdPrompt = sitePrompt(); if (sdPrompt) hud.prompt(sdPrompt); }
 function endRound(winner, why) {
   const m = G.match; if (sd.state === 'over') return;
   sd.state = 'over'; sd.next = G.now + SND.gap; m.teamScores[winner]++;
@@ -141,7 +157,7 @@ function endRound(winner, why) {
 }
 export const snd = {
   setup(m) { disposeZones(sites); clearBomb(); const p = objectivePoints(3); sites = [makeZone(p[2], 'A', SND.r), makeZone(nearestSpawn(p[2].x * 0.5 + p[1].x * 0.5 + 8, p[2].z * 0.5 + p[1].z * 0.5 + 8, [p[2]]), 'B', SND.r)]; sites.forEach(tintZone); sd = { round: 0, att: 0, state: 'live', until: 0, next: 0 }; if (!isClient()) newRound(true); },
-  cleanup() { disposeZones(sites); clearBomb(); },
+  cleanup() { disposeZones(sites); clearBomb(); sdPrompt = ''; },
   holdRespawn() { return true; }, // one life per round
   // attackers start on team 0's side, defenders on team 1's side (so the sites are always in the defenders' half)
   spawnFor(u) {
@@ -150,8 +166,9 @@ export const snd = {
     for (const [x, z, sy] of list) { const y = supportHeight(x, z, 0.2, (sy || 0) + 0.5); if (blocked(x, z, 0.4, y, 1.8)) continue; let s = Math.random() * 3; for (const o of G.units) if (o !== u && o.alive && Math.hypot(o.x - x, o.z - z) < 1.3) s -= 100; if (s > bs) { bs = s; best = { x, y, z }; } }
     if (best) best.yaw = Math.atan2(best.x, best.z); return best;
   },
+  get prompting() { return !!sdPrompt; },
   update(dt) {
-    const m = G.match; if (!sd) return;
+    const m = G.match; sdPrompt = ''; if (!sd) return;
     if (bomb && bomb.mesh) bomb.mesh.led.visible = Math.sin(G.now * (bomb.at ? 8 + 20 * (1 - (bomb.at - G.now) / SND.fuse) : 4)) > 0;
     if (isClient()) return;
     if (sd.state === 'over') { if (G.now > sd.next) { if (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit) return 'end'; newRound(false); } return; }
@@ -160,7 +177,6 @@ export const snd = {
       if (G.now >= bomb.at) { const b = bomb; explode(b.x, b.y + 0.3, b.z, b.planter, 'frag', 2.2); for (const u of G.units) if (u.alive && Math.hypot(u.x - b.x, u.z - b.z) < 9) damage(u, 300, b.planter && b.planter.alive ? b.planter : null, { weapon: 'bomb', explosive: true }); clearBomb(); return endRound(att, 'The bomb went off'); }
       const by = D.find((u) => Math.hypot(u.x - bomb.x, u.z - bomb.z) < 1.6 && (u.brain ? !u.brain.visible : holdingE(u)));
       bomb.def = by ? bomb.def + dt : Math.max(0, bomb.def - dt * 2);
-      if (by && by.isPlayer) hud.prompt(`Defusing… ${Math.round(bomb.def / SND.defuse * 100)}%`);
       if (bomb.def >= SND.defuse) { clearBomb(); return endRound(def, 'Bomb defused'); }
       if (!D.length) return endRound(att, 'Defenders eliminated');
     } else {
@@ -169,7 +185,6 @@ export const snd = {
       for (const u of A) { // plant: hold E inside a site (bots: when nobody's shooting at them)
         const s = sites.find((z) => inZone(u, z)), on = s && (u.brain ? !u.brain.visible : holdingE(u));
         u.plantT = on ? (u.plantT || 0) + dt : 0;
-        if (on && u.isPlayer) hud.prompt(`Planting… ${Math.round(u.plantT / SND.plant * 100)}%`);
         if (u.plantT >= SND.plant) {
           bomb = { x: u.x, y: u.y, z: u.z, at: G.now + SND.fuse, def: 0, planter: u, site: s.name }; bomb.mesh = bombMesh(bomb); u.plantT = 0;
           hud.banner('Bomb planted', `Site ${s.name} · ${SND.fuse} s`, 'wave'); play('radio', null, { important: true }); if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: 'Bomb planted', b: `Site ${s.name}` });
@@ -178,8 +193,7 @@ export const snd = {
       }
     }
     if (!D.length && !(bomb && bomb.at)) return endRound(att, 'Defenders eliminated');
-    const P = G.player; if (P.alive && !bomb && P.team === att && sites.some((z) => inZone(P, z)) && !P.plantT) hud.prompt(`Hold <kbd>${keyE()}</kbd> to plant`);
-    if (P.alive && bomb && bomb.at && P.team === def && Math.hypot(P.x - bomb.x, P.z - bomb.z) < 1.6 && !bomb.def) hud.prompt(`Hold <kbd>${keyE()}</kbd> to defuse`);
+    showSitePrompt();
   },
   interact() { return true; }, // E is the plant/defuse key here (held)
   netHostMsg(u, m) { if (u && m.obj != null) u.objHold = !!m.obj; },
@@ -187,6 +201,7 @@ export const snd = {
     const P = G.player, hold = !!input.keys[G.profile.settings.keys.interact];
     if (hold !== !!P.objSent) { P.objSent = hold; G.mp.send({ t: 'hmsg', obj: hold ? 1 : 0 }); }
     if (bomb && bomb.mesh) bomb.mesh.led.visible = Math.sin(G.now * 10) > 0;
+    showSitePrompt(); // joiners see the hints too (and get the Use button at the sites on phones)
   },
   botGoal(u) {
     if (!sd || sd.state !== 'live') return null;

@@ -15,6 +15,8 @@ export const AUTO_FIRE = { settle: 0.4, radius: 0.45, grow: 0.008, range: 70, sk
   minDmg: 0.6, minDmgPellets: 0.75,
   // buttons: a tap acts on lift, a swipe that starts on a button turns instead (Brian 2026-11-16); hold still to cook a frag
   swipe: 14, nadeHold: 0.3,
+  // Use held still this long (s) = holding E (plant, defuse, revive); a quick tap still acts on lift (GP-1, 2026-12)
+  useHold: 0.3,
   // Tap to fire (Settings, off by default): a quick tap (s) where you turn shoots for tapShot s
   tapFire: 0.25, tapShot: 0.15 };
 export const PHYS = {
