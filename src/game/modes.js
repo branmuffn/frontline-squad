@@ -283,7 +283,7 @@ function goDown(v) {
   v.downed = G.now + 30; v.reviveT = 0; v.health = v.maxHealth || 100;
   if (v.isPlayer) { v.prone = true; v.crouch = false; hud.banner('You’re down!', 'A teammate can revive you · hold on 30 s', 'wave'); play('hurt'); }
   else if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 1 });
-  G.mp.bcast && G.mp.bcast({ t: 'bn', a: `${v.name} is down`, b: 'Hold E next to them to revive' });
+  G.mp.bcast && G.mp.bcast({ t: 'bn', a: `${v.name} is down`, b: 'Hold {use} next to them to revive' }); // each joiner shows its own Use key name (GP-2 sweep)
   if (!v.isPlayer) hud.notice(`${v.name} is down · hold ${keyE()} next to them to revive`);
 }
 function revive(v, by) {

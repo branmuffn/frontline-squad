@@ -607,7 +607,7 @@ function clientMsg(m) {
     case 'deny': if (m.msg) { play('deny'); hud.notice(m.msg); } break;
     case 'pk': if (m.k === 'ammo') { pickupAmmo(); hud.notice('Ammo resupplied'); } else hud.notice(`Medkit +${m.a} HP`); play('pickup'); break;
     case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, m.g || 2); hud.setAmmo(P); } break; }
-    case 'bn': hud.banner(m.a, m.b); if (m.s) play(m.s, null, { important: true }); break;
+    case 'bn': hud.banner(m.a, (m.b || '').replace('{use}', hud.keyName('interact'))); if (m.s) play(m.s, null, { important: true }); break;
     case 'pu': { const H = G.match.hook; if (H && H.netPowerup) H.netPowerup(m); break; }
     case 'end': {
       applyMatch(m.m); S.live = false;
