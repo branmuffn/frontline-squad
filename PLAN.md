@@ -195,3 +195,6 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
 - [x] Bots more human: notice you later far away / off to the side (spot), aim worse right after being hit (flinch),
   free-for-all bots no longer all prefer you (playerBias 8 -> 3 on Normal), snipers aim longer, Normal/Hard/Elite a bit
   slower and less precise; vehicle gunners react first, fire in bursts with pauses, turn slower, spread more when moving.
+
+## 2026-12-08 Duet find pass (High findings; reproduced before fixing)
+- [x] GP-1 + GP-2 phone Search & Destroy: holding Use now plants / defuses (Use acted only when the thumb lifted, so a hold did nothing; a quick tap still acts once on lift; hold delay AUTO_FIRE.useHold 0.3 s). The 'Hold Use to plant / defuse' hint and its progress were wiped every frame, which also hid the Use button on the site; both show now. `tests/usehold.mjs`.

@@ -213,6 +213,7 @@ function release(p) {
     }
   }
   else if (r === 'nade') keyUp('grenade');
+  else if (r === 'use') keyUp('interact'); // a held Use (GP-1) lets go; after a tap the key is already up
   else if (r === 'board') keyUp('scoreboard');
 }
 
@@ -292,6 +293,9 @@ export function touchTick() {
       p.long = true; p.wait = false; keyUp('crouch'); if (!P.prone) tap('prone');
     }
     if (p.wait && p.role === 'nade' && G.realTime - p.t0 > AUTO_FIRE.nadeHold) { p.wait = false; press(p); } // held still: cook
+    // GP-1 (Duet find pass, 2026-12): Use acted only on lift (key down + up at once), so plant / defuse / revive, which
+    // need E held, never started on phones. Held still = E held until the thumb lifts; a quick tap still acts on lift.
+    if (p.wait && p.role === 'use' && G.realTime - p.t0 > AUTO_FIRE.useHold) { p.wait = false; keyDown('interact'); }
   }
   if (G.realTime < ctxT && G.realTime > ctxT - 1) return;
   ctxT = G.realTime + 0.12;
