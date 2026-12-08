@@ -17,6 +17,7 @@ import { startDrill } from './game/modes.js';
 import { startEditor, stopEditor, editorOn, editorKey, editorTick, exportMap } from './game/editor.js';
 import { saveCustom, validCustom } from './world/maps/custommap.js';
 import { perfTick, perfFrameStart, initPower } from './engine/power.js';
+import { makeCap, makeAutoRes } from './engine/pace.js';
 import { initViewmodel, setCamo } from './entities/viewmodel.js';
 import { giveWeapons, spawnPlayer, knifeSlot, updatePlayer, selectSlot, swapLast, cycleWeapon, startReload, grenadePress, grenadeRelease, onJumpPressed, onMouseDown, equipWeapon, refillAmmo, scopeZoom, toggleProne } from './entities/player.js';
 import { updateRockets, rockets } from './entities/projectiles.js';
@@ -126,6 +127,7 @@ function deploy(cfg) {
   initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music);
   setScene(null); stinger('start'); // no music in a match, just the cue
   const veh = G.profile.lobby.vehicles; if (G.mp) G.profile.lobby.vehicles = !!cfg.vehicles; // multiplayer: the host's lobby setting
+  ar.reset(); if (G.dynScale && G.dynScale !== 1) { G.dynScale = 1; resize(); } // PF-1: each match starts sharp again
   startMatch(cfg); syncColliderDebug();
   if (cfg.editor) startEditor();
   G.profile.lobby.vehicles = veh;
@@ -286,16 +288,14 @@ function onKeyUp(code) {
 let prev = performance.now(), fpsAcc = 0, fpsN = 0, menuT = 0;
 // Frame pacing: optional frame-rate cap (Display = the monitor's own rate), and auto resolution that lowers the render
 // scale step by step when the frame rate stays below target in a match, and raises it again when there is headroom.
-let lastDraw = 0, arAcc = 0, arN = 0, arUp = 0;
+// The rules live in engine/pace.js (tests/pace.mjs checks them at 60/90/120/144 Hz; PF-1 + PF-2, Duet find pass 2026-12).
+let lastDraw = 0;
+const capGate = makeCap(), ar = makeAutoRes();
 function autoRes(raw) {
   const s = G.profile.settings;
-  if (!s.autoRes || !isLive()) { arAcc = arN = 0; return; }
-  arAcc += raw; arN++;
-  if (arAcc < 2) return;
-  const fps = arN / arAcc, target = (s.fpsCap || 60) * 0.9; arAcc = arN = 0;
-  const cur = G.dynScale || 1;
-  if (fps < target && cur > 0.55) { G.dynScale = Math.max(0.5, cur - 0.1); arUp = 0; resize(); }
-  else if (fps > target * 1.12 && cur < 1 && ++arUp >= 2) { G.dynScale = Math.min(1, cur + 0.1); arUp = 0; resize(); }
+  if (!s.autoRes || !isLive()) { ar.reset(); return; }
+  const cur = G.dynScale || 1, next = ar.step(raw, s.fpsCap || 0, cur, G.realTime);
+  if (next !== cur) { G.dynScale = next; resize(); }
 }
 function loop(t) {
   requestAnimationFrame(loop);
@@ -304,14 +304,14 @@ function loop(t) {
   const low = !!(st && st.lowMenus && !isLive() && G.state !== 'finale');
   if (low !== !!G.lowPowerFrame) { G.lowPowerFrame = low; G.shadowTick = 0; }
   const cap = low ? (st.fpsCap ? Math.min(30, st.fpsCap) : 30) : st && st.fpsCap;
-  if (cap && lastDraw && t - lastDraw < 1000 / cap - 1.5) return; // frame cap: skip this display refresh
+  if (capGate.skip(t, cap)) return; // frame cap: skip this display refresh
   perfFrameStart();
   if (cap) autoRes((t - lastDraw) / 1000); lastDraw = t;
   const raw = Math.max(0.0001, (t - prev) / 1000), dt = Math.min(0.05, raw); prev = t;
   G.realTime += dt;
   fpsAcc += raw; fpsN++; if (!cap) autoRes(raw);
   if (fpsAcc > 0.5) { G.fps = Math.round(fpsN / fpsAcc); setFps(G.fps); fpsAcc = 0; fpsN = 0; }
-  if (low) arAcc = arN = 0;
+  if (low) ar.reset();
   if (isLive()) {
     G.now += dt;
     updateMatch(dt);

@@ -26,6 +26,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `prone.mjs [shots]` — prone toggle, height/eye, crawl speed, no sprint, getting up.
 - `vehbots.mjs [secs]` — TDM on Gorge with Vehicles On: bots board, drive, fly, fire; no NaN/errors.
 - `perf.mjs [map] [0|1]` — draw calls, triangles and frame ms in TDM with 9 bots, vehicles off/on (SwiftShader: compare runs, not absolute ms).
+- `pace.mjs` — node only, no browser: the FPS cap holds its number on 60 / 90 / 120 / 144 Hz screens, no cap draws every refresh, auto resolution lowers on a slow stretch and recovers, ignores a long pause, never flaps (PF-1, PF-2).
 - `p5.mjs <mode> <map> [secs]` — quick run of a Phase 5 mode.
 - `mp.mjs <mode> <map> [secs]` — two pages (host + joiner) connected with manual codes: sync, hit/kill claims, hurt, death/respawn, grenades, Zombies buying, FFA/TDM teams, PvP, drop handoff, end + rematch. `SHOT=1` saves /tmp/mp_lobby.png and /tmp/mp_client.png.
   `FPS_LOOPBACK=1` (all `mp*.mjs`) connects the two pages over 127.0.0.1 instead of the LAN address. Use it where a firewall
