@@ -23,7 +23,7 @@ import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
-import { vehicles } from '../entities/vehicles.js';
+import { vehicles, exitVehicle } from '../entities/vehicles.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -421,6 +421,7 @@ export function spawnRemote(u, sp, notify = true) {
 }
 function removeRemoteUnit(r) {
   const u = r.unit; r.unit = null;
+  u.alive = false; exitVehicle(u); // a carried CTF flag goes home and the vehicle seat frees up (they key off alive)
   disposeSoldier(u.soldier);
   const i = G.units.indexOf(u); if (i >= 0) G.units.splice(i, 1);
 }

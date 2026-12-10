@@ -1,5 +1,7 @@
 // Vehicles in multiplayer: same vehicles everywhere, joiner boards via the host, drives locally (host follows),
 // seats mirrored, exit, joiner hits on a hull, destruction and respawn mirrored. node tests/mpveh.mjs
+// GP-6 (Duet find pass, 2026-12): a joiner who quits mid-match while driving frees the seat on the host (it used to
+// stay taken by a ghost for the rest of the match).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -101,6 +103,16 @@ await ev(H, (vid) => { const F = window.__frontline, v = F.vehicles.find((q) => 
 await run(30);
 c = await ev(C, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return v && v.alive; }, vid);
 check('respawn mirrored', c === true, c);
+// GP-6: the joiner boards again, then quits the match: the host's driver seat is free again
+await ev(C, (vid) => { const F = window.__frontline, P = F.G.player, v = F.vehicles.find((q) => q.vid === vid); P.x = v.x + 2.6; P.z = v.z; P.y = v.y; P.protectUntil = 1e9; }, vid);
+await run(20);
+await ev(C, () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); });
+await run(20);
+const qa = await ev(H, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return v.seats[0] ? v.seats[0].remote : null; }, vid);
+await ev(C, () => window.__frontline.net.clientQuit());
+await run(20);
+const qb = await ev(H, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return [v.seats.some((q) => q && q.remote), window.__frontline.G.units.some((u) => u.remote)]; }, vid);
+check('GP-6 quitting driver frees the seat', qa === true && !qb[0] && !qb[1], [qa, qb]);
 check('errors', errors.length === 0, errors.slice(0, 6));
 console.log(JSON.stringify(out, null, 1)); console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK');
 process.exitCode = fail.length ? 1 : 0; // exit non-zero on FAIL

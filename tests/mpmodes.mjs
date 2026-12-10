@@ -1,4 +1,5 @@
 // 3d: multiplayer Gun Game (tiers through the host), Infection (joiner turns), CTF (joiner grabs the flag). node tests/mpmodes.mjs [mode]
+// GP-6 (Duet find pass, 2026-12): a CTF joiner who quits while carrying the flag: the flag goes home (it stayed taken).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -123,6 +124,10 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     await run(40);
     const h = await ev(H, (t) => window.__frontline.G.match.hook.netState()[1 - t], team), c = await ev(C, (t) => window.__frontline.G.match.hook.netState()[1 - t], team);
     check('ctf joiner grabs flag', h[0] === 1 && c[0] === 1, [h, c]);
+    await ev(C, () => window.__frontline.net.clientQuit());
+    await run(20);
+    const q = await ev(H, (t) => window.__frontline.G.match.hook.netState()[1 - t], team);
+    check('GP-6 ctf flag goes home when its carrier quits', q[0] === 0 && q[1] === 0, q);
   }
   await H.close(); await C.close();
 }
