@@ -31,7 +31,10 @@ export function trimRelay(list) {
 // the ICE servers for a new connection: Google's STUN only when the relay doesn't bring its own, then the player's own
 // TURN (Settings), then the relay
 export const iceList = (stun, custom, relay) => (hasStun(relay) ? [] : stun).concat(custom ? [custom] : [], relay);
-export const relayServers = () => (Date.now() < until ? RELAY : []); // read when each connection is made
+// /api/turn's `expires` ends the REUSE window (30 min); the login itself lasts 30 min longer (TTL 1 h). So the list is
+// still offered for 25 more minutes while a fresh one is asked for (a room open over 30 min keeps its relay; review fix)
+const STILL_GOOD = 25 * 60e3;
+export const relayServers = () => (Date.now() < until + STILL_GOOD ? RELAY : []); // read when each connection is made
 export function loadRelay(skip, cap = 2500) {
   if (none || Date.now() < until) return Promise.resolve();
   try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now() && Array.isArray(c.iceServers)) { RELAY = trimRelay(c.iceServers); until = c.expires; return Promise.resolve(); } } catch {}

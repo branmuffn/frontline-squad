@@ -107,7 +107,7 @@ export function hostRoom(onLink, onStatus, want) {
     code = want || newCode(); want = null; // a migrating host takes over a known code
     peer = new Peer(PREFIX + code, peerOpts());
     peer.on('open', () => onStatus('ready', code));
-    peer.on('connection', (conn) => fromPeerConn(conn).then(onLink).catch(() => {}));
+    peer.on('connection', (conn) => { loadRelay(); fromPeerConn(conn).then(onLink).catch(() => {}); }); // a room open past the reuse window asks for a fresh relay login (MP-9)
     peer.on('error', (e) => {
       if (dead) return;
       if (e.type === 'unavailable-id') { peer.destroy(); start(); return; }

@@ -114,6 +114,16 @@ const hasTurn = (list) => list.some((s) => [].concat(s.urls).some((u) => /^turns
   check('MP-16: transport.js builds its list with iceList', /iceList\(STUN, customTurn\(\), relayServers\(\)\)/.test(src));
 }
 await sleep(20);
+{ // MP-9 follow-up (review): past the 30 min reuse window the login is still good for 30 min: keep offering it while a
+  // fresh one is asked for, and a host asks again when a new joiner connects
+  store.clear(); asks = 0; answer = () => Promise.resolve(res(200, { ...TURN, expires: Date.now() + 40 }));
+  const M = await fresh(); await M.loadRelay(false, 50); await sleep(80);
+  const kept = hasTurn(M.relayServers());
+  answer = () => Promise.resolve(res(500, {})); await M.loadRelay(false, 50);
+  check('MP-9: past the reuse window the relay is still offered, and asked for again', kept && hasTurn(M.relayServers()) && asks === 2, { kept, asks });
+  const tr = fs.readFileSync(new URL('../src/net/transport.js', import.meta.url), 'utf8');
+  check('MP-9: a host asks for a fresh relay when someone connects', /peer\.on\('connection', \(conn\) => \{ loadRelay\(\);/.test(tr));
+}
 check('MP-7: no uncaught promise errors', unhandled.length === 0, unhandled);
 
 console.log(JSON.stringify(out, null, 1));
