@@ -1,0 +1,48 @@
+// Phone-only CSS and page rules from the Duet find pass (2026-12), checked in the source without a browser:
+//  PH-4 no pinch / double-tap zoom on phones (viewport tag + touch-action), scroll lists still pan.
+// Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const read = (f) => fs.readFileSync(path.join(HERE, '..', f), 'utf8');
+const fails = [], out = {};
+const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
+
+// tiny CSS reader: every rule with its selectors, its @media (or '' at top level) and its declarations
+function parseCss(src) {
+  src = src.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [], stack = [];
+  let buf = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '{') {
+      const head = buf.trim(); buf = '';
+      if (head.startsWith('@')) { stack.push(head); continue; }
+      const end = src.indexOf('}', i); const body = src.slice(i + 1, end); i = end;
+      const decls = {};
+      for (const d of body.split(';')) { const k = d.indexOf(':'); if (k > 0) decls[d.slice(0, k).trim().toLowerCase()] = d.slice(k + 1).trim().replace(/\s+/g, ' '); }
+      rules.push({ media: stack.filter((h) => h.startsWith('@media')).join(' & '), sels: head.split(',').map((s) => s.trim().replace(/\s+/g, ' ')), decls });
+    } else if (c === '}') { stack.pop(); buf = ''; }
+    else buf += c;
+  }
+  return rules;
+}
+const css = parseCss(read('src/styles.css'));
+// the declarations a selector gets from rules that name it exactly (later rules win), in one @media context
+const decl = (sel, media = '') => Object.assign({}, ...css.filter((r) => r.media === media && r.sels.includes(sel)).map((r) => r.decls));
+const html = read('index.html');
+
+// ---- PH-4: pinch zoom ----
+{
+  const vp = (/<meta name="viewport" content="([^"]*)"/.exec(html) || [])[1] || '';
+  check('PH-4 viewport tag: maximum-scale=1, still device width', /maximum-scale=1(\D|$)/.test(vp) && /width=device-width/.test(vp) && /viewport-fit=cover/.test(vp), vp);
+  const ta = decl('body.touch')['touch-action'];
+  check('PH-4 body.touch: pans only (no pinch-zoom, no double-tap zoom)', ta === 'pan-x pan-y', ta);
+  check('PH-4 computers: body / html have no touch-action', !decl('body')['touch-action'] && !decl('html')['touch-action'], decl('body'));
+  const pb = decl('body.touch .panel.fit > .pbody', '@media (max-height: 560px)')['touch-action'];
+  check('PH-4 phone panel bodies still scroll up and down', pb === 'pan-y', pb);
+}
+
+console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');
+process.exitCode = fails.length ? 1 : 0;
