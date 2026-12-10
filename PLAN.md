@@ -241,3 +241,4 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
 - [x] PH-9 Gun card long press: a long press on a Loadout gun picture opened the browser's image menu; on phones the picture now lets the touch through to its card. `tests/phonecss.mjs`.
 - [x] PH-10 (part) Phone menu buttons: the main menu mode and nav buttons were a fixed 34 px, so Firefox's font scaling could spill text out; they are now at least 34 px (same size at normal font sizes). In-match text size left for Brian (design call). `tests/phonecss.mjs`.
 - [x] PH-11 Sticky hover on phones: a tapped button kept its hover look; every :hover rule is now inside @media (hover: hover), so computers with a mouse are unchanged. `tests/phonecss.mjs`.
+- [x] PH-12 Exit full screen font: "font: 600 12px/1 inherit" is invalid, so the rule was dropped and the button used the browser default font; now font: 600 12px/1 var(--font). `tests/phonecss.mjs`.

@@ -5,6 +5,7 @@
 //  PH-9 a long press on a Loadout gun picture doesn't open the browser's image menu.
 //  PH-10 phone main menu buttons have a minimum height, not a fixed one (Firefox font scaling).
 //  PH-11 hover looks only where there is a real hover (computers with a mouse keep them).
+//  PH-12 the Exit full screen button's font rule is valid.
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -109,6 +110,13 @@ const html = read('index.html');
   const all = css.filter((r) => r.sels.some((x) => x.includes(':hover')));
   const loose = all.filter((r) => !/\(hover: hover\)/.test(r.media)).map((r) => r.sels.join(', '));
   check('PH-11 every :hover rule is inside @media (hover: hover)', all.length >= 8 && !loose.length, { n: all.length, loose });
+}
+
+// ---- PH-12: the Exit full screen button's font ----
+{
+  const f = decl('.exit-full').font || '';
+  // "inherit" (or any CSS-wide keyword) can't be mixed into the font shorthand: the browser drops the whole declaration
+  check('PH-12 Exit full screen font is a valid shorthand in the game font', f === '600 12px/1 var(--font)' && !/\b(inherit|initial|unset|revert)\b/.test(f), f);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');
