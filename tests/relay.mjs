@@ -3,6 +3,7 @@
 //  - no relay set up (204) or no answer: hosting still works, quickly, with direct links only
 //  - phone host: a room opens with at most 3 bots (FFA) and says so; a laptop host keeps its 9
 //  - the screen-awake lock is taken while in a room and let go on leaving
+//  - MP-8: the invite status says "copied" only when the clipboard took it, else "Tap the code box and copy it"
 // usage: node tests/relay.mjs
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -66,8 +67,16 @@ async function invite(p) {
 { // relay not set up (204): still hosts, no wait
   const p = await mk(false, 'off');
   await host(p, false);
+  // (http://game.local isn't a secure context, so the page has no clipboard of its own: put a fake one in)
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('Clipboard write was blocked', 'NotAllowedError')) } })); // as Firefox / Safari do
   const a = await invite(p);
   check('no relay set up: invite still made', !!a.inv && p.asks === 1, { asks: p.asks, ms: a.ms });
+  await sleep(100); const said = await p.evaluate(() => document.getElementById('mpStatus').textContent);
+  check('MP-8: clipboard refused: no "copied", says tap the box', !/copied/i.test(said) && /Tap the code box and copy it/.test(said), said);
+  await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.resolve() } }); document.getElementById('mpInviteOut').value = ''; });
+  await invite(p); await sleep(100);
+  const ok = await p.evaluate(() => document.getElementById('mpStatus').textContent);
+  check('MP-8: clipboard took it: "Invite copied"', /^Invite copied/.test(ok), ok);
   await p.ctx.close();
 }
 { // relay service slow: gives up after 2.5 s and connects direct

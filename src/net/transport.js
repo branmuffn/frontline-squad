@@ -1,4 +1,5 @@
 import { encodeSn, encodeSt, decode } from './codec.js';
+import { within, loadRelay as askRelay, relayServers, iceList } from './ice.js';
 // WebRTC transport. Two ways to connect, both ending in a Link (reliable channel + unreliable "fast" channel):
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
@@ -15,29 +16,18 @@ const loSdp = (sdp) => (opts().loopback ? sdp.replace(HOST_CAND, (_, head, addr,
 // carrier-grade NAT, some office/school Wi-Fi) only a TURN relay can forward the traffic. PeerJS's free relay
 // (eu-0/us-0.turn.peerjs.com) was shut down by the PeerJS team (late 2023; the names no longer resolve, checked
 // 2026-11-15). Built-in relay (2026-11-19): the game's own Vercel function /api/turn hands out short-lived Cloudflare TURN
-// logins (api/turn.js). It's fetched once when multiplayer starts, kept for the session, and skipped quietly when it
-// isn't set up or can't be reached (offline file, local dev, tests): then only direct links work, as before.
+// logins (api/turn.js), asked for in ice.js when multiplayer starts and kept for the session. It's skipped quietly when
+// it isn't set up or can't be reached (offline file, local dev, tests): then only direct links work, as before. A slow
+// answer no longer means no relay for the whole session (MP-9): rooms wait at most 2.5 s, and connections made after
+// the answer comes in use it (the ICE servers are read per connection).
 const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-let RELAY = [];
-let relayAsk = null;
-export function loadRelay() {
-  if (relayAsk) return relayAsk;
-  const KEY = 'frontline_relay_v1';
-  try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now()) { RELAY = c.iceServers; return (relayAsk = Promise.resolve()); } } catch {}
-  if (opts().nostun || !/^https?:$/.test(location.protocol)) return (relayAsk = Promise.resolve());
-  const ask = fetch('/api/turn', { signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined })
-    .then((r) => (r.status === 200 ? r.json() : null))
-    .then((j) => { if (j && Array.isArray(j.iceServers)) { RELAY = j.iceServers; try { sessionStorage.setItem(KEY, JSON.stringify(j)); } catch {} } })
-    .catch(() => {});
-  // never hold up a room for more than 2.5 s: if the relay is slow, connect without it
-  relayAsk = Promise.race([ask, new Promise((r) => setTimeout(r, 2500))]);
-  return relayAsk;
-}
+export const loadRelay = () => askRelay(opts().nostun || !/^https?:$/.test(location.protocol));
 export function customTurn() {
   try { const t = (JSON.parse(localStorage.getItem('frontline_mp_v1')) || {}).turn; if (t && /^turns?:/.test(t.url || '')) return { urls: t.url.trim(), username: (t.user || '').trim(), credential: (t.pass || '').trim() }; } catch {}
   return null;
 }
-export const iceServers = () => { if (opts().nostun) return []; const c = customTurn(); return STUN.concat(c ? [c] : [], RELAY); };
+// MP-16: with the relay there, its own STUN does Google's job: fewer addresses (Firefox warns at 5+, gathers slower)
+export const iceServers = () => (opts().nostun ? [] : iceList(STUN, customTurn(), relayServers()));
 // 'direct' or 'relay' once a link is up (shown next to the player's ping)
 export async function routeOf(pc) {
   try {
@@ -55,7 +45,7 @@ export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random(
 const FAST = { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 };
 
 function peerOpts() {
-  const o = { config: { iceServers: iceServers() }, debug: 0 };
+  const o = { config: { get iceServers() { return iceServers(); } }, debug: 0 }; // PeerJS reads this for each new connection (MP-9)
   const s = opts().signal;
   if (s) { const [host, port] = s.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false, key: 'peerjs' }); }
   return o;
@@ -87,7 +77,7 @@ export class Link {
 
 function fromPeerConn(conn) {
   return new Promise((resolve, reject) => {
-    // The broker found the other device but no network route opened between them (no relay, see RELAY above).
+    // The broker found the other device but no network route opened between them (no relay, see the relay notes above).
     const t = setTimeout(() => reject(new Error(NO_ROUTE)), 20000);
     conn.on('open', () => {
       clearTimeout(t);
@@ -117,7 +107,7 @@ export function hostRoom(onLink, onStatus, want) {
     code = want || newCode(); want = null; // a migrating host takes over a known code
     peer = new Peer(PREFIX + code, peerOpts());
     peer.on('open', () => onStatus('ready', code));
-    peer.on('connection', (conn) => fromPeerConn(conn).then(onLink).catch(() => {}));
+    peer.on('connection', (conn) => { loadRelay(); fromPeerConn(conn).then(onLink).catch(() => {}); }); // a room open past the reuse window asks for a fresh relay login (MP-9)
     peer.on('error', (e) => {
       if (dead) return;
       if (e.type === 'unavailable-id') { peer.destroy(); start(); return; }
@@ -184,13 +174,20 @@ function rawPair() {
   const L = new Link((s) => rel.send(s), () => rel.readyState === 'open', pc, fast);
   rel.onmessage = (e) => L._recv(e.data);
   rel.onclose = () => L._end();
-  const opened = new Promise((res, rej) => { rel.onopen = () => res(L); setTimeout(() => rej(new Error('Couldn’t connect. Make a fresh code and try again.')), 30000); });
-  return { pc, L, opened };
+  const up = new Promise((res) => { rel.onopen = () => res(L); });
+  // MP-7: the wait starts when asked (the host's Accept, the joiner's finished reply), not when the code was made, so a
+  // code that sat in a chat app for a minute still works; a link that misses it is closed (no half-connected player).
+  let wait = null, quit = false;
+  const opened = (ms) => wait || (wait = within(up, ms, 'Couldn’t connect. Make a fresh code and try again.', () => { try { pc.close(); } catch {} })
+    .catch((e) => { if (quit) return new Promise(() => {}); throw e; })); // closed on purpose (Back, a fresh code): no error later
+  const stop = () => { quit = true; try { pc.close(); } catch {} };
+  return { pc, L, opened, stop };
 }
+const ACCEPT_WAIT = 30000, REPLY_WAIT = 5 * 60000; // host: from Accept; joiner: the host may take minutes to paste the reply
 // Host side: make an invite code; accept(replyCode) resolves with the Link.
 export async function manualInvite() {
   await loadRelay();
-  const { pc, opened } = rawPair();
+  const { pc, opened, stop } = rawPair();
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc);
   const code = await pack({ k: 'o', sdp: loSdp(pc.localDescription.sdp) });
@@ -198,19 +195,20 @@ export async function manualInvite() {
     code,
     async accept(reply) {
       const r = await unpack(reply); if (r.k !== 'a') throw new Error('Paste the REPLY code from your friend here.');
+      if (pc.signalingState === 'closed') throw new Error('That invite code has run out. Make a fresh one.');
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
-      return opened;
+      return opened(ACCEPT_WAIT);
     },
-    close() { try { pc.close(); } catch {} },
+    close: stop,
   };
 }
 // Joiner side: take the invite code, return a reply code plus a promise of the Link.
 export async function manualReply(invite) {
   const r = await unpack(invite); if (r.k !== 'o') throw new Error('Paste the INVITE code from the host here.');
   await loadRelay();
-  const { pc, opened } = rawPair();
+  const { pc, opened, stop } = rawPair();
   await pc.setRemoteDescription({ type: 'offer', sdp: r.sdp });
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc);
-  return { code: await pack({ k: 'a', sdp: loSdp(pc.localDescription.sdp) }), link: opened, close() { try { pc.close(); } catch {} } };
+  return { code: await pack({ k: 'a', sdp: loSdp(pc.localDescription.sdp) }), link: opened(REPLY_WAIT), close: stop };
 }

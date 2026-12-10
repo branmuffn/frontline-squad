@@ -1,5 +1,6 @@
 // X2: walk into and out of the Gorge boxcars (and other doorways) with real input; flag stalls and height jitter.
 // node tests/doorways.mjs
+// GP-14 (Duet find pass, 2026-12): a door you closed is back to its map state in the next match on the same map.
 import { open } from './harness.mjs';
 const { browser, page, errors } = await open({ w: 320, h: 240 });
 const res = await page.evaluate(() => {
@@ -41,11 +42,21 @@ const res = await page.evaluate(() => {
   // a bot walking into a closed door opens it
   toggle: { const D2 = doors.find((d) => d.x === -4.5 && d.z < 0); D2.target = 0; D2.t01 = 0; window.__step(1);
     const b = G.spawnBot({ name: 'DOOR', team: 1, weapon: 'm4' }); b.x = -4.5; b.z = -2.05; b.y = 8; b.moveSpeed = 2; window.__step(2);
-    out.push({ label: 'bot opens door', opened: D2.target === 1 }); }
+    out.push({ label: 'bot opens door', opened: D2.target === 1 });
+    G.removeBot(b); } // 2026-12-10: gone before GP-14 below, or it walks into the door it stands by and opens it again
   out.push({ label: 'doors', count: doors.length, closed, blockedByDoor, rayStops, reopened });
+  // GP-14: flip every door away from its map state, play again on Gorge: all back (the map is cached between matches)
+  for (const d of doors) { d.target = d.open ? 0 : 1; } window.__step(90);
+  const flipped = doors.every((d) => d.t01 === (d.open ? 0 : 1));
+  F.deploy({ mode: 'sandbox', map: 'gorge', difficulty: 'normal', count: 0 }); window.__step(5);
+  const same = G.world.doors === doors, back = G.world.doors.every((d) => d.t01 === (d.open ? 1 : 0) && d.target === d.t01 && Math.abs(d.dyn.x - (d.x + d.slide * d.t01)) < 1e-6);
+  out.push({ label: 'GP-14 doors reset on replay', flipped, same, back });
+  if (!(flipped && back)) window.__gp14fail = true;
   return out;
 });
 for (const r of res) console.log(JSON.stringify(r));
 console.log('ERRORS', errors.length, errors.slice(0, 2));
-process.exitCode = errors.length ? 1 : 0; // exit non-zero on FAIL
+const gp14 = await page.evaluate(() => !window.__gp14fail);
+console.log(gp14 ? 'GP-14 ok' : 'GP-14 FAIL');
+process.exitCode = errors.length || !gp14 ? 1 : 0; // exit non-zero on FAIL
 await browser.close();

@@ -92,6 +92,7 @@ export function startMatch(cfg) {
   if (m.hook && m.hook.setup) m.hook.setup(m, cfg);
   if (m.warmup) setTimeout(() => { if (G.match === m && !m.ended) hud.banner('Warm-up', 'Free for all · no score, no XP · the host starts the real match', 'wave'); }, 2500);
   const remotes = rt.length ? G.mp.makeRemoteUnits(cfg.mode) : [];
+  if (m.hook && m.hook.start) m.hook.start(m, cfg);
   resetPickups(); resetStreaks(); resetGear(); clearGrenades(); clearRockets(); clearFx(); resetWorldProps();
   const s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); hookSpawn(P);
   for (const u of remotes) G.mp.spawnRemote(u, pickSpawn(u), false);
@@ -182,6 +183,8 @@ export function pickSpawn(u, opts = {}) {
   return best;
 }
 
+// a delayed end must not end the next match (Esc -> Restart within the delay)
+const endLater = (m, reason, ms) => setTimeout(() => { if (G.match === m) endMatch(reason); }, ms);
 export function onKill(credited, victim, info) {
   const m = G.match; if (!m || m.ended) return;
   m.killsTotal++;
@@ -193,7 +196,7 @@ export function onKill(credited, victim, info) {
     G.state = 'dead';
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { setTimeout(() => endMatch('time'), 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
     }
     victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     hud.showDeath(credited, info, victim.respawnAt);
@@ -201,7 +204,7 @@ export function onKill(credited, victim, info) {
   } else if (victim.remote) { // another human player (multiplayer host)
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { setTimeout(() => endMatch('time'), 1600); victim.respawnAt = -1; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); victim.respawnAt = -1; }
       else victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     } else victim.respawnAt = G.now + 3;
   } else {
@@ -209,7 +212,7 @@ export function onKill(credited, victim, info) {
     if (m.mode === 'survival') m.alive = Math.max(0, (m.alive || 0) - 1);
   }
   if (m.hook && m.hook.holdRespawn && m.hook.holdRespawn(victim)) { victim.respawnAt = 1e9; if (victim.isPlayer) hud.waitRound(); } // one life per round
-  if (hookEnd === 'end') { setTimeout(() => endMatch('limit'), 300); hud.scoreChanged(); return; }
+  if (hookEnd === 'end') { endLater(m, 'limit', 300); hud.scoreChanged(); return; }
   if (m.mode === 'ffa' && credited && credited.kills >= m.scoreLimit) endMatch('limit');
   if (m.mode === 'tdm' && (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit)) endMatch('limit');
   hud.scoreChanged();
@@ -249,11 +252,12 @@ function updateSurvival() {
   const m = G.match;
   if (m.waveState === 'none') { startWave(1); return; }
   // remove corpses after their fall animation
+  let alive = 0; // counted here: no new array every frame (PF-4)
   for (let i = G.bots.length - 1; i >= 0; i--) {
     const b = G.bots[i];
-    if (!b.alive && G.now > b.respawnAt + 0.8) { disposeBot(b); G.bots.splice(i, 1); G.units.splice(G.units.indexOf(b), 1); }
+    if (b.alive) alive++;
+    else if (G.now > b.respawnAt + 0.8) { disposeBot(b); G.bots.splice(i, 1); G.units.splice(G.units.indexOf(b), 1); }
   }
-  const alive = G.bots.filter((b) => b.alive).length;
   if (m.waveState === 'fighting') {
     const cap = Math.min(4 + Math.floor(m.wave / 2), 9);
     if (m.toSpawn > 0 && alive < cap && G.now >= m.nextSpawnAt) { spawnSurvivor(); m.nextSpawnAt = G.now + rand(0.8, 1.6); }
@@ -340,6 +344,8 @@ function finishEnd(reason) {
     result = mine > theirs ? 'victory' : mine < theirs ? 'defeat' : 'draw';
     title = result === 'victory' ? 'Victory' : result === 'defeat' ? 'Defeat' : 'Draw';
     detail = `${TEAMS[0].name} ${a}  :  ${b} ${TEAMS[1].name}`;
+  } else if (m.mode === 'sandbox') { // only its timer ends it: no winner, nothing counts
+    result = 'draw'; title = 'Time\u2019s up'; detail = 'Sandbox match over. Nothing here counts toward XP or Career.';
   } else {
     result = 'survival'; title = 'Overrun';
     detail = `You held out until wave ${m.wave} with ${m.points.toLocaleString()} points.`;

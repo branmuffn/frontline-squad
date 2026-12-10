@@ -10,6 +10,7 @@ import { explode } from './grenades.js';
 import { play } from '../engine/audio.js';
 import { tracer, enemyFlash, impact } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject } from '../engine/dispose.js';
 
 export const streakState = { ready: [], uavUntil: 0, jamUntil: 0, shells: [], sentries: [], crates: [], choppers: [], gunships: [] };
 // kill counts: the match's (host's in multiplayer) or your own; picks: yours (bots and unknown joiners use the defaults)
@@ -68,8 +69,8 @@ export function remoteStreak(u, n) {
 export function resetStreaks() {
   streakState.ready.length = 0; streakState.uavUntil = 0; streakState.jamUntil = 0; streakState.shells.length = 0;
   for (const c of streakState.crates) G.scene.remove(c.mesh); streakState.crates.length = 0;
-  for (const c of streakState.choppers) G.scene.remove(c.m.root); streakState.choppers.length = 0; streakState.gunships.length = 0;
-  for (const s of streakState.sentries) G.scene.remove(s.mesh);
+  for (const c of streakState.choppers) freeChopper(c); streakState.choppers.length = 0; streakState.gunships.length = 0;
+  for (const s of streakState.sentries) disposeObject(s.mesh); // PF-3: free GPU memory too
   streakState.sentries.length = 0;
   hud.setStreaks(0, streakState.ready);
 }
@@ -197,7 +198,7 @@ export function updateStreaks(dt) {
   }
 }
 
-function explodeSentry(s) { G.scene.remove(s.mesh); play('radio', { x: s.x, y: s.y, z: s.z }); }
+function explodeSentry(s) { disposeObject(s.mesh); play('radio', { x: s.x, y: s.y, z: s.z }); }
 
 // ---------- bots earn and use the same rewards ----------
 export function botStreak(u, n) {
@@ -276,9 +277,11 @@ function newChopper(owner, key) {
   streakState.choppers.push(c); return c;
 }
 function callChopper(owner) { const c = newChopper(owner); const b = G.world.bounds; c.cx = (b.minX + b.maxX) / 2; c.cz = (b.minZ + b.maxZ) / 2; c.R = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) * 0.3; c.ang = Math.atan2(owner.z - c.cz, owner.x - c.cx); }
+// PF-3: the hull, rotor, tail, gun and canopy use the vehicles' shared models (left alone); the rotor disc and shadow are its own
+const freeChopper = (c) => { disposeObject(c.m.root); disposeObject(c.m.blob); };
 function chopperDown(c, boom) {
   const i = streakState.choppers.indexOf(c); if (i >= 0) streakState.choppers.splice(i, 1);
-  G.scene.remove(c.m.root); if (c.m.engine) c.m.engine = null;
+  freeChopper(c); if (c.m.engine) c.m.engine = null;
   if (boom) { explode(c.x, c.y, c.z, null, 'mortar'); hud.notice('Attack chopper down'); }
   const m = host(); if (m && !c.ghost) m.bcast({ t: 'chp', k: c.key, x: boom ? 2 : 1 });
 }

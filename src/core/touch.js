@@ -37,7 +37,7 @@ const BUTTONS = [ // [role, label, class]
 ];
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-let opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
+let portraitQ = null, opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
 const btn = {};
 const ptrs = new Map(); // pointerId -> { role, el, x, y, cx, cy, t0, long }
 const cls = (el, c, on) => { if (el) el.classList.toggle(c, !!on); };
@@ -57,6 +57,7 @@ function setKey(action, on) { const c = binding(action); if (c) input.keys[c] = 
 
 export function initTouch(o) {
   opts = o;
+  portraitQ = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
   root = document.createElement('div');
   root.id = 'touchUI'; root.setAttribute('aria-hidden', 'true');
   root.innerHTML = '<div class="t-zone t-left" data-t="move"></div><div class="t-zone t-right" data-t="look"></div>'
@@ -75,8 +76,13 @@ export function initTouch(o) {
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
-  root.addEventListener('pointercancel', onUp);
+  root.addEventListener('pointercancel', onCancel);
   root.addEventListener('contextmenu', (e) => e.preventDefault());
+  // PH-1 (Duet find pass, 2026-12): the end-of-match replay isn't live play, so the controls (and their banner tap) are
+  // hidden and a tap reached only the canvas, which ignores replays. Its "Tap to skip" banner gets its own tap here.
+  window.addEventListener('pointerdown', (e) => {
+    if (input.touch && !playing && G.state === 'finale' && onKillcamBanner(e.clientX, e.clientY)) skipKillcam();
+  }, true);
   setTouch(wantTouch());
 }
 
@@ -87,12 +93,16 @@ export function setTouch(on) {
 }
 
 // Full screen + landscape where the browser allows it (Android Chrome); iPhone Safari plays in the normal window.
+// PH-2 (Duet find pass, 2026-12): browsers only allow it during a tap, so it is asked from the taps that lead into a match
+// (Deploy, Join, Watch, Ready, Resume); a joiner's match starts from a network message, where asking would only be refused
+// (Firefox logs that), so it isn't asked without a fresh tap.
 export function goFullscreen() {
   if (!input.touch) return;
   const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } };
   try {
     const d = document.documentElement;
     if (document.fullscreenElement || !d.requestFullscreen) { lock(); return; }
+    if (navigator.userActivation && !navigator.userActivation.isActive) return; // no tap just now: it would be refused
     const p = d.requestFullscreen({ navigationUI: 'hide' });
     if (p && p.then) p.then(lock, () => {});
   } catch (e) { /* needs a tap first, or not supported */ }
@@ -140,9 +150,10 @@ function onUp(e) {
   if (!p) return;
   ptrs.delete(e.pointerId);
   p.el.classList.remove('down');
-  if (p.wait) { p.wait = false; press(p); } // a tap: act now
-  release(p);
   const P = G.player;
+  // a tap: act now, if you're still alive and playing (PH-7: a button held through death used to act afterwards)
+  if (p.wait) { p.wait = false; if (P && P.alive && G.state === 'playing' && !killcamActive()) press(p); }
+  release(p);
   // double tap to fire (Brian, 2026-11-19): the second of two quick taps shoots
   const quick = p.role === 'look' && (p.moved || 0) < AUTO_FIRE.swipe && G.realTime - p.t0 < AUTO_FIRE.tapFire;
   let dbl = false;
@@ -151,6 +162,17 @@ function onUp(e) {
     && P && P.alive && !P.vehicle && G.state === 'playing' && !G.spectating && !killcamActive()) {
     tapShotUntil = G.realTime + AUTO_FIRE.tapShot; input.fire = true; input.h.onMouseDown(0);
   }
+}
+
+// PH-7 (Duet find pass, 2026-12): a cancelled touch (Android's edge Back, a notification pull) only lets go. It went to the
+// lift handler, so it acted as a tap: a held Reload, Jump, Grenade or Use fired, a quick look tap shot, Crouch toggled.
+function onCancel(e) {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  ptrs.delete(e.pointerId);
+  p.el.classList.remove('down');
+  p.wait = false;
+  release(p, true);
 }
 
 let lastTapAt = -9;
@@ -197,17 +219,17 @@ function press(p) {
   else if (r === 'turn') { if (P && P.alive && !P.vehicle) turnLeft = Math.PI; }
 }
 
-function release(p) {
+function release(p, cancel) {
   const r = p.role, P = G.player;
   if (r === 'move') {
     input.moveX = input.moveY = 0;
     for (const a of ['forward', 'back', 'left', 'right', 'sprint']) setKey(a, false);
     stick.classList.remove('sprint'); knob.style.transform = '';
-  } else if (r === 'fire') { if (![...ptrs.values()].some((q) => q.role === 'fire')) input.fire = false; }
+  } else if (r === 'fire') { if (!fireHeld()) input.fire = false; }
   else if (r === 'jump') keyUp('jump');
   else if (r === 'crouch') {
     if (P && P.vehicle) keyUp('crouch');
-    else if (!p.long && P && P.alive) { // tap: crouch on / off (or stand up from prone)
+    else if (!cancel && !p.dropped && !p.long && P && P.alive) { // tap: crouch on / off (or stand up from prone)
       if (P.prone) tap('prone');
       else if (input.keys[binding('crouch')]) keyUp('crouch'); else keyDown('crouch');
     }
@@ -254,9 +276,11 @@ export function autoReach(w) {
   const [f0, f1, mn] = w.falloff, want = (w.pellets || 1) > 1 ? F.minDmgPellets : F.minDmg;
   return Math.min(F.range, mn >= want ? f1 : f0 + (f1 - f0) * (1 - want) / (1 - mn));
 }
+// a thumb is on Fire (no array copy: this runs every frame; PF-4)
+function fireHeld() { for (const q of ptrs.values()) if (q.role === 'fire') return true; return false; }
 function autoFire(P, alive) {
   const s = G.profile.settings, w = alive && P.weapons ? WEAPONS[P.weapons[P.slot]] : null;
-  const manual = [...ptrs.values()].some((q) => q.role === 'fire');
+  const manual = fireHeld();
   const reach = w ? autoReach(w) : 0;
   // Brian (2026-11-16): never auto-fire through a scope (the Mk 14 / Barrett kick threw his aim off every shot); you
   // fire scoped shots yourself. Unzoomed it still helps. Semi-auto guns also wait for the last kick to settle, so
@@ -277,6 +301,9 @@ export function touchTick() {
   const live = isLive() && !G.netPaused;
   if (live !== playing) { playing = live; document.body.classList.toggle('t-play', live); if (!live) { releaseAll(); hideQuick(); } }
   if (!live) return;
+  // PH-3 (Duet find pass, 2026-12): held upright, the "turn your phone sideways" cover hides the game, so a solo match
+  // pauses behind it (bots used to keep shooting). Multiplayer has no pause; it goes on, as with the menu open.
+  if (portraitQ && portraitQ.matches && !(G.mp && G.mp.live)) { opts.onPause(); return; }
   const P = G.player, alive = !!(P && P.alive) && !G.spectating && (G.state === 'playing' || G.state === 'deploy');
   if (P && P !== lastP) { // a new match (or respawn): the sprint tip shows for the first few matches on this device
     lastP = P; const s = G.profile.settings;
@@ -286,9 +313,10 @@ export function touchTick() {
   cls(tip, 'show', alive && G.realTime < tipUntil);
   const now = G.realTime, dt = Math.min(0.05, Math.max(0, now - (lastTick || now))); lastTick = now;
   if (turnLeft > 0 && alive && !P.vehicle) { const st = Math.min(turnLeft, dt * Math.PI / AUTO_FIRE.turn); P.yaw += st; turnLeft -= st; } else turnLeft = 0;
-  if (tapShotUntil && G.realTime > tapShotUntil) { tapShotUntil = 0; if (!autoOn && ![...ptrs.values()].some((q) => q.role === 'fire')) input.fire = false; }
+  if (tapShotUntil && G.realTime > tapShotUntil) { tapShotUntil = 0; if (!autoOn && !fireHeld()) input.fire = false; }
   autoFire(P, alive);
   for (const p of ptrs.values()) {
+    if (p.wait && !alive) { p.wait = false; p.dropped = true; } // PH-7: died holding a button: its tap is dropped (it acted on lift, even after respawning)
     if (p.role === 'crouch' && !p.long && alive && !P.vehicle && G.realTime - p.t0 > LONG) {
       p.long = true; p.wait = false; keyUp('crouch'); if (!P.prone) tap('prone');
     }

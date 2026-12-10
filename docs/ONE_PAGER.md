@@ -33,7 +33,7 @@ https://frontlinesquad.vercel.app (or open the file directly). All art, audio an
   2 m nav grid drives bot A* (on a **Web Worker** in the browser).
 - **Build:** `scripts/build-standalone.mjs` (esbuild + inlining) → `dist-standalone/frontline_solo_ops.html`;
   `scripts/site.sh` → `site/index.html`, which Vercel builds and deploys on every push (`vercel.json`).
-- **Quality loop:** 67 headless-Chromium test scripts (every mode × map, multiplayer with 2–16 pages, screens fit at
+- **Quality loop:** 80+ test scripts, mostly headless Chromium (every mode × map, multiplayer with 2–16 pages, screens fit at
   4 sizes, a visual-vs-collider audit of every map, spawn separation, weapons, vehicles, editor) + screenshots reviewed.
   `bash tests/quick.sh` is the 3-minute smoke suite. ~11,800 lines of game code, ~100 commits (one per item).
 
@@ -56,7 +56,7 @@ https://frontlinesquad.vercel.app (or open the file directly). All art, audio an
 - Tests that need real time must use the game's fake clock; real-time features (the nav worker) get a dedicated real-time test.
 
 ## Status and next steps
-**Rev 5 (Claude Code, Nov 2026):** moved to GitHub with Netlify auto-deploys; tests run locally (`bash tests/quick.sh`, ~15 s on an M4).
+**Rev 5 (Claude Code, Nov 2026):** moved to GitHub with auto-deploys (Netlify at first, Vercel since 2026-11-15); tests run locally (`bash tests/quick.sh`, ~15 s on an M4).
 Fixed from play-testing: bots held fire whenever the player was dead (Search & Destroy rounds stalled), soldiers who
 respawned during a kill cam stayed in their corpse pose (looked invisible), wider main menu, wheel weapon-switch toggle,
 free-fly spectating in S&D, and long-range kill cams show the killer's scope before following the round.

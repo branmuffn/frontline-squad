@@ -61,6 +61,7 @@ export function awardKill(victim, info, victimStreak) {
 // Called once when a match ends normally. Returns a summary for the end screen.
 export function finishMatch(result) {
   const m = G.match, pr = G.profile, c = pr.career, p = G.player;
+  if (m.mode === 'sandbox' || m.mode === 'range') return { xpBefore: pr.xp, xpAfter: pr.xp, lines: [], total: 0, newBest: false }; // count for nothing
   if (m.mode !== 'survival') award('complete', 'Match completed', XP.complete, true);
   if (result === 'victory') award('win', 'Victory', XP.win, true);
   const xpBefore = pr.xp;

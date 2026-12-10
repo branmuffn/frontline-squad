@@ -8,20 +8,24 @@ import { trail } from '../engine/fx.js';
 import { takeWeapon, pickupSlot } from './player.js';
 import * as hud from '../ui/hud.js';
 import { keyName } from '../ui/hud.js';
+import { resetDoors } from '../world/doors.js';
 
 // ---------- explosive barrels ----------
-let barrelMeshes = [], BGEO = null, BMATS = null;
+let barrelMeshes = [], BGEO = null, BMATS = null, BANDGEO = null, RINGGEO = null;
 const pending = [];
 function barrelMesh() {
   if (!BGEO) {
     BGEO = new THREE.CylinderGeometry(0.33, 0.33, 1.0, 14);
+    // PF-3 follow-up (2026-12-10): the band and rims are shared too; each barrel made 3 new ones per match and
+    // resetWorldProps only takes barrels out of the scene, so 15 shapes piled up per rematch on Yard (tests/gpumem.mjs)
+    BANDGEO = new THREE.CylinderGeometry(0.335, 0.335, 0.16, 14); RINGGEO = new THREE.CylinderGeometry(0.345, 0.345, 0.04, 14);
     BMATS = [new THREE.MeshStandardMaterial({ color: 0xa3281c, roughness: 0.5, metalness: 0.3 }), new THREE.MeshStandardMaterial({ color: 0xd9a21e, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 })];
     for (const m of BMATS) m.color.convertSRGBToLinear();
   }
   const g = new THREE.Group();
   const body = new THREE.Mesh(BGEO, BMATS[0]); body.position.y = 0.5; body.castShadow = true; g.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.16, 14), BMATS[1]); band.position.y = 0.55; g.add(band);
-  for (const y of [0.18, 0.86]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.04, 14), BMATS[2]); r.position.y = y; g.add(r); }
+  const band = new THREE.Mesh(BANDGEO, BMATS[1]); band.position.y = 0.55; g.add(band);
+  for (const y of [0.18, 0.86]) { const r = new THREE.Mesh(RINGGEO, BMATS[2]); r.position.y = y; g.add(r); }
   return g;
 }
 
@@ -33,7 +37,7 @@ export function resetWorldProps() {
     const m = barrelMesh(); m.position.set((c.minX + c.maxX) / 2, c.home, (c.minZ + c.maxZ) / 2); G.scene.add(m);
     c.mesh = m; barrelMeshes.push(m);
   }
-  clearDrops();
+  clearDrops(); resetDoors();
 }
 
 export function damageBarrel(c, dmg, attacker, explosive) {

@@ -2,6 +2,7 @@
 // locally (no input lag, like their own movement) and streams its pose with their state; the host applies it. Everyone
 // else sees vehicles from the host's 30 Hz snapshot, interpolated. Seats, damage, destruction and respawn are host-decided.
 import { G } from '../core/state.js';
+import { vehHitOk } from './guard.js';
 import { vehicles, enterVehicle, exitVehicle, switchSeat, damageVehicle, nearestVehicle, wreckVehicle, respawnVehicleNow } from '../entities/vehicles.js';
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const byId = (i) => vehicles.find((v) => v.vid === i);
@@ -67,7 +68,7 @@ export function vehHostMsg(r, m) {
     if (enterVehicle(u, v, m.s)) r.link.send({ t: 'vok', i: v.vid, s: m.s });
   } else if (m.t === 'vex') { if (u.vehicle) exitVehicle(u); }
   else if (m.t === 'vsw') { if (u.vehicle && switchSeat(u, m.s)) r.link.send({ t: 'vok', i: u.vehicle.vid, s: m.s }); }
-  else if (m.t === 'vdm') { if (v && v.alive && m.a > 0 && Math.hypot(u.x - v.x, u.z - v.z) < 240) damageVehicle(v, Math.min(m.a, 400), u, 'claim'); }
+  else if (m.t === 'vdm') { const a = v && v.alive && Math.hypot(u.x - v.x, u.z - v.z) < 240 ? vehHitOk(u, m.a, performance.now() / 1000) : 0; if (a > 0) damageVehicle(v, a, u, 'claim'); } // MP-11: one bullet's worth, at the gun's rate
 }
 // client: the host said yes
 export function vehOk(m) {

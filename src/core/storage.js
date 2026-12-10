@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { MODES, LIMITS, limitDefault } from './config.js';
 
 const KEY = 'frontline_solo_ops_v2';
 
@@ -29,6 +30,10 @@ export const DEFAULT_SETTINGS = {
   crosshair: '#eaf2e4', xh: { len: 9, thick: 2, gap: 0, dot: true, outline: true, dyn: true }, slots: 'classic', names: 'real', keys: { ...DEFAULT_KEYS },
 };
 
+// Match rules and squad sizes start at each mode's own default (every mode with limits / counts in config.js)
+const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([m, lm]) => [m, Object.fromEntries(Object.keys(lm).map((k) => [k, limitDefault(m, k)]))]));
+const countDefaults = () => Object.fromEntries(Object.values(MODES).filter((m) => m.counts).map((m) => [m.id, m.defaultCount]));
+
 function freshProfile() {
   return {
     v: 2,
@@ -40,7 +45,7 @@ function freshProfile() {
       { primary: 'ak47', secondary: 'deagle', third: 'm870', camo: 'std', grenade: 'sticky', equip: 'claymore', vest: 'heavy', belt: 'bandolier' },
       { primary: 'l96', secondary: 'usp', third: 'mp5', camo: 'std', grenade: 'smoke', equip: 'claymore', vest: 'light', belt: 'quickdraw' },
     ],
-    lobby: { mode: 'ffa', map: 'yard', difficulty: 'normal', zdiff: 'normal', power: true, skill: 0, bots: { grenades: true, streaks: true, snipers: true, vehicles: true, loot: true, tactics: true }, vehicles: false, pickups: true, limits: { ffa: { score: 20, time: 8 }, tdm: { score: -1, time: 10 }, ctf: { score: 3, time: 10 }, gungame: { time: 10 }, infection: { time: 5 }, sandbox: { time: 0 } }, counts: { ffa: 5, tdm: 5, sandbox: 5, gungame: 5, infection: 7, ctf: 4 },
+    lobby: { mode: 'ffa', map: 'yard', difficulty: 'normal', zdiff: 'normal', power: true, skill: 0, bots: { grenades: true, streaks: true, snipers: true, vehicles: true, loot: true, tactics: true }, vehicles: false, pickups: true, limits: limitDefaults(), counts: countDefaults(),
       sandbox: { teams: false, infAmmo: true, god: false, lowGrav: false, oneShot: false, headshots: false, knife: false, passive: false } },
     skin: { uniform: 'olive', pattern: 'plain', helmet: 'olive', op: 'rex' },
     streaks: { picks: ['uav', 'mortar', 'sentry'], kills: { uav: 3, cuav: 4, mortar: 5, care: 6, sentry: 7, chopper: 9, air: 11, gunship: 15 } },
@@ -59,7 +64,7 @@ function merge(base, saved) {
     if (!(k in saved)) continue;
     const b = base[k], s = saved[k];
     if (b && typeof b === 'object' && !Array.isArray(b) && b.__open) base[k] = s && typeof s === 'object' ? { ...s } : {}; // free-form maps (medal counts)
-    if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
+    else if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
     else if (typeof s === typeof b) base[k] = s;
   }
   return base;
@@ -79,8 +84,16 @@ function fromSaved(saved) {
   if (st.qv !== 1) { if (st.shadows === false) { applyQuality(st, 'balanced'); st.shadowQ = 'off'; st.shadows = false; st.quality = 'custom'; } else applyQuality(st, 'balanced'); st.qv = 1; }
   const L = p.lobby; // bot skill 1-10 replaced the 3-step difficulty
   if (!(L.skill >= 1 && L.skill <= 10)) L.skill = { easy: 3, normal: 5, hard: 7 }[L.difficulty] || 5;
+  // hand-edited or newer-build profiles: unknown ids fall back to defaults, squad sizes stay in each mode's range
+  if (!MODES[L.mode]) L.mode = 'ffa';
+  if (mapIds && !mapIds.includes(L.map)) L.map = 'yard';
+  if (!['easy', 'normal', 'hard', 'nightmare'].includes(L.zdiff)) L.zdiff = 'normal';
+  for (const m of Object.values(MODES)) if (m.counts) { const c = Math.round(L.counts[m.id]); L.counts[m.id] = isFinite(c) ? Math.max(m.counts[0], Math.min(m.counts[m.counts.length - 1], c)) : m.defaultCount; }
   return p;
 }
+// map ids live with the maps (three.js); main.js passes them in before the profile loads
+let mapIds = null;
+export function setMapIds(ids) { mapIds = ids.slice(); }
 
 export function loadProfile() {
   let p = null;

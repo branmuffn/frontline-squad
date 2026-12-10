@@ -29,7 +29,7 @@ flowchart TB
 - `transport.js`: `Link` = reliable channel (events) + unreliable `fast` channel (snapshots, states). Room codes through the PeerJS cloud broker (bundled) + Google STUN; manual copy-paste offer/answer codes (deflate + base64) need no server.
 - `net.js`: session `G.mp`. Host runs everything; each joiner is a `remote` unit (soldier, no brain) driven by its 30 Hz state. Clients run their own player locally, render other units as `proxy` units interpolated 100 ms back, and claim their own non-explosive hits (`G.mp.clientDamage`); the host applies claims (`info.claim`) and ignores mirrored shots. Explosives, pickups, barrels, doors, drops, deaths, respawns and Zombies purchases are host-decided. Hooks in game code are guarded by `G.mp && G.mp.live`.
 - `netveh.js`: vehicles in MP (joiner-driven pose streaming, host-assigned seats, interpolation, hull-hit claims).
-- Relay: PeerJS's free TURN relay is always offered after Google STUN, plus an optional own relay (localStorage `frontline_mp_v1.turn`).
+- Relay: Google STUN finds a direct route. For strict NATs the game's own Vercel function `/api/turn` (`api/turn.js`) hands out short-lived Cloudflare TURN logins, fetched once per session and skipped quietly when it can't be reached (offline file, local dev, tests); an optional own relay (localStorage `frontline_mp_v1.turn`) is offered too. PeerJS's old free relay was shut down (late 2023) and is not used.
 - `lobby.js`: Multiplayer screen. Test: `tests/mp.mjs` (two pages, manual codes, fake clock).
 
 ## Build, outputs, document control
@@ -38,9 +38,9 @@ flowchart TB
 | --- | --- | --- |
 | `src/` + `index.html` | hand-written, one git commit per item | source of truth; `npx vite` (dev), `npx vite build` |
 | `dist-standalone/frontline_solo_ops.html` | `node scripts/build-standalone.mjs` | play offline, share, publish |
-| `frontline-solo-ops-vite.zip` | `sh tests/ship.sh "msg"` | archive: source, tests, docs, git history |
+| `site/index.html` | `sh scripts/site.sh` | what Vercel builds and deploys on every push to `main` (`vercel.json`) |
 
-`tests/ship.sh` builds both, commits, copies the HTML and zip to the outputs folder and updates the artifact. Keep the zip as the master record; the HTML can always be regenerated from it. Decisions: `PLAN.md`; playing/building: `README.md`; tests: `tests/README.md`.
+The git repository on GitHub (`main`) is the master record: one commit per finished item, and `git push` deploys (`docs/HOSTING.md`). The HTML can always be regenerated from it. `tests/ship.sh` and its zip are from the old claude.ai sandbox (it writes to /mnt/user-data); don't use it locally. Decisions: `PLAN.md`; playing/building: `README.md`; tests: `tests/README.md`.
 
 ## Rev 4 additions (where things live)
 - Touch controls (phones/tablets): `src/core/touch.js` builds the on-screen controls and presses the bound keys / mouse handlers (`input.h`), so every action runs through `main.js` `onKeyDown`; analog stick in `input.moveX/moveY` (read in `player.js`); `input.touch` = no pointer lock; light aim assist in `entities/aimassist.js` (touch only, `AIM_ASSIST` in config).

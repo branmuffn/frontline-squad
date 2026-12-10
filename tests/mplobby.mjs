@@ -138,7 +138,8 @@ async function settle(P, n = 12) { for (let i = 0; i < n; i++) { await P.step(10
   const noBox = await C.evaluate(() => !document.querySelector('#mp input[type=checkbox]'));
   await C.fill('#mpCode', 'ABCDE'); await press(C, '#mpWatch');
   const watching = await C.evaluate(() => window.__frontline.net.session.spectate === true);
-  await C.evaluate(() => window.__frontline.net.leave(true));
+  await press(C, '#mp .back-top'); // the phone room's own ‹ Back (2026-12-10): since MP-3/MP-4 a join's late failure no longer resets the
+  // screen after a leave, which is right, so a bare net.leave(true) left the code box hidden
   await C.fill('#mpCode', 'ABCDE'); await C.locator('#mpCode').press('Enter');
   const playing = await C.evaluate(() => window.__frontline.net.session.spectate === false);
   check('Watch spectates, Join / Enter plays, no checkbox', noBox && watching && playing, { noBox, watching, playing });

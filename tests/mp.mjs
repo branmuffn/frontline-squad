@@ -79,8 +79,8 @@ await H.evaluate((id) => { const u = window.__frontline.G.units.find((x) => x.id
 await run(20);
 const hp1 = await H.evaluate((id) => window.__frontline.G.units.find((x) => x.id === id).health, target.id);
 check('hit claim', hp1 <= target.hp - 29 || hp1 < target.hp, [target.hp, hp1]);
-// kill claim
-await C.evaluate((id) => { const F = window.__frontline, u = F.net.session.proxies.get(id); u.protectUntil = 0; if (u.alive) F.damage(u, 999, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 10 }); }, target.id);
+// kill claim (MP-11: the host takes at most one M4 headshot, 58.8, per claim, so a few claims)
+await C.evaluate((id) => { const F = window.__frontline, u = F.net.session.proxies.get(id); u.protectUntil = 0; if (u.alive) for (let i = 0; i < 6; i++) F.damage(u, 58, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 10 }); }, target.id);
 await run(40); s = await st();
 check('kill credited', s.c.P.k >= 1 && s.h.r.k >= 1, [s.c.P.k, s.h.r.k]);
 // host-side damage to the remote player
@@ -123,7 +123,7 @@ if (mode === 'ffa' || mode === 'tdm') {
   const hp = await H.evaluate(() => window.__frontline.G.player.health);
   check('pvp hit', hp <= before[0] - 39, [before[0], hp]);
   const k0 = await C.evaluate(() => window.__frontline.G.player.kills);
-  await C.evaluate(() => { const F = window.__frontline, h = [...F.net.session.proxies.values()].find((u) => u.human); F.damage(h, 200, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 8 }); });
+  await C.evaluate(() => { const F = window.__frontline, h = [...F.net.session.proxies.values()].find((u) => u.human); for (let i = 0; i < 6; i++) F.damage(h, 58, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 8 }); }); // MP-11: one M4 headshot per claim
   await run(20);
   const res = { h: await H.evaluate(() => [window.__frontline.G.state, window.__frontline.G.match.teamScores.slice()]), c: await C.evaluate(() => [window.__frontline.G.player.kills, window.__frontline.G.match.teamScores.slice(), document.getElementById('killfeed') ? document.getElementById('killfeed').textContent.slice(0, 60) : ''] ) };
   check('pvp kill', res.h[0] === 'dead' && res.c[0] === k0 + 1 && (mode === 'ffa' || res.c[1][1] === before[1][1] + 1), res);

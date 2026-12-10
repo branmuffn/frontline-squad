@@ -41,11 +41,14 @@ export function editorKey(code, reload, testPlay) {
   if (n) { ed.piece = ORDER[+n[1] - 1]; makeGhost(); help(); return true; }
   if (code === 'KeyR') { ed.r = (ed.r + 1) % 4; makeGhost(); return true; }
   if (code === 'KeyF') { const t = target(); if (!t) return true; if (ed.map.objs.length >= 590) { hud.notice('Map is full (590 pieces)'); return true; }
-    ed.map.objs.push({ t: ed.piece, x: t.x, y: t.y, z: t.z, r: ed.r }); ed.undo.push('add'); play('pickup'); rebuild(reload); return true; }
+    const o = { t: ed.piece, x: t.x, y: t.y, z: t.z, r: ed.r }; ed.map.objs.push(o); ed.undo.push(['add', o]); play('pickup'); rebuild(reload); return true; }
   if (code === 'KeyX') { const t = target(); if (!t) return true; let bi = -1, bd = 2.5;
     ed.map.objs.forEach((o, i) => { const d = Math.hypot(o.x - t.x, o.z - t.z) + Math.abs(o.y - t.y) * 0.5; if (d < bd) { bd = d; bi = i; } });
-    if (bi >= 0) { const [o] = ed.map.objs.splice(bi, 1); ed.undo.push(['del', o]); rebuild(reload); } return true; }
-  if (code === 'KeyZ') { const u = ed.undo.pop(); if (u === 'add') ed.map.objs.pop(); else if (u) ed.map.objs.push(u[1]); if (u) rebuild(reload); return true; }
+    if (bi >= 0) { const [o] = ed.map.objs.splice(bi, 1); ed.undo.push(['del', o, bi]); rebuild(reload); } return true; }
+  if (code === 'KeyZ') { // undo by identity: putting a deleted piece back must not change which piece undoing an add removes
+    const u = ed.undo.pop(), objs = ed.map.objs;
+    if (u && u[0] === 'add') { const i = objs.indexOf(u[1]); if (i >= 0) objs.splice(i, 1); } else if (u) objs.splice(Math.min(u[2], objs.length), 0, u[1]);
+    if (u) rebuild(reload); return true; }
   if (code === 'KeyT') { saveCustom(ed.map); testPlay(); return true; }
   return false;
 }

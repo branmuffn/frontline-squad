@@ -6,8 +6,11 @@ import { rankFor } from '../game/progression.js';
 import { saveProfile } from '../core/storage.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
+import { phoneBotCap } from './rules.js';
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
+import { goFullscreen } from '../core/touch.js';
+import { copyText } from '../ui/clip.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
@@ -77,11 +80,10 @@ const SHORT = { survival: 'Survival', zombies: 'Zombies', ffa: 'Free for all', t
 let phoneMoved = null, manualMark = null, lastList = [], chatSeen = 0, tilesKey = '';
 const isPhone = () => document.body.classList.contains('touch');
 // Phone host mode (Brian, A3 2026-11-19): the host's device runs every bot for everyone, which is heavy for a phone.
-// Opening a room on a phone starts with at most PHONE_BOTS bots (team modes: 3 v 3); the host can still pick more.
-const PHONE_BOTS = { ffa: 3, gungame: 3, infection: 5, tdm: 3, ctf: 3, dom: 3, koth: 3, snd: 3 };
+// Opening a room on a phone starts with at most PHONE_HOST_BOTS bots (config.js; team modes: 3 v 3); the host can still pick more.
 function phoneHostBots(cfg) {
-  const cap = PHONE_BOTS[cfg.mode];
-  if (!isPhone() || cap === undefined || +cfg.count <= cap) return '';
+  const cap = isPhone() ? phoneBotCap(cfg) : null;
+  if (cap === null) return '';
   cfg.count = cap; persist();
   return `Phone host: bots set to ${['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode) ? cap + ' v ' + cap : cap} to keep it smooth (change it on the Match tab).`;
 }
@@ -187,10 +189,9 @@ function fillSkins() {
   fill('mpSkinU', SKINS.uniform, sk.uniform, 'Uniform'); fill('mpSkinP', SKINS.pattern, sk.pattern, 'Pattern'); fill('mpSkinH', SKINS.helmet, sk.helmet, 'Helmet');
 }
 const status = (msg, kind = '') => { const s = $('mpStatus'); s.textContent = msg || ''; s.className = 'mp-status ' + kind; };
+// resolves true only when the clipboard really took it (MP-8: Firefox and Safari refuse late writes)
 function copy(text, btn) {
-  const done = () => { if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1200); } };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
-  else { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch {} ta.remove(); }
+  return copyText(text).then((ok) => { if (ok && btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1200); } return ok; });
 }
 const name = () => { saved.name = $('mpName').value.trim() || saved.name; persist(); return saved.name; };
 
@@ -234,14 +235,18 @@ export function initLobby(cb) {
     net.hostOpen(name(), { ...saved.cfg }, G.profile.skin, undefined, note); fillSettings(saved.cfg); updateStart(); // fill after hostOpen: host-only rows ("You (host)") need session.host
   });
   $('mpPlayers').addEventListener('click', (e) => { const b = e.target.closest('.kick'); if (b) net.kick(+b.dataset.slot); });
-  $('mpReady').addEventListener('click', () => { net.setReady(!net.session.ready); updateStart(); });
+  $('mpReady').addEventListener('click', () => { goFullscreen(); net.setReady(!net.session.ready); updateStart(); });
   $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { net.sendChat(e.target.value); e.target.value = ''; } });
   // Join plays, Watch spectates (SP1, Brian 2026-11-15: two buttons instead of a Spectate box that was easy to tick)
   const join = (watch) => {
     const code = $('mpCode').value.trim().toUpperCase();
     if (code.length < 5) { status('Type the 5-letter room code from the host.', 'warn'); return; }
+    goFullscreen(); // PH-2: phones only; the host starts the match by message, too late to ask, so ask on Join / Watch / Ready
     setState('client');
-    net.joinCode(name(), code, G.profile.skin, watch).catch(() => setState('choose'));
+    // MP-4: a failed join closes its half-open session (G.mp, the screen wake lock, the PeerJS peer), unless Back or a
+    // newer join replaced it meanwhile (the session token changed)
+    const run = net.joinCode(name(), code, G.profile.skin, watch), tok = net.session.tok;
+    run.catch(() => { if (net.session.tok !== tok) return; net.leave(true); setState('choose'); });
   };
   $('mpJoin').addEventListener('click', () => join(false));
   $('mpWatch').addEventListener('click', () => join(true));
@@ -252,7 +257,7 @@ export function initLobby(cb) {
   $('mpInvite').addEventListener('click', async () => {
     if (!net.session.host) { setState('host'); fillSettings(saved.cfg); net.hostOpen(name(), { ...saved.cfg }, G.profile.skin); }
     status('Making invite code…');
-    try { const c = await net.hostInvite(); $('mpInviteOut').value = c; copy(c); status('Invite copied. Send it to your friend, then paste their reply below.', 'ok'); }
+    try { const c = await net.hostInvite(); $('mpInviteOut').value = c; status(await copy(c) ? 'Invite copied. Send it to your friend, then paste their reply below.' : 'Tap the code box and copy it. Send it to your friend, then paste their reply below.', 'ok'); }
     catch (e) { status(e.message, 'warn'); }
   });
   $('mpInviteOut').addEventListener('focus', (e) => e.target.select());
@@ -262,20 +267,22 @@ export function initLobby(cb) {
     catch (e) { status(e.message, 'warn'); }
   });
   const reply = async (watch) => {
+    let tok;
     try {
       status('Making reply code…');
       setState('client');
-      const c = await net.joinManual(name(), $('mpInviteIn').value, G.profile.skin, watch);
-      $('mpReplyOut').value = c; copy(c);
-      status('Reply copied. Send it to the host; you connect as soon as they paste it.', 'ok');
-    } catch (e) { status(e.message, 'warn'); setState('choose'); }
+      const run = net.joinManual(name(), $('mpInviteIn').value, G.profile.skin, watch); tok = net.session.tok;
+      const c = await run;
+      $('mpReplyOut').value = c;
+      status(await copy(c) ? 'Reply copied. Send it to the host; you connect as soon as they paste it.' : 'Tap the code box and copy it. Send it to the host; you connect as soon as they paste it.', 'ok');
+    } catch (e) { if (tok !== undefined && net.session.tok !== tok) return; status(e.message, 'warn'); net.leave(true); setState('choose'); } // MP-4: as for join above
   };
   $('mpReply').addEventListener('click', () => reply(false));
   $('mpReplyWatch').addEventListener('click', () => reply(true));
   $('mpWarm').addEventListener('click', () => { if (!net.hostWarmup()) status('Warm-up starts once a friend has joined.', 'warn'); });
   $('mpStart').addEventListener('click', () => { if (!net.hostStart()) status(net.notReady().length ? 'Waiting for everyone to press Ready.' : 'Wait for a player to join first.', 'warn'); });
   $('mpBack').addEventListener('click', () => {
-    if (panel().dataset.state === 'choose') { show('menu'); return; }
+    if (panel().dataset.state === 'choose') { if (net.session.role || G.mp) net.leave(); show('menu'); return; } // MP-4: never leave a session open behind the menu
     net.leave(); setState('choose'); status('');
     $('mpInviteOut').value = $('mpReplyOut').value = '';
   });

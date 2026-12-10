@@ -290,18 +290,19 @@ function updateTags() {
   const P = G.player, m = G.match, cam = G.camera;
   let ti = 0;
   const W = window.innerWidth, H = window.innerHeight;
-  if (m.teams) for (const u of G.bots) {
+  if (m.teams) for (const u of G.units) { // bots and people (joiners on the host, everyone else on a joiner)
     if (ti >= tags.length) break;
-    if (!u.alive || u.team !== P.team) continue;
+    if (u === P || !u.alive || u.team !== P.team) continue;
     _v.set(u.x, u.y + u.h + 0.35, u.z).project(cam);
     if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
     const d = Math.hypot(u.x - P.x, u.z - P.z);
-    const el = tags[ti++];
-    el.style.display = 'block'; el.className = 'tag ally';
-    el.textContent = u.name;
-    el.style.transform = `translate(${((_v.x + 1) / 2 * W).toFixed(0)}px, ${((1 - _v.y) / 2 * H).toFixed(0)}px) translate(-50%,-100%) scale(${clamp(14 / d, 0.65, 1).toFixed(2)})`;
+    const el = tags[ti++], tf = `translate(${((_v.x + 1) / 2 * W).toFixed(0)}px, ${((1 - _v.y) / 2 * H).toFixed(0)}px) translate(-50%,-100%) scale(${clamp(14 / d, 0.65, 1).toFixed(2)})`;
+    // write only what changed: no style recalc every frame for tags that stand still (PF-4)
+    if (el._on !== true) { el._on = true; el.style.display = 'block'; el.className = 'tag ally'; }
+    if (el._name !== u.name) { el._name = u.name; el.textContent = u.name; }
+    if (el._tf !== tf) { el._tf = tf; el.style.transform = tf; }
   }
-  for (; ti < tags.length; ti++) tags[ti].style.display = 'none';
+  for (; ti < tags.length; ti++) if (tags[ti]._on !== false) { tags[ti]._on = false; tags[ti].style.display = 'none'; }
   // name of the enemy under your crosshair
   if (G.realTime > aimT) {
     aimT = G.realTime + 0.1;

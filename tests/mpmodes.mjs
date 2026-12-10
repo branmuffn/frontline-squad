@@ -1,4 +1,9 @@
 // 3d: multiplayer Gun Game (tiers through the host), Infection (joiner turns), CTF (joiner grabs the flag). node tests/mpmodes.mjs [mode]
+// GP-6 (Duet find pass, 2026-12): a CTF joiner who quits while carrying the flag: the flag goes home (it stayed taken).
+// GP-9: a Zombies revive held on a 30 fps host still takes 3 s of game time (it took twice as long).
+// GP-10: Infection with a host who only watches and no bots: the joiner is patient zero (nobody was infected).
+// GP-11 (allytags): TDM, both people on one team: each sees a name tag over the other (tags were only over bots).
+// PF-4 (allytags): while a tag stays on screen its class and text are not rewritten every frame.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -35,10 +40,12 @@ const out = {}, fail = [];
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fail.push(n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ev = (p, f, a) => p.evaluate(f, a);
-for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
+for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'allytags', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
   const H = await mk('HOST'), C = await mk('C1'), all = [H, C];
   const run = async (frames) => { for (let i = 0; i < frames; i += 2) { for (const p of all) await p.evaluate(() => window.__step(2)); if (i % 20 === 0) await sleep(5); } };
-  await ev(H, (m) => window.__frontline.net.hostOpen('ALPHA', { mode: m, map: 'yard', skill: 5, count: 4, bots: {} }), mode);
+  const cfg0 = mode === 'infwatch' ? { mode: 'infection', map: 'yard', skill: 5, count: 0, bots: {}, hostWatch: true }
+    : mode === 'allytags' ? { mode: 'tdm', map: 'yard', skill: 5, count: 2, bots: {}, sameTeam: true } : { mode, map: 'yard', skill: 5, count: 4, bots: {} };
+  await ev(H, (c) => window.__frontline.net.hostOpen('ALPHA', c), cfg0);
   const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (c) => window.__frontline.net.joinManual('BRAVO', c), inv);
   await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
   for (let i = 0; i < 80 && !(await ev(C, () => !!window.__frontline.net.session.link)); i++) await sleep(50);
@@ -50,7 +57,7 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
   if (mode === 'gungame') {
     const w0 = await ev(C, () => window.__frontline.G.player.weapons[0]);
     const bid = await ev(H, () => window.__frontline.G.bots.find((b) => b.alive).id);
-    await ev(C, (a) => { const F = window.__frontline, u = F.net.session.proxies.get(a[0]); u.protectUntil = 0; F.G.profile.career.medals = {}; F.damage(u, 999, F.G.player, { weapon: a[1], zone: 'head', headshot: true, dist: 45 }); }, [bid, w0]);
+    await ev(C, (a) => { const F = window.__frontline, u = F.net.session.proxies.get(a[0]); u.protectUntil = 0; F.G.profile.career.medals = {}; for (let i = 0; i < 40; i++) F.damage(u, 15, F.G.player, { weapon: a[1], zone: 'head', headshot: true, dist: 45 }); }, [bid, w0]); // MP-11: claims within one hit of the gun
     await run(30);
     const r = await ev(C, () => [window.__frontline.G.player.gg, window.__frontline.G.player.weapons[0]]);
     check('gungame tier up', r[0] === 1 && r[1] !== w0, [w0, r]);
@@ -63,6 +70,22 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     const r = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(',')]);
     const h = await ev(H, () => window.__frontline.G.units.find((u) => u.remote).team);
     check('infection turns joiner', r[0] === 1 && h === 1 && r[1] === 'knife', [r, h]);
+  } else if (mode === 'infwatch') {
+    const h = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r && r.team, G.units.includes(G.player), G.units.filter((u) => u.team === 1).length]; });
+    const c = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(','), !!window.__frontline.G.match.infNoted]);
+    check('GP-10 watching host: the joiner is patient zero', h[0] === 1 && !h[1] && h[2] === 1 && c[0] === 1 && c[1] === 'knife', [h, c]);
+    check('GP-10 the joiner who is patient zero is told so', c[2], c);
+  } else if (mode === 'allytags') {
+    // stand 6 m from the other person, facing them, on each page; the tag over them must show their name
+    const face = (p, name) => ev(p, (name) => { const G = window.__frontline.G, P = G.player, o = G.units.find((u) => u !== P && u.name === name); if (!o) return null; P.protectUntil = 1e9; P.x = o.x + 6; P.z = o.z; P.y = o.y; P.yaw = Math.atan2(-(o.x - P.x), -(o.z - P.z)); P.pitch = 0; return true; }, name);
+    const tagged = (p, name) => ev(p, (name) => [...document.querySelectorAll('#tags .tag.ally')].some((el) => el.style.display === 'block' && el.textContent === name), name);
+    const fh = await face(H, 'BRAVO'); await run(6); const th = await tagged(H, 'BRAVO');
+    const fc = await face(C, 'ALPHA'); await run(6); const tc = await tagged(C, 'ALPHA');
+    check('GP-11 ally name tag over a human teammate (host and joiner)', fh && fc && th && tc, [fh, th, fc, tc]);
+    await ev(C, () => { window.__tagMut = 0; window.__tagObs = new MutationObserver((l) => { window.__tagMut += l.length; }); window.__tagObs.observe(document.getElementById('tags'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }); });
+    await run(30);
+    const mut = await ev(C, () => { window.__tagObs.disconnect(); return window.__tagMut; }), still = await tagged(C, 'ALPHA');
+    check('PF-4 tag class and text not rewritten every frame', still && mut === 0, [still, mut]);
   } else if (mode === 'dom' || mode === 'koth') {
     const h = await ev(H, () => JSON.stringify(window.__frontline.G.match.hook.netState())), c = await ev(C, () => JSON.stringify(window.__frontline.G.match.hook.netState()));
     check(mode + ' zones mirrored', h === c || (mode === 'koth' && JSON.parse(h)[0] === JSON.parse(c)[0]), [h, c]);
@@ -102,6 +125,15 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     const d2 = await ev(H, () => { const r = window.__frontline.G.units.find((u) => u.remote); return [r.downed || 0, r.health]; });
     const c2 = await ev(C, () => { const P = window.__frontline.G.player; return [P.downed || 0, P.prone, P.health]; });
     check('zombies host revives joiner', d2[0] === 0 && d2[1] === 50 && c2[0] === 0 && !c2[1] && c2[2] === 50, [d2, c2]);
+    // GP-9: down the joiner again and revive at 30 fps: ~3.9 s of game time is enough (a fixed 1/60 per frame gave ~2 s)
+    const run30 = async (frames) => { for (let i = 0; i < frames; i += 2) { for (const p of all) await p.evaluate(() => window.__step(2, 33.333)); if (i % 20 === 0) await sleep(5); } };
+    await ev(H, () => { const F = window.__frontline, r = F.G.units.find((u) => u.remote); r.protectUntil = 0; F.damage(r, 999, null, { weapon: 'claws', melee: true }); });
+    await run(10);
+    const down30 = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote), P = G.player; P.x = r.x + 1; P.z = r.z; P.y = r.y; return r.downed > 0; });
+    const t30 = await ev(H, () => window.__frontline.G.now);
+    await E(H, true); await run30(118); await E(H, false);
+    const d30 = await ev(H, (t0) => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r.downed || 0, r.health, +(G.now - t0).toFixed(2)]; }, t30);
+    check('GP-9 revive at 30 fps takes 3 s of game time', down30 && d30[0] === 0 && d30[1] === 50 && d30[2] > 3.2 && d30[2] < 4.5, [down30, d30]);
     // the joiner revives the host
     await ev(H, () => { const F = window.__frontline, P = F.G.player; P.protectUntil = 0; F.damage(P, 999, null, { weapon: 'claws', melee: true }); });
     await run(20);
@@ -123,6 +155,10 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     await run(40);
     const h = await ev(H, (t) => window.__frontline.G.match.hook.netState()[1 - t], team), c = await ev(C, (t) => window.__frontline.G.match.hook.netState()[1 - t], team);
     check('ctf joiner grabs flag', h[0] === 1 && c[0] === 1, [h, c]);
+    await ev(C, () => window.__frontline.net.clientQuit());
+    await run(20);
+    const q = await ev(H, (t) => window.__frontline.G.match.hook.netState()[1 - t], team);
+    check('GP-6 ctf flag goes home when its carrier quits', q[0] === 0 && q[1] === 0, q);
   }
   await H.close(); await C.close();
 }

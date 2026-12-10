@@ -47,7 +47,7 @@ await run(240);
 const killBot = async (streakBefore) => {
   await ev(H, (n) => { const r = window.__frontline.net.session.remotes[0].unit; r.streak = n; }, streakBefore);
   const bid = await ev(H, () => window.__frontline.G.bots.find((b) => b.alive).id);
-  await ev(C, (id) => { const F = window.__frontline, u = F.net.session.proxies.get(id); u.protectUntil = 0; F.damage(u, 999, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 8 }); }, bid);
+  await ev(C, (id) => { const F = window.__frontline, u = F.net.session.proxies.get(id); u.protectUntil = 0; for (let i = 0; i < 6; i++) F.damage(u, 58, F.G.player, { weapon: 'm4', zone: 'head', headshot: true, dist: 8 }); }, bid); // MP-11: one M4 headshot per claim
   await run(20);
 };
 await killBot(4);

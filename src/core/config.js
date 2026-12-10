@@ -19,6 +19,8 @@ export const AUTO_FIRE = { settle: 0.4, radius: 0.45, grow: 0.008, range: 70, sk
   useHold: 0.3,
   // Tap to fire (Settings, off by default): a quick tap (s) where you turn shoots for tapShot s
   tapFire: 0.25, tapShot: 0.15 };
+// Zombies co-op: holding Use next to a downed teammate for reviveSecs revives them; the break between rounds (s)
+export const ZOMBIES = { reviveSecs: 3, roundBreak: 10 };
 export const PHYS = {
   fallSafe: 4,         // drops up to this height (m) are free
   fallLethal: 12,      // drops from this height kill
@@ -477,6 +479,9 @@ export const STREAK_RULES = [
 ];
 
 export const PICKUP = { health: 50, respawn: 25 };
+// Phone host mode (Brian, A3 2026-11-19): a phone host starts with at most this many bots (team modes: per side), because
+// the host's device runs every bot for everyone. Used when a phone opens a room and when one takes over a match (MP-2).
+export const PHONE_HOST_BOTS = { ffa: 3, gungame: 3, infection: 5, tdm: 3, ctf: 3, dom: 3, koth: 3, snd: 3 };
 
 export const SANDBOX_RULES = [
   ['teams', 'Team play'], ['infAmmo', 'Infinite ammo'], ['god', 'God mode'], ['lowGrav', 'Low gravity'],

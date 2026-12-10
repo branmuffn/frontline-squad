@@ -9,6 +9,7 @@ import { damage, isEnemy, noise } from './units.js';
 import { play } from '../engine/audio.js';
 import { explosion } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject, shared } from '../engine/dispose.js';
 
 // ---------- vests and belts (applied at every spawn) ----------
 export function applyGear(u, lo) {
@@ -28,7 +29,7 @@ function tex() {
   if (smokeTex) return smokeTex;
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
   gr.addColorStop(0, 'rgba(210,212,214,0.95)'); gr.addColorStop(0.6, 'rgba(190,194,196,0.55)'); gr.addColorStop(1, 'rgba(180,184,186,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  return (smokeTex = new THREE.CanvasTexture(c));
+  return (smokeTex = shared(new THREE.CanvasTexture(c)));
 }
 export function smokeCloud(x, y, z) {
   const grp = new THREE.Group(), parts = [];
@@ -69,7 +70,7 @@ export const claymores = [];
 const host = () => (G.mp && G.mp.live && G.mp.host ? G.mp : null);
 let clKey = 0, clGeo = null, clMat = null;
 function clMesh(x, y, z, yaw) {
-  if (!clGeo) { clGeo = new THREE.BoxGeometry(0.26, 0.16, 0.06); clMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x4e5a36).convertSRGBToLinear(), roughness: 0.8 }); }
+  if (!clGeo) { clGeo = new THREE.BoxGeometry(0.26, 0.16, 0.06); clMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x4e5a36).convertSRGBToLinear(), roughness: 0.8 }); shared(clGeo); shared(clMat); }
   const g = new THREE.Group(), body = new THREE.Mesh(clGeo, clMat); body.position.y = 0.16; body.rotation.x = -0.25; body.castShadow = true; g.add(body);
   for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.14, 0.015), clMat); leg.position.set(s * 0.09, 0.06, 0.02); g.add(leg); }
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3a28 })); led.position.set(0.08, 0.22, -0.04); g.add(led);
@@ -84,7 +85,7 @@ export function placeClaymore(owner, x, y, z, yaw, key) {
   return c;
 }
 export function removeClaymore(c, boom) {
-  const i = claymores.indexOf(c); if (i < 0) return; claymores.splice(i, 1); G.scene.remove(c.mesh);
+  const i = claymores.indexOf(c); if (i < 0) return; claymores.splice(i, 1); disposeObject(c.mesh);
   if (boom) { explosion(c.x, c.y + 0.3, c.z, 0.8); play('explosion', { x: c.x, y: c.y, z: c.z }, { important: true, range: 120 }); }
   const m = host(); if (m) m.bcast({ t: 'cl', k: c.key, x: boom ? 2 : 1 });
 }
@@ -100,7 +101,7 @@ export function useEquipment(P) {
 }
 export function netClaymore(m, owner) { // joiner: mirrored from the host
   if (m.p) placeClaymore(owner, m.p[0], m.p[1], m.p[2], m.p[3], m.k);
-  else { const c = claymores.find((q) => q.key === m.k); if (c) { const i = claymores.indexOf(c); claymores.splice(i, 1); G.scene.remove(c.mesh); if (m.x === 2) { explosion(c.x, c.y + 0.3, c.z, 0.8); play('explosion', { x: c.x, y: c.y, z: c.z }, { important: true, range: 120 }); } } }
+  else { const c = claymores.find((q) => q.key === m.k); if (c) { const i = claymores.indexOf(c); claymores.splice(i, 1); disposeObject(c.mesh); if (m.x === 2) { explosion(c.x, c.y + 0.3, c.z, 0.8); play('explosion', { x: c.x, y: c.y, z: c.z }, { important: true, range: 120 }); } } }
 }
 function detonate(c) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
@@ -132,6 +133,6 @@ export function updateGear(dt) {
   }
 }
 export function resetGear() {
-  for (const s of smokes) G.scene.remove(s.grp); smokes.length = 0;
-  for (const c of claymores) G.scene.remove(c.mesh); claymores.length = 0;
+  for (const s of smokes) disposeObject(s.grp); smokes.length = 0; // PF-3: free GPU memory too (the smoke texture is shared)
+  for (const c of claymores) disposeObject(c.mesh); claymores.length = 0;
 }

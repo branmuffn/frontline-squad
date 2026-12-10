@@ -1,6 +1,7 @@
 // Phone fit (Brian, 2026-11-15): every menu / loading screen at several phone sizes. Flags controls that bleed past the screen edge or
 // are cut off by a clipping box, unless a scrolling list can bring them into view.
 // Also: text cut short with "…", Back off screen, sideways page scroll. Usage: node tests/phonefit.mjs [shotDir|''] [WxH,WxH,...]
+// In-match touch controls too (PH-6): on screen and not overlapping (the Weapons button used to cover 180° Turn at 320-340 px).
 // Default sizes: Pixel 7 sideways full screen / with Chrome's bar / shorter, a 740x360 phone, an iPhone SE-size 667x320.
 import { open } from './harness.mjs';
 const SHOTS = process.argv[2];
@@ -69,6 +70,31 @@ for (const [w, h] of SIZES) {
     if (!r.skip && r.out.length) report.push(`${w}x${h} ${name}: ${[...new Set(r.out)].slice(0, 8).join(' | ')}${r.out.length > 8 ? ` (+${r.out.length - 8})` : ''}`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}_${w}x${h}.png` });
     await page.evaluate(() => { const G = F.G; if (G.state !== 'menu') { G.state = 'menu'; } });
+  }
+  // in-match controls (PH-6, Duet find pass 2026-12): every touch button and the stick on screen, none overlapping another.
+  // Sandbox and Range (Weapons button), solo and multiplayer (Chat button), with the buttons that only show sometimes
+  // (Use, Streak, Equip) forced on. Buttons are round, so up to 2 px of their boxes' corners may touch.
+  for (const [mode, mp] of [['sandbox', false], ['range', false], ['range', true]]) {
+    const r = await page.evaluate(([mode, mp]) => {
+      F.deploy({ mode, map: 'yard', difficulty: 'normal', count: 0 }); window.__step(30);
+      const ui = document.getElementById('touchUI');
+      for (const k of ['use', 'streak', 'equip', 'armory', 'chat']) ui.querySelector('.t-' + k).classList.toggle('show', k !== 'chat' || mp);
+      ui.classList.toggle('t-mp', mp); ui.classList.remove('t-dead', 't-veh');
+      const W = innerWidth, H = innerHeight, out = [];
+      const rs = [...ui.querySelectorAll('.t-btn, .t-stick')].filter((e) => getComputedStyle(e).display !== 'none')
+        .map((e) => ({ n: [...e.classList].find((c) => c !== 't-btn' && c !== 'show') || e.className, r: e.getBoundingClientRect() }));
+      if (getComputedStyle(ui).display === 'none') out.push('controls hidden');
+      for (const a of rs) if (a.r.left < -1 || a.r.top < -1 || a.r.right > W + 1 || a.r.bottom > H + 1) out.push(`${a.n}: past the screen edge`);
+      for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+        const a = rs[i].r, b = rs[j].r;
+        if (a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2) out.push(`${rs[i].n} overlaps ${rs[j].n}`);
+      }
+      return { out, n: rs.length };
+    }, [mode, mp]);
+    const name = `hud_${mode}${mp ? '_mp' : ''}`;
+    if (r.out.length || r.n < 10) report.push(`${w}x${h} ${name}: ${r.out.join(' | ') || 'only ' + r.n + ' controls'}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}_${w}x${h}.png` });
+    await page.evaluate(() => { const G = F.G; document.getElementById('touchUI').classList.remove('t-mp'); G.state = 'menu'; F.ui.showScreen('menu'); window.__step(2); });
   }
 }
 console.log(report.length ? report.join('\n') : 'ALL PHONE SCREENS FIT');

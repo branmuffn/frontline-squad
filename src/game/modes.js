@@ -2,10 +2,10 @@ import { restyleSoldier, setFlash } from '../entities/soldier.js';
 import { saveProfile } from '../core/storage.js';
 import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Phase 5 modes as hooks on top of the shared match flow (match.js calls these when present).
-// Hook fields: setup, weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
+// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { WEAPONS, ALL_GUNS, TEAMS } from '../core/config.js';
+import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
 import { rand, randInt, pick, shuffle, chance } from '../core/util.js';
 import { supportHeight, blocked } from '../world/physics.js';
 import { isEnemy, kill } from '../entities/units.js';
@@ -16,9 +16,11 @@ import { setBotWeapon, convertBot } from '../entities/ai.js';
 import { giveWeapons, refillAmmo } from '../entities/player.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject } from '../engine/dispose.js';
+import { isIdx } from '../net/guard.js';
 
 const keyE = () => hud.keyName('interact');
-const disposeAll = (list) => { for (const o of list) if (o.mesh) G.scene.remove(o.mesh); list.length = 0; };
+const disposeAll = (list) => { for (const o of list) disposeObject(o.mesh); list.length = 0; }; // PF-3: free GPU memory too
 function std(c, o = {}) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.7, metalness: o.m ?? 0, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 1 }); m.color.convertSRGBToLinear(); if (o.e) m.emissive.convertSRGBToLinear(); return m; }
 
 // =========================== GUN GAME ===========================
@@ -69,23 +71,33 @@ function infect(u) {
   if (u.remote) { G.mp.toRemote(u, { t: 'mode', inf: 1 }); if (u.soldier) restyleSoldier(u.soldier, 'infected', u.look && u.look.accent); return; }
   convertBot(u, 'infected', 'knife');
 }
+function infNotice() { if (G.match) G.match.infNoted = true; hud.notice('You’ve been infected. Hunt the survivors.'); play('radio'); } // once a match, the first time you're infected
 const infection = {
   noDrops: true, noStreaks: true, ffaSpawns: true, teamNames: INF_TEAMS,
   setup(m) {
-    for (const u of G.units) u.team = 0;
     m.teams = true;
-    if (G.mp && G.mp.live && G.mp.client) return; // the host picks patient zero
-    const first = pick(G.units.filter((u) => !u.isPlayer).concat(chance(1 / G.units.length) && G.units.includes(G.player) ? [G.player] : []));
-    infect(first); m.firstInfected = first;
+    if (G.mp && G.mp.live && G.mp.client) return; // a joiner keeps the team its start message gave it
+    for (const u of G.units) u.team = 0;
+  },
+  // patient zero: picked once the joiners' units exist, from everyone who plays (never a host who only watches)
+  start(m, cfg) {
+    if (G.mp && G.mp.live && G.mp.client) return;
+    const watch = !!(cfg.hostWatch && G.mp && G.mp.live && G.mp.host), first = pick(G.units.filter((u) => !(u.isPlayer && watch)));
+    if (!first) return;
+    if (first.remote) { first.team = 1; if (first.soldier) restyleSoldier(first.soldier, 'infected', first.look && first.look.accent); } // its start message carries team 1
+    else infect(first);
+    m.firstInfected = first;
   },
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
-  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); hud.notice('You’ve been infected. Hunt the survivors.'); play('radio'); },
-  onSpawn(u) { if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true; },
+  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },
+  onSpawn(u) {
+    if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
+    if (u.isPlayer && u.team === 1 && G.match && !G.match.infNoted) infNotice(); // GP-10: patient zero (host or joiner) is told too
+  },
   onKill(c, v) {
     if (v.team === 0 && (!c || c.team === 1)) {
       infect(v);
-      hud.notice(v.isPlayer ? 'You’ve been infected. Hunt the survivors.' : `${v.name} was infected`);
-      play('radio');
+      if (v.isPlayer) infNotice(); else { hud.notice(`${v.name} was infected`); play('radio'); }
     }
     if (!G.units.some((u) => u.team === 0)) return 'end';
   },
@@ -186,7 +198,7 @@ const ctf = {
   },
 };
 function flagLine() { return flags.map((f) => `${ctfName(f.team)} flag ${f.state === 'home' ? 'safe' : f.state === 'carried' ? 'taken' : 'dropped'}`).join(' · '); }
-function disposeFlags() { for (const f of flags) { G.scene.remove(f.mesh); G.scene.remove(f.ring); } flags = []; }
+function disposeFlags() { for (const f of flags) { disposeObject(f.mesh); disposeObject(f.ring); } flags = []; }
 export const ctfFlags = () => flags;
 
 // =========================== ZOMBIES ===========================
@@ -243,6 +255,7 @@ function nearStation() {
   return best;
 }
 // guns this player has ever bought this match: buying one back costs half (Brian, 2026-11-19)
+const zGot = (u) => u.zGot || (u.zGot = new Set(['usp', 'knife'])); // host: guns a joiner has had this match (MP-11)
 function zHave() { const P = G.player; return [...new Set([...(P.weapons || []), ...(P.zBought || [])])]; }
 function zGive(id) {
   const P = G.player, guns = P.weapons.filter((w) => w !== 'knife');
@@ -265,7 +278,7 @@ function spawnPowerup(x, y, z, forced, key) {
   powerups.push(p);
   if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '+', k: p.key, id, x, y, z });
 }
-function dropPowerup(i) { const p = powerups[i]; G.scene.remove(p.mesh); powerups.splice(i, 1); if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '-', k: p.key }); }
+function dropPowerup(i) { const p = powerups[i]; disposeObject(p.mesh); powerups.splice(i, 1); if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '-', k: p.key }); }
 const coop = (u) => u && (u.isPlayer || u.remote);
 function spinPowerups() { for (const p of powerups) { p.mesh.rotation.y += 0.04; p.mesh.position.y = p.y + 0.8 + Math.sin(G.realTime * 3) * 0.12; } }
 function stationPrompt(P) {
@@ -294,16 +307,16 @@ function revive(v, by) {
 }
 const nearDowned = (u) => G.units.find((d) => d !== u && d.downed && d.alive && Math.hypot(d.x - u.x, d.z - u.z) < 1.9 && Math.abs(d.y - u.y) < 1.5);
 function reviveTick(dt) {
-  const P = G.player, ups = humans().filter((h) => h.alive && !h.downed);
-  for (const v of humans()) {
+  const P = G.player, hs = humans(), ups = hs.filter((h) => h.alive && !h.downed); // one list a frame (PF-4)
+  for (const v of hs) {
     if (!v.alive || !v.downed) continue;
     if (!ups.length || G.now > v.downed) { v.downed = 0; if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 0 }); kill(v, null, { weapon: 'bleed' }); continue; }
     const by = ups.find((h) => (h.isPlayer ? !!input.keys[G.profile.settings.keys.interact] : h.revHold) && Math.hypot(h.x - v.x, h.z - v.z) < 1.9);
     v.reviveT = by ? v.reviveT + dt : Math.max(0, v.reviveT - dt * 2);
-    if (by && v.reviveT >= 3) revive(v, by);
+    if (by && v.reviveT >= ZOMBIES.reviveSecs) revive(v, by);
   }
-  if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.ceil(P.downed - G.now)} s` + (P.reviveT > 0 ? ` · reviving ${Math.round(P.reviveT / 3 * 100)}%` : ''));
-  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / 3 * 100)}%` : '')); }
+  if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.ceil(P.downed - G.now)} s` + (P.reviveT > 0 ? ` · reviving ${Math.round(P.reviveT / ZOMBIES.reviveSecs * 100)}%` : ''));
+  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / ZOMBIES.reviveSecs * 100)}%` : '')); }
 }
 function zombieName(r) { return r >= 8 && chance(0.2) ? 'BRUTE' : 'ZOMBIE'; }
 const zombies = {
@@ -340,21 +353,23 @@ const zombies = {
     return true;
   },
   // multiplayer host: a remote player buys (points are shared by the squad)
+  // MP-11: half price only for guns the host knows they have (their starting pistol, or one the host handed them this
+  // match), not for whatever list the joiner sends
   netBuy(u, idx, have) {
-    const s = stations[idx], m = G.match, no = (msg) => G.mp.toRemote(u, { t: 'deny', msg });
+    const s = isIdx(idx, stations) ? stations[idx] : null, m = G.match, no = (msg) => G.mp.toRemote(u, { t: 'deny', msg }); // MP-12: "__proto__" made the points NaN
     if (!s || !u.alive || Math.hypot(s.x - u.x, s.z - u.z) > 2.6) return;
-    const cost = s.kind === 'box' ? Z.box : have.includes(s.id) ? Math.round(s.cost / 2) : s.cost;
+    const got = zGot(u), cost = s.kind === 'box' ? Z.box : got.has(s.id) ? Math.round(s.cost / 2) : s.cost;
     if (s.kind === 'box' && boxRoll) return no('The box is spinning…');
     if (m.points < cost) return no('Not enough points');
     m.points -= cost; hud.scoreChanged();
-    if (s.kind === 'wall') G.mp.toRemote(u, { t: 'give', id: s.id, owned: have.includes(s.id) });
+    if (s.kind === 'wall') { G.mp.toRemote(u, { t: 'give', id: s.id, owned: got.has(s.id) }); got.add(s.id); }
     else { const pool = shuffle(ALL_GUNS.concat(['rpg']).filter((g) => !have.includes(g))); boxRoll = { s, id: pool[0], at: G.now + 2.2, u }; G.mp.toRemote(u, { t: 'deny', msg: 'The box is deciding…' }); }
   },
   // multiplayer client: the host's answers
   netGive(m) { zGive(m.id); play('pickup'); hud.notice(m.box ? `The box gave you ${WEAPONS[m.id].name}` : m.owned ? `${WEAPONS[m.id].name} ammo` : `Bought ${WEAPONS[m.id].name}`); },
   netPowerup(m) {
     if (m.a === '+') spawnPowerup(m.x, m.y, m.z, POWERUPS.find((p) => p[0] === m.id), m.k);
-    else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { G.scene.remove(powerups[i].mesh); powerups.splice(i, 1); } }
+    else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { disposeObject(powerups[i].mesh); powerups.splice(i, 1); } }
   },
   clientUpdate() {
     spinPowerups(); stationPrompt(G.player);
@@ -376,7 +391,7 @@ const zombies = {
     else { P.downed = 0; P.prone = false; if (m.hp) { P.health = m.hp; hud.banner('Revived', '', 'streak'); } }
   },
   netHostMsg(u, m) { if (u) u.revHold = !!m.rev; },
-  update() {
+  update(dt) {
     const m = G.match, P = G.player;
     // rounds
     if (m.roundState === 'none' || (m.roundState === 'break' && G.now >= m.nextRoundAt)) {
@@ -386,8 +401,8 @@ const zombies = {
       m.maxAlive = Math.max(4, Math.min(24, Math.round((4 + m.round) * (1 + 0.5 * (np - 1)) * zd().alive)));
       hud.banner(`Round ${m.round}`, m.round === 1 ? 'They’re coming. Buy weapons off the walls with points.' : `${m.toSpawn} undead`, 'wave'); play('wave', null, { important: true });
     }
-    for (let i = G.bots.length - 1; i >= 0; i--) { const b = G.bots[i]; if (!b.alive && G.now > b.respawnAt + 0.8) G.removeBot(b); }
-    const alive = G.bots.filter((b) => b.alive).length;
+    let alive = 0; // counted here: no new array every frame (PF-4)
+    for (let i = G.bots.length - 1; i >= 0; i--) { const b = G.bots[i]; if (b.alive) alive++; else if (G.now > b.respawnAt + 0.8) G.removeBot(b); }
     if (m.roundState === 'fighting') {
       if (m.toSpawn > 0 && alive < (m.maxAlive || 6) && G.now >= m.nextSpawnAt) {
         m.nextSpawnAt = G.now + Math.max(0.5, 2.2 - m.round * 0.1); m.toSpawn--; m.alive = alive + 1;
@@ -395,12 +410,12 @@ const zombies = {
         b.zombie = true; b.maxHealth = b.health = Math.round(zHealth(m.round) * (name === 'BRUTE' ? 2 : 1)); b.brain.speedMul = zFrac(m.round) * zd().spd * (name === 'BRUTE' ? 0.85 : 1) * (PHYS.walk * PHYS.sprintMul * 0.95) / (PHYS.walk * WEAPONS.knife.speed * (G.match.ai.speed || 1) * PHYS.sprintMul); b.brain.alwaysHunt = true;
         b.clawDmg = zClaw(m.round) * (name === 'BRUTE' ? 1.5 : 1);
       }
-      if (m.toSpawn <= 0 && alive === 0) { m.roundState = 'break'; m.nextRoundAt = G.now + 10; if (m.round <= 5 || m.round % 5 === 0) squadResupply(); for (const h of humans()) if (h.downed) revive(h, null); hud.banner(`Round ${m.round} survived`, 'Next round in 8 seconds', 'streak'); play('streak', null, { important: true }); }
+      if (m.toSpawn <= 0 && alive === 0) { m.roundState = 'break'; m.nextRoundAt = G.now + ZOMBIES.roundBreak; if (m.round <= 5 || m.round % 5 === 0) squadResupply(); for (const h of humans()) if (h.downed) revive(h, null); hud.banner(`Round ${m.round} survived`, `Next round in ${ZOMBIES.roundBreak} seconds`, 'streak'); play('streak', null, { important: true }); }
     }
     m.remaining = m.toSpawn + alive;
     // box roll
     if (boxRoll && G.now >= boxRoll.at) {
-      if (boxRoll.u) { if (boxRoll.u.rec) G.mp.toRemote(boxRoll.u, { t: 'give', id: boxRoll.id, box: 1 }); }
+      if (boxRoll.u) { if (boxRoll.u.rec) { G.mp.toRemote(boxRoll.u, { t: 'give', id: boxRoll.id, box: 1 }); zGot(boxRoll.u).add(boxRoll.id); } }
       else { zGive(boxRoll.id); hud.notice(`The box gave you ${WEAPONS[boxRoll.id].name}`); play('pickup'); }
       boxRoll = null;
     }
@@ -419,7 +434,7 @@ const zombies = {
       }
     }
     stationPrompt(P);
-    reviveTick(1 / 60);
+    reviveTick(dt);
   },
   score() {
     const m = G.match, fx = [G.now < m.insta ? 'Insta-kill' : '', G.now < m.doubleUntil ? 'Double points' : ''].filter(Boolean).join(' · ');
