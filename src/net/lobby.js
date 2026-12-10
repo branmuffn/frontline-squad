@@ -10,6 +10,7 @@ import { phoneBotCap } from './rules.js';
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 import { goFullscreen } from '../core/touch.js';
+import { copyText } from '../ui/clip.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
@@ -188,10 +189,9 @@ function fillSkins() {
   fill('mpSkinU', SKINS.uniform, sk.uniform, 'Uniform'); fill('mpSkinP', SKINS.pattern, sk.pattern, 'Pattern'); fill('mpSkinH', SKINS.helmet, sk.helmet, 'Helmet');
 }
 const status = (msg, kind = '') => { const s = $('mpStatus'); s.textContent = msg || ''; s.className = 'mp-status ' + kind; };
+// resolves true only when the clipboard really took it (MP-8: Firefox and Safari refuse late writes)
 function copy(text, btn) {
-  const done = () => { if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1200); } };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
-  else { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch {} ta.remove(); }
+  return copyText(text).then((ok) => { if (ok && btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1200); } return ok; });
 }
 const name = () => { saved.name = $('mpName').value.trim() || saved.name; persist(); return saved.name; };
 
@@ -257,7 +257,7 @@ export function initLobby(cb) {
   $('mpInvite').addEventListener('click', async () => {
     if (!net.session.host) { setState('host'); fillSettings(saved.cfg); net.hostOpen(name(), { ...saved.cfg }, G.profile.skin); }
     status('Making invite code…');
-    try { const c = await net.hostInvite(); $('mpInviteOut').value = c; copy(c); status('Invite copied. Send it to your friend, then paste their reply below.', 'ok'); }
+    try { const c = await net.hostInvite(); $('mpInviteOut').value = c; status(await copy(c) ? 'Invite copied. Send it to your friend, then paste their reply below.' : 'Tap the code box and copy it. Send it to your friend, then paste their reply below.', 'ok'); }
     catch (e) { status(e.message, 'warn'); }
   });
   $('mpInviteOut').addEventListener('focus', (e) => e.target.select());
@@ -273,8 +273,8 @@ export function initLobby(cb) {
       setState('client');
       const run = net.joinManual(name(), $('mpInviteIn').value, G.profile.skin, watch); tok = net.session.tok;
       const c = await run;
-      $('mpReplyOut').value = c; copy(c);
-      status('Reply copied. Send it to the host; you connect as soon as they paste it.', 'ok');
+      $('mpReplyOut').value = c;
+      status(await copy(c) ? 'Reply copied. Send it to the host; you connect as soon as they paste it.' : 'Tap the code box and copy it. Send it to the host; you connect as soon as they paste it.', 'ok');
     } catch (e) { if (tok !== undefined && net.session.tok !== tok) return; status(e.message, 'warn'); net.leave(true); setState('choose'); } // MP-4: as for join above
   };
   $('mpReply').addEventListener('click', () => reply(false));

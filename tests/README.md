@@ -104,3 +104,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `dispose.mjs` — node only, no browser: the dispose helper frees an object's own geometry, materials and textures once, leaves shared ones alone (cached gun and vehicle models, claymore body, smoke texture, sprite quad), and every removal point uses it (PF-3).
 - `gpumem.mjs` — GPU memory (renderer.info, one real frame each) does not climb over CTF, Zombies and S&D rematches or yard/outpost map switches; a taken power-up frees its mesh (PF-3).
 - `zombierules.mjs` — node only, no browser: Zombies revive counts real frame time and the round-break banner and wait use the same `ZOMBIES` numbers in config.js (GP-9).
+- `clip.mjs` — copying a manual code reports whether the clipboard really took it, and the lobby says "copied" only then, else "Tap the code box and copy it" (MP-8).
