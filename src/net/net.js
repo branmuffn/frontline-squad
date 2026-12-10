@@ -21,7 +21,7 @@ import { awardKill } from '../game/progression.js';
 import { pickSpawn, endMatch } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
-import { succOrder, phoneBotCap } from './rules.js';
+import { succOrder, phoneBotCap, shiftTimers } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
@@ -75,6 +75,8 @@ function awake(on) {
   navigator.wakeLock.request('screen').then((w) => { if (!S.role) { w.release().catch(() => {}); return; } wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); }).catch(() => {});
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.role) awake(true); });
+// MP-5: the match runs in requestAnimationFrame, so a hidden host tab freezes it for everyone: tell the joiners why
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (S.host && S.live) bcast({ t: 'hp', on: document.hidden ? 1 : 0 }); });
 export function hostOpen(name, cfg, skin, wantCode, note) {
   leave(true);
   Object.assign(S, { role: 'host', host: true, client: false, name: clean(name), cfg, remotes: [], nextSlot: 1, skin: cleanSkin(skin || S.skin) });
@@ -286,7 +288,7 @@ export function leave(silent) {
   S.pending = null; S.tok = (S.tok || 0) + 1; // MP-3: a join still on its way when we leave is dropped when it arrives (joinCode)
   if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
   clearProxies();
-  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null }); // MP-3: no old succession list or room code in the next room
+  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null, hostPaused: false }); // MP-3: no old succession list or room code in the next room
   if (!silent) S.reconnecting = false; // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
   awake(false);
   if (G.mp === S) G.mp = null;
@@ -615,6 +617,7 @@ function clientMsg(m) {
     case 'mode': { const H = G.match && G.match.hook; if (H && H.netMsg) H.netMsg(m); break; }
     case 'png': showPing(m); break;
     case 'deny': if (m.msg) { play('deny'); hud.notice(m.msg); } break;
+    case 'hp': S.hostPaused = !!m.on; S.pauseHintT = 0; if (!m.on) hud.hint('Host is back', 'The match goes on.', 2); break; // MP-5 (clientUpdate shows the pause)
     case 'pk': if (m.k === 'ammo') { pickupAmmo(); hud.notice('Ammo resupplied'); } else hud.notice(`Medkit +${m.a} HP`); play('pickup'); break;
     case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, m.g || 2); hud.setAmmo(P); } break; }
     case 'bn': hud.banner(m.a, (m.b || '').replace('{use}', hud.keyName('interact'))); if (m.s) play(m.s, null, { important: true }); break;
@@ -628,7 +631,7 @@ function clientMsg(m) {
   }
 }
 function clientStart(m) {
-  S.reconnecting = false; // back in a match (MP-1)
+  S.reconnecting = false; S.hostPaused = false; // back in a match (MP-1)
   if (S.link) S.link.send({ t: 'go' });
   if (S.live && m.uid === S.uid && m.late) return; // a re-sent start we already have
   S.uid = m.uid; S.team = m.team; S.seq = m.seq; S.haveClock = false; S.mstr = '';
@@ -827,7 +830,10 @@ function syncRoster(list) {
 }
 function onSnap(m) {
   const lt = now(), off = m.n - lt;
-  if (!S.haveClock || Math.abs(off - S.offset) > 0.5) { S.offset = off; S.haveClock = true; }
+  if (!S.haveClock || Math.abs(off - S.offset) > 0.5) {
+    if (S.haveClock) shiftTimers(G.player, off - S.offset); // MP-5: the host's clock jumped (its tab was hidden): our timers keep their time left
+    S.offset = off; S.haveClock = true;
+  }
   else S.offset = off > S.offset ? S.offset + (off - S.offset) * 0.1 : S.offset + (off - S.offset) * 0.02; // late packets don't drag the clock back
   if (m.m) applyMatch(m.m);
   for (const a of m.u) {
@@ -865,6 +871,7 @@ function proxyDie(u, killer) {
 function clientUpdate(dt) {
   const t = now();
   if (S.haveClock) G.now = t + S.offset;
+  if (S.hostPaused && G.realTime > (S.pauseHintT || 0)) { S.pauseHintT = G.realTime + 2; hud.hint('Host paused', 'The host switched away from the game, so the match is frozen until they come back.', 3); } // MP-5
   const rt = G.now - (S.proxies.size + 1 > 8 ? 0.12 : INTERP); // big rooms: 20 Hz snapshots, a little more buffer
   for (const u of S.proxies.values()) {
     const st = sample(u.buf, rt);

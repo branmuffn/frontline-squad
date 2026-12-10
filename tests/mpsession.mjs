@@ -2,6 +2,7 @@
 // MP-3: after the host leaves, a spectator reconnects as a spectator, and quitting (Back) clears the old succession list
 //       and room code and stops the migration retries.
 // MP-4: a failed join (room not found) closes its half-open session; Back from the first screen closes any left open.
+// MP-5: a hidden host tab shows joiners a 'Host paused' notice, and their timers survive the clock jump on its return.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -93,6 +94,25 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   const m2 = await state(C);
   check('MP-4: Back from the first screen closes a session left open', m2.role === null && !m2.mp, m2);
   await C.close();
+}
+
+// MP-5: the host's tab is hidden (its game stops; here: its page isn't stepped) for 10 s of the joiner's time. The
+// joiner sees a 'Host paused' notice; when the host comes back the joiner's clock jumps back 10 s, and a cooldown
+// that was running keeps its time left instead of growing by 10 s.
+{
+  const H = await host(), C = await mk('C1'); await join(H, C, 'BRAVO');
+  await sleep(200); await ev(H, () => window.__frontline.net.hostStart()); await run([H, C], 240);
+  const vis = (p, hidden) => ev(p, (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  await vis(H, true); await sleep(200);
+  await run([C], 600); // only the joiner's game runs
+  const p1 = await ev(C, () => { const P = window.__frontline.G.player, el = document.getElementById('hint'); P.adsBlockUntil = window.__frontline.G.now + 3; return { paused: !!window.__frontline.net.session.hostPaused, hint: el.classList.contains('show') && /Host paused/.test(el.textContent) }; });
+  check('MP-5: joiners are told the host paused', p1.paused && p1.hint, p1);
+  await vis(H, false); await sleep(200);
+  await run([H, C], 30);
+  const p2 = await ev(C, () => { const G = window.__frontline.G; return { paused: !!window.__frontline.net.session.hostPaused, left: G.player.adsBlockUntil - G.now }; });
+  check('MP-5: the pause notice ends when the host is back', !p2.paused, p2);
+  check('MP-5: a running cooldown keeps its time left after the clock jump', p2.left > 2 && p2.left <= 3, p2);
+  await H.close(); await C.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
