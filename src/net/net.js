@@ -210,8 +210,10 @@ export async function joinCode(name, code, skin, spec) {
   Object.assign(S, { role: 'client', host: false, client: true, name: clean(name), skin: cleanSkin(skin || S.skin), ready: false, spectate: !!spec, slot: undefined, lobby: [], joined: { code, skin, spec: !!spec } }); chat.reset();
   G.mp = S; awake(true);
   status('Joining room ' + code.toUpperCase() + '…');
-  const p = joinRoom(code); S.pending = p;
-  try { attach(await p); } catch (e) { status(e.message, 'warn'); throw e; }
+  const tok = S.tok, p = joinRoom(code); S.pending = p;
+  let L; try { L = await p; } catch (e) { status(e.message, 'warn'); throw e; }
+  if (S.tok !== tok) { L.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Quit, Back): don't slip back in
+  attach(L);
 }
 // lost the host while waiting in the lobby: rejoin the same room code (a few tries), keeping the Ready choice
 function rejoin(tries) {
@@ -227,8 +229,8 @@ function rejoin(tries) {
 // broker says the room is gone, the host really left: hand over by the succession list. Can't reach anyone after
 // LIVE_REJOIN.tries: end the match with a message instead of sitting on a frozen map.
 const LIVE_REJOIN = { tries: 8, wait: 1500 };
-function liveRejoin(code, tries, saved) {
-  const sc = S.succ, name = S.name, skin = S.skin, spec = S.spectate, cb = S.cb;
+function liveRejoin(code, tries, saved, sc = S.succ) { // sc: carried along, since each try's leave(true) clears S.succ (MP-3)
+  const name = S.name, skin = S.skin, spec = S.spectate, cb = S.cb;
   S.reconnecting = true; // the match keeps showing, but this page doesn't run the host's rules meanwhile (match.js)
   status(`Lost the connection to the host. Reconnecting… (${tries}/${LIVE_REJOIN.tries})`, 'warn');
   if (tries === 1) hud.banner('Connection lost', 'Reconnecting…', 'wave');
@@ -237,7 +239,7 @@ function liveRejoin(code, tries, saved) {
     joinCode(name, code, skin, spec).then(() => refreshUi()).catch((e) => {
       if (!S.client || !S.reconnecting) return;
       if (e && e.type === 'peer-unavailable' && sc && sc.code && G.match) { S.succ = sc; S.reconnecting = false; if (migrate(saved)) return; }
-      if (tries < LIVE_REJOIN.tries) { liveRejoin(code, tries + 1, saved); return; }
+      if (tries < LIVE_REJOIN.tries) { liveRejoin(code, tries + 1, saved, sc); return; }
       S.reconnecting = false; S.live = false; clearProxies(); cb.abort('Lost the connection to the host.'); refreshUi();
     });
   }, LIVE_REJOIN.wait);
@@ -246,8 +248,10 @@ export async function joinManual(name, invite, skin, spec) {
   leave(true);
   Object.assign(S, { role: 'client', host: false, client: true, name: clean(name), skin: cleanSkin(skin || S.skin), ready: false, spectate: !!spec, slot: undefined, lobby: [], joined: null }); chat.reset();
   G.mp = S;
-  const r = await manualReply(invite); S.reply = r;
-  r.link.then(attach).catch((e) => status(e.message, 'warn'));
+  const tok = S.tok, r = await manualReply(invite);
+  if (S.tok !== tok) { r.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Back): this reply code is dead
+  S.reply = r;
+  r.link.then((L) => { if (S.tok === tok) attach(L); else L.close(); }).catch((e) => status(e.message, 'warn'));
   status('Send this reply code to the host. It connects when they paste it.');
   return r.code;
 }
@@ -279,9 +283,10 @@ export function leave(silent) {
   if (S.room) { S.room.close(); S.room = null; }
   if (S.invite) { S.invite.close(); S.invite = null; }
   if (S.pending && S.pending.cancel) S.pending.cancel();
+  S.pending = null; S.tok = (S.tok || 0) + 1; // MP-3: a join still on its way when we leave is dropped when it arrives (joinCode)
   if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
   clearProxies();
-  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null });
+  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null }); // MP-3: no old succession list or room code in the next room
   if (!silent) S.reconnecting = false; // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
   awake(false);
   if (G.mp === S) G.mp = null;
@@ -320,7 +325,7 @@ function scoreSnap() {
 function migrate(saved) {
   const sc = S.succ, m = G.match; if (!sc || !m) return false;
   const keep = { time: m.time, ts: m.teamScores && m.teamScores.slice(), scores: saved || scoreSnap() };
-  const me = S.name, first = sc.order[0] === me, cfg = { ...sc.cfg, hostWatch: false }, skin = S.skin; // the new host was playing: they keep playing
+  const me = S.name, first = sc.order[0] === me, cfg = { ...sc.cfg, hostWatch: false }, skin = S.skin, spec = S.spectate; // the new host was playing: they keep playing
   hud.banner('Host left', first ? 'You are taking over the match…' : `${sc.order[0]} is taking over…`);
   S.live = false; clearProxies();
   if (first) {
@@ -339,7 +344,7 @@ function migrate(saved) {
     let tries = 0; const go = () => {
       if (S.link || !S.reconnecting) return;
       if (tries++ > 8) { S.reconnecting = false; if (S.client) { clearProxies(); S.cb.abort('Couldn’t reach the new host.'); refreshUi(); } return; }
-      joinCode(me, sc.code, skin).catch(() => setTimeout(go, 1500));
+      joinCode(me, sc.code, skin, spec).catch(() => setTimeout(go, 1500)); // MP-3: a spectator comes back as a spectator
     };
     setTimeout(go, 1800);
   }

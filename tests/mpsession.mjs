@@ -1,0 +1,80 @@
+// Multiplayer session edge cases (Duet find pass, 2026-12): node tests/mpsession.mjs (FPS_LOOPBACK=1 on the M14, see README)
+// MP-3: after the host leaves, a spectator reconnects as a spectator, and quitting (Back) clears the old succession list
+//       and room code and stops the migration retries.
+// Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8');
+const STEP = `window.__rafq=[];window.__t=0;window.requestAnimationFrame=function(f){window.__rafq.push(f);return window.__rafq.length;};
+window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__t+=dtms;const q=window.__rafq;window.__rafq=[];for(const f of q)f(window.__t);}};
+performance.now=function(){return window.__t;};`;
+const INIT = STEP + `window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
+const html = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
+const errors = [];
+async function mk(tag, init = INIT) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+  page.on('request', (q) => { const u = q.url(); if (!u.startsWith('http://game.local/') && !u.startsWith('data:') && !u.startsWith('blob:')) errors.push(tag + ' EXTERNAL ' + u); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' ' + m.text()); });
+  page.on('pageerror', (e) => errors.push(tag + ' PAGEERR ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
+  await page.route('**/three.min.js', (r) => r.fulfill({ contentType: 'application/javascript', body: THREE }));
+  await page.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await page.addInitScript(init);
+  await page.goto('http://game.local/');
+  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.evaluate(() => { const r = window.__frontline.G.renderer; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; window.__frontline.input.freeLook = true; });
+  return page;
+}
+
+const out = {}, fail = [];
+const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fail.push(n); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (p, f, a) => p.evaluate(f, a);
+// one joiner page joins the host page with manual codes (spec: as a spectator)
+async function join(H, C, name, spec = false) {
+  const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (a) => window.__frontline.net.joinManual(a[0], a[1], undefined, a[2]), [name, inv, spec]);
+  await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
+  for (let i = 0; i < 80 && !(await ev(C, () => !!window.__frontline.net.session.link)); i++) await sleep(50);
+  if (!spec) await ev(C, () => window.__frontline.net.setReady(true));
+}
+async function host(cfg = { mode: 'tdm', map: 'yard', skill: 5, count: 3, bots: {} }) {
+  const H = await mk('HOST');
+  await ev(H, (c) => { window.__frontline.net.hostOpen('ALPHA', c); window.__frontline.net.session.code = 'KQXPA'; }, cfg);
+  return H;
+}
+async function run(pages, frames) { for (let i = 0; i < frames; i += 2) { for (const p of pages) await p.evaluate(() => window.__step(2)); if (i % 20 === 0) await sleep(5); } }
+const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.session; return { role: S.role, host: !!S.host, client: !!S.client, live: !!S.live, link: !!S.link, spectate: !!S.spectate, succ: S.succ || null, code: S.code || null, reconnecting: !!S.reconnecting, joined: S.joined || null, mp: !!F.G.mp, status: (document.getElementById('mpStatus') || {}).textContent || '', remotes: (S.remotes || []).filter((r) => r.hello).map((r) => r.name) }; });
+
+// MP-3: the host's page closes mid-match and the broker says the room is gone. BRAVO (first in line) takes over;
+// CHARLIE and the spectator DELTA retry the new room code. DELTA must retry as a spectator; CHARLIE presses Back.
+{
+  const H = await host(), C1 = await mk('C1'), C2 = await mk('C2'), C3 = await mk('C3');
+  await join(H, C1, 'BRAVO'); await join(H, C2, 'CHARLIE'); await join(H, C3, 'DELTA', true);
+  await sleep(200); await ev(H, () => window.__frontline.net.hostStart());
+  let all = [H, C1, C2, C3]; await run(all, 240);
+  const before = await state(C2);
+  check('MP-3: joiners know the succession list', before.succ && before.succ.code === 'KQXPB' && before.succ.order[0] === 'BRAVO' && !before.succ.order.includes('DELTA'), before.succ);
+  for (const C of [C1, C2, C3]) await ev(C, () => { window.__NET_OPTS.fakeRooms = { KQXPA: 'gone', KQXPB: 'down' }; });
+  await H.close(); all = [C1, C2, C3];
+  for (const C of all) await ev(C, () => { const L = window.__frontline.net.session.link; if (L) L.close(); });
+  await sleep(4500); await run(all, 10);
+  const d = await state(C3);
+  check('MP-3: the spectator retries the new host as a spectator', d.client && d.spectate && d.reconnecting, d);
+  await ev(C2, () => window.__frontline.net.leave()); // Back
+  const c = await state(C2);
+  check('MP-3: Back clears the old succession list and room code', c.role === null && c.succ === null && c.code === null && !c.reconnecting && !c.mp, c);
+  await sleep(4000);
+  const c2 = await state(C2);
+  check('MP-3: no join attempt after Back', c2.role === null && !c2.client && !/Joining room/.test(c2.status), c2);
+  for (const p of all) await p.close();
+}
+
+check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
+console.log(JSON.stringify(out, null, 1)); console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK mpsession');
+process.exitCode = fail.length ? 1 : 0;
+await browser.close();
