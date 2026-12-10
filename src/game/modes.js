@@ -17,6 +17,7 @@ import { giveWeapons, refillAmmo } from '../entities/player.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
+import { isIdx } from '../net/guard.js';
 
 const keyE = () => hud.keyName('interact');
 const disposeAll = (list) => { for (const o of list) disposeObject(o.mesh); list.length = 0; }; // PF-3: free GPU memory too
@@ -352,7 +353,7 @@ const zombies = {
   // MP-11: half price only for guns the host knows they have (their starting pistol, or one the host handed them this
   // match), not for whatever list the joiner sends
   netBuy(u, idx, have) {
-    const s = stations[idx], m = G.match, no = (msg) => G.mp.toRemote(u, { t: 'deny', msg });
+    const s = isIdx(idx, stations) ? stations[idx] : null, m = G.match, no = (msg) => G.mp.toRemote(u, { t: 'deny', msg }); // MP-12: "__proto__" made the points NaN
     if (!s || !u.alive || Math.hypot(s.x - u.x, s.z - u.z) > 2.6) return;
     const got = zGot(u), cost = s.kind === 'box' ? Z.box : got.has(s.id) ? Math.round(s.cost / 2) : s.cost;
     if (s.kind === 'box' && boxRoll) return no('The box is spinning…');

@@ -25,7 +25,7 @@ import { succOrder, phoneBotCap, shiftTimers } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -542,9 +542,9 @@ function hostMsg(r, m) {
   }
   if (!S.live || !u) return;
   switch (m.t) {
-    case 'st': if (m.q === r.seq) { r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break;
+    case 'st': if (m.q === r.seq) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
     case 'hit': {
-      const v = unitById(m.id), w = WEAPONS[m.w];
+      const v = unitById(m.id), w = own(WEAPONS, m.w) ? WEAPONS[m.w] : null; // MP-12: never an inherited name
       const road = m.w === 'roadkill' && u.vehicle && u.seat === 0; // run over by a joiner's jeep
       if (!v || !v.alive || !u.alive || !(w || road) || !(m.a > 0) || m.a > 1000) break;
       if (!road && !hitOk(m.w, m.a, G.match.mode)) break; // MP-11: no more than that weapon can do in one hit
@@ -555,8 +555,8 @@ function hostMsg(r, m) {
     case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
     case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
     case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
-    case 'door': { const d = G.world.doors && G.world.doors[m.i]; if (d) toggleDoor(d); break; }
-    case 'brl': { const c = (G.world.barrelCols || [])[m.i]; if (c && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; }
+    case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d) toggleDoor(d); break; } // MP-12: range-checked
+    case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; if (c && typeof m.a === 'number' && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; } // MP-12
     case 'take': {
       const d = drops.find((x) => x.key === m.k);
       if (!d || !u.alive || Math.hypot(d.x - u.x, d.z - u.z) > 2.5) { r.link.send({ t: 'deny', msg: '' }); break; }
@@ -573,7 +573,7 @@ function hostMsg(r, m) {
     case 'ven': case 'vex': case 'vsw': case 'vdm': vehHostMsg(r, m); break;
     case 'png': if (u && [m.x, m.y, m.z].every(Number.isFinite) && now() - (r.markT || 0) > 0.3) { r.markT = now(); relayPing({ x: m.x, y: m.y, z: m.z, k: ['enemy', 'here', 'danger'].includes(m.k) ? m.k : 'here', n: r.name }, u.team, r); } break;
     case 'hmsg': { const H = G.match.hook; if (H && H.netHostMsg) H.netHostMsg(u, m); break; }
-    case 'buy': { const H = G.match.hook; if (H && H.netBuy) H.netBuy(u, m.s, m.have || []); break; }
+    case 'buy': { const H = G.match.hook; if (H && H.netBuy) H.netBuy(u, m.s, strs(m.have)); break; } // MP-12: a list of names, nothing else
   }
 }
 

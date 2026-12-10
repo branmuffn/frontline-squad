@@ -89,3 +89,9 @@ export function dropOk(u, id, ammo, t) {
   const n = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : max);
   return ammo && typeof ammo === 'object' ? { mag: n(ammo.mag, Math.ceil(w.mag * 1.5)), res: n(ammo.res, Math.ceil(w.reserve * 1.5)) } : undefined;
 }
+
+// MP-12: ids and indexes from joiners. An index must be a whole number inside the list (so "__proto__", "length", -1
+// or 1.5 find nothing), and a name must be the table's own key (Object.hasOwn), never something inherited.
+export const isIdx = (i, list) => Number.isInteger(i) && i >= 0 && !!list && i < list.length;
+export const own = (table, k) => typeof k === 'string' && !!table && Object.hasOwn(table, k);
+export const strs = (a, n = 64) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, n) : []);

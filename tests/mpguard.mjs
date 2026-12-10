@@ -1,7 +1,8 @@
 // MP-11 (Duet find pass, 2026-12): a modified joiner's messages with consequences are checked by the host. Two pages
 // (host + joiner over manual codes, no broker); the joiner sends bad messages straight down its link and the host must
 // ignore them: a "fall" that heals, a 1000-damage M4 hit, a grenade flood, a rocket while holding an M4, a shot in a
-// bot's name, an RPG "dropped" without picking anything up. The pure checks: tests/guard.mjs (node).
+// bot's name, an RPG "dropped" without picking anything up. MP-12: door / barrel / Zombies station ids "__proto__",
+// -1 or too big must not touch Array.prototype or turn the squad's points into NaN. The pure checks: tests/guard.mjs (node).
 // usage: node tests/mpguard.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -93,6 +94,22 @@ const remote = (H) => ev(H, () => { const u = window.__frontline.G.units.find((x
   // 'drop': an RPG with lots of ammo, never picked up
   await send(C, [{ t: 'drop', id: 'rpg', ammo: { mag: 99, res: 999 } }]); await sleep(150); await run(2);
   check('drop: no RPG out of thin air', !(await ev(H, () => window.__frontline.worldprops.drops.some((d) => d.id === 'rpg'))));
+  // MP-12: ids that aren't in the list ("__proto__" reached Array.prototype)
+  const protoKeys = () => ev(H, () => Object.getOwnPropertyNames(Array.prototype).length + '/' + Object.getOwnPropertyNames(Object.prototype).length);
+  const k1 = await protoKeys();
+  await send(C, ['__proto__', 'length', -1, 1e9, 1.5].flatMap((i) => [{ t: 'door', i }, { t: 'brl', i, a: 50 }]));
+  await send(C, [{ t: 'hit', id: bot.id, a: 10, w: 'constructor', z: 'body', h: false, m: false, d: 4 }, { t: 'drop', id: '__proto__', ammo: null }]);
+  await sleep(150); await run(4);
+  check('MP-12: bad door / barrel ids leave Array.prototype alone', (await protoKeys()) === k1, [k1, await protoKeys()]);
+  await H.close(); await C.close();
+}
+{ // MP-12: Zombies 'buy' with station "__proto__" made the squad's points NaN (every buy free after that)
+  const { H, C, run } = await room('zombies', 'yard');
+  const p0 = await ev(H, () => window.__frontline.G.match.points);
+  await send(C, [{ t: 'buy', s: '__proto__', have: [] }, { t: 'buy', s: -1, have: 'm4' }, { t: 'buy', s: 'length', have: { length: 5 } }]);
+  await sleep(150); await run(4);
+  const p1 = await ev(H, () => window.__frontline.G.match.points);
+  check('MP-12: Zombies points stay a number', Number.isFinite(p1) && p1 >= p0, [p0, p1]);
   await H.close(); await C.close();
 }
 

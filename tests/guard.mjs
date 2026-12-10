@@ -3,6 +3,8 @@
 //    rockets counted per life, near the thrower, not faster than they can be thrown / fired; 'vdm' one bullet's worth at
 //    the gun's rate; 'sh' always the sender's own unit; 'drop' only the old gun, once, after a floor pickup; Zombies
 //    half price only for guns the host gave (source check of modes.js)
+//  - MP-12: joiner ids and indexes are range-checked (whole numbers inside the list) and names must be the table's own
+//    keys, so "__proto__" can't reach Array.prototype / Object.prototype (door, barrel, Zombies buy, hit, state)
 // The same bad messages sent from a real joiner page: tests/mpguard.mjs (browser).
 import fs from 'fs';
 import path from 'path';
@@ -89,6 +91,22 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
 {
   const net = fs.readFileSync(path.join(HERE, '../src/net/net.js'), 'utf8'), veh = fs.readFileSync(path.join(HERE, '../src/net/netveh.js'), 'utf8');
   check('MP-11 handlers use the checks', ['selfDamage(m.a)', 'hitOk(m.w, m.a', 'shotFrom(u, m.s)', 'spawnOk(u, m, now()', 'm.o = u.id; replaySpawn(m, u)', 'dropOk(u, m.id, m.ammo', 'newLife(u)', 'tookGun(u, now())', 'hostGave(u, msg)'].every((k) => net.includes(k)) && veh.includes('vehHitOk(u, m.a'));
+}
+
+// MP-12
+{
+  const list = ['a', 'b', 'c'];
+  check('MP-12 isIdx: 0..length-1 only', N.isIdx(0, list) && N.isIdx(2, list) && ![3, -1, 1.5, '1', '__proto__', 'length', null, undefined, NaN].some((i) => N.isIdx(i, list)));
+  check('MP-12 isIdx: no list, nothing', !N.isIdx(0, undefined) && !N.isIdx(0, null));
+  check('MP-12 the old lookup was the hole', !!list['__proto__'] && !N.isIdx('__proto__', list)); // [].__proto__ is Array.prototype (truthy)
+  check('MP-12 own: own keys only', N.own(WEAPONS, 'm4') && !['__proto__', 'toString', 'constructor', 'hasOwnProperty', 5, null].some((k) => N.own(WEAPONS, k)));
+  check('MP-12 strs: a list of names, nothing else', JSON.stringify(N.strs(['m4', 5, null, 'usp'])) === '["m4","usp"]' && N.strs('m4ak47').length === 0 && N.strs({ length: 3 }).length === 0 && N.strs(Array(500).fill('x')).length === 64);
+  check('MP-11 hit with "__proto__" refused', !N.hitOk('__proto__', 5, 'tdm') && !N.hitOk('constructor', 5, 'tdm'));
+  const u = unit(); N.tookGun(u, 1); check('MP-12 drop "__proto__" refused', N.dropOk(u, '__proto__', null, 1.1) === null);
+  const net = fs.readFileSync(path.join(HERE, '../src/net/net.js'), 'utf8'), modes = fs.readFileSync(path.join(HERE, '../src/game/modes.js'), 'utf8');
+  check('MP-12 handlers: door, barrel, buy, hit, state', ["isIdx(m.i, G.world.doors)", "isIdx(m.i, G.world.barrelCols)", "strs(m.have)", "own(WEAPONS, m.w)", "if (!isIdx(m.w, WIDS)) m.w = -1"].every((k) => net.includes(k))
+    && !/G\.world\.doors\[m\.i\]; if/.test(net) && !/\(G\.world\.barrelCols \|\| \[\]\)\[m\.i\]/.test(net), '');
+  check('MP-12 Zombies buy: station index range-checked', /const s = isIdx\(idx, stations\) \? stations\[idx\] : null/.test(modes));
 }
 
 console.log(JSON.stringify(out, null, 1));
