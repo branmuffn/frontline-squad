@@ -108,3 +108,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `touchcancel.mjs` — phone: a cancelled touch only lets go (no reload, no tap-to-fire shot, no crouch toggle), and a button held through death and respawn does nothing on lift; normal taps still act (PH-7).
 - `framechurn.mjs` — node only, no browser: ally name tags write to the page only when something changes, and the per-frame array copies (live-bot count, revive human list, phone pointer copies) are gone (PF-4).
 - `favicon.mjs` — node only, no browser: index.html and the built one-file game have one inline SVG tab icon that loads nothing from the network (LK-1).
+- `docsfresh.mjs` — node only, no browser: ARCHITECTURE.md, ONE_PAGER.md, README.md and overview.html match the code on the TURN relay (/api/turn), the master record (git, not the ship.sh zip) and hosting (Vercel; Netlify only as history) (LK-2).
