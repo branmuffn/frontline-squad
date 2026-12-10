@@ -128,12 +128,13 @@ function deploy(cfg) {
   setScene(null); stinger('start'); // no music in a match, just the cue
   const veh = G.profile.lobby.vehicles; if (G.mp) G.profile.lobby.vehicles = !!cfg.vehicles; // multiplayer: the host's lobby setting
   ar.reset(); if (G.dynScale && G.dynScale !== 1) { G.dynScale = 1; resize(); } // PF-1: each match starts sharp again
+  if (input.touch) goFullscreen(); // PH-2: ask while the Deploy tap is fresh, before the slow map and nav build
   startMatch(cfg); syncColliderDebug();
   if (cfg.editor) startEditor();
   G.profile.lobby.vehicles = veh;
   showScreen(null);
   wantResume = false;
-  if (input.touch) goFullscreen(); else if (!input.freeLook) requestLock();
+  if (!input.touch && !input.freeLook) requestLock();
 }
 
 let armoryOpen = false;
@@ -176,6 +177,7 @@ function pause(lockError) {
   showPause(lockError);
 }
 function resume() {
+  goFullscreen(); // PH-2: phones only; Android's Back gesture leaves full screen, so Resume asks again
   if (G.netPaused) {
     if (!isLive()) { G.netPaused = false; return; }
     if (input.freeLook || input.touch || isLocked()) { G.netPaused = false; showScreen(null); return; }

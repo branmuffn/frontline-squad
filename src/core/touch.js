@@ -92,12 +92,16 @@ export function setTouch(on) {
 }
 
 // Full screen + landscape where the browser allows it (Android Chrome); iPhone Safari plays in the normal window.
+// PH-2 (Duet find pass, 2026-12): browsers only allow it during a tap, so it is asked from the taps that lead into a match
+// (Deploy, Join, Watch, Ready, Resume); a joiner's match starts from a network message, where asking would only be refused
+// (Firefox logs that), so it isn't asked without a fresh tap.
 export function goFullscreen() {
   if (!input.touch) return;
   const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } };
   try {
     const d = document.documentElement;
     if (document.fullscreenElement || !d.requestFullscreen) { lock(); return; }
+    if (navigator.userActivation && !navigator.userActivation.isActive) return; // no tap just now: it would be refused
     const p = d.requestFullscreen({ navigationUI: 'hide' });
     if (p && p.then) p.then(lock, () => {});
   } catch (e) { /* needs a tap first, or not supported */ }

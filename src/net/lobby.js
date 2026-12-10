@@ -9,6 +9,7 @@ import * as net from './net.js';
 import { phoneBotCap } from './rules.js';
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
+import { goFullscreen } from '../core/touch.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
@@ -234,12 +235,13 @@ export function initLobby(cb) {
     net.hostOpen(name(), { ...saved.cfg }, G.profile.skin, undefined, note); fillSettings(saved.cfg); updateStart(); // fill after hostOpen: host-only rows ("You (host)") need session.host
   });
   $('mpPlayers').addEventListener('click', (e) => { const b = e.target.closest('.kick'); if (b) net.kick(+b.dataset.slot); });
-  $('mpReady').addEventListener('click', () => { net.setReady(!net.session.ready); updateStart(); });
+  $('mpReady').addEventListener('click', () => { goFullscreen(); net.setReady(!net.session.ready); updateStart(); });
   $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { net.sendChat(e.target.value); e.target.value = ''; } });
   // Join plays, Watch spectates (SP1, Brian 2026-11-15: two buttons instead of a Spectate box that was easy to tick)
   const join = (watch) => {
     const code = $('mpCode').value.trim().toUpperCase();
     if (code.length < 5) { status('Type the 5-letter room code from the host.', 'warn'); return; }
+    goFullscreen(); // PH-2: phones only; the host starts the match by message, too late to ask, so ask on Join / Watch / Ready
     setState('client');
     // MP-4: a failed join closes its half-open session (G.mp, the screen wake lock, the PeerJS peer), unless Back or a
     // newer join replaced it meanwhile (the session token changed)
