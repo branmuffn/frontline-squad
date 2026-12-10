@@ -340,6 +340,8 @@ function finishEnd(reason) {
     result = mine > theirs ? 'victory' : mine < theirs ? 'defeat' : 'draw';
     title = result === 'victory' ? 'Victory' : result === 'defeat' ? 'Defeat' : 'Draw';
     detail = `${TEAMS[0].name} ${a}  :  ${b} ${TEAMS[1].name}`;
+  } else if (m.mode === 'sandbox') { // only its timer ends it: no winner, nothing counts
+    result = 'draw'; title = 'Time\u2019s up'; detail = 'Sandbox match over. Nothing here counts toward XP or Career.';
   } else {
     result = 'survival'; title = 'Overrun';
     detail = `You held out until wave ${m.wave} with ${m.points.toLocaleString()} points.`;
