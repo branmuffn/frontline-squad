@@ -51,7 +51,7 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
   if (mode === 'gungame') {
     const w0 = await ev(C, () => window.__frontline.G.player.weapons[0]);
     const bid = await ev(H, () => window.__frontline.G.bots.find((b) => b.alive).id);
-    await ev(C, (a) => { const F = window.__frontline, u = F.net.session.proxies.get(a[0]); u.protectUntil = 0; F.G.profile.career.medals = {}; F.damage(u, 999, F.G.player, { weapon: a[1], zone: 'head', headshot: true, dist: 45 }); }, [bid, w0]);
+    await ev(C, (a) => { const F = window.__frontline, u = F.net.session.proxies.get(a[0]); u.protectUntil = 0; F.G.profile.career.medals = {}; for (let i = 0; i < 40; i++) F.damage(u, 15, F.G.player, { weapon: a[1], zone: 'head', headshot: true, dist: 45 }); }, [bid, w0]); // MP-11: claims within one hit of the gun
     await run(30);
     const r = await ev(C, () => [window.__frontline.G.player.gg, window.__frontline.G.player.weapons[0]]);
     check('gungame tier up', r[0] === 1 && r[1] !== w0, [w0, r]);

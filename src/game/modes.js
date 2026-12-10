@@ -243,6 +243,7 @@ function nearStation() {
   return best;
 }
 // guns this player has ever bought this match: buying one back costs half (Brian, 2026-11-19)
+const zGot = (u) => u.zGot || (u.zGot = new Set(['usp', 'knife'])); // host: guns a joiner has had this match (MP-11)
 function zHave() { const P = G.player; return [...new Set([...(P.weapons || []), ...(P.zBought || [])])]; }
 function zGive(id) {
   const P = G.player, guns = P.weapons.filter((w) => w !== 'knife');
@@ -340,14 +341,16 @@ const zombies = {
     return true;
   },
   // multiplayer host: a remote player buys (points are shared by the squad)
+  // MP-11: half price only for guns the host knows they have (their starting pistol, or one the host handed them this
+  // match), not for whatever list the joiner sends
   netBuy(u, idx, have) {
     const s = stations[idx], m = G.match, no = (msg) => G.mp.toRemote(u, { t: 'deny', msg });
     if (!s || !u.alive || Math.hypot(s.x - u.x, s.z - u.z) > 2.6) return;
-    const cost = s.kind === 'box' ? Z.box : have.includes(s.id) ? Math.round(s.cost / 2) : s.cost;
+    const got = zGot(u), cost = s.kind === 'box' ? Z.box : got.has(s.id) ? Math.round(s.cost / 2) : s.cost;
     if (s.kind === 'box' && boxRoll) return no('The box is spinning…');
     if (m.points < cost) return no('Not enough points');
     m.points -= cost; hud.scoreChanged();
-    if (s.kind === 'wall') G.mp.toRemote(u, { t: 'give', id: s.id, owned: have.includes(s.id) });
+    if (s.kind === 'wall') { G.mp.toRemote(u, { t: 'give', id: s.id, owned: got.has(s.id) }); got.add(s.id); }
     else { const pool = shuffle(ALL_GUNS.concat(['rpg']).filter((g) => !have.includes(g))); boxRoll = { s, id: pool[0], at: G.now + 2.2, u }; G.mp.toRemote(u, { t: 'deny', msg: 'The box is deciding…' }); }
   },
   // multiplayer client: the host's answers
@@ -400,7 +403,7 @@ const zombies = {
     m.remaining = m.toSpawn + alive;
     // box roll
     if (boxRoll && G.now >= boxRoll.at) {
-      if (boxRoll.u) { if (boxRoll.u.rec) G.mp.toRemote(boxRoll.u, { t: 'give', id: boxRoll.id, box: 1 }); }
+      if (boxRoll.u) { if (boxRoll.u.rec) { G.mp.toRemote(boxRoll.u, { t: 'give', id: boxRoll.id, box: 1 }); zGot(boxRoll.u).add(boxRoll.id); } }
       else { zGive(boxRoll.id); hud.notice(`The box gave you ${WEAPONS[boxRoll.id].name}`); play('pickup'); }
       boxRoll = null;
     }

@@ -1,0 +1,91 @@
+// Host-side checks on what joiners send (Duet find pass, 2026-12: MP-11). The host owns everything with consequences
+// (CLAUDE.md), so a joiner's message is a request: these say whether it's believable. Pure functions on plain data, so
+// node can test them (tests/guard.mjs); net.js, netveh.js and modes.js call them. `t` is the host's clock in seconds.
+import { WEAPONS, GRENADE } from '../core/config.js';
+
+const weapon = (id) => (typeof id === 'string' && Object.hasOwn(WEAPONS, id) ? WEAPONS[id] : null);
+const fin = (a, n) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(Number.isFinite);
+
+// 'self' (fall damage the joiner took): a real amount, at most 999; anything else (text, NaN, negative = a heal) is null
+export const selfDamage = (a) => (typeof a === 'number' && a > 0 && a < Infinity ? Math.min(999, a) : null);
+
+// the most one hit with a weapon can do (one pellet; headshot multiplier; knife backstab; Infection knife kills)
+export function hitMax(wid, mode) {
+  const w = weapon(wid); if (!w) return 0;
+  if (w.melee) return mode === 'infection' ? 999 : Math.max(w.damage, w.heavyDamage || 0, w.backstab || 0);
+  return w.damage * Math.max(1, w.headMul || 1, w.legMul || 1) + 0.01; // + rounding (claims are sent to 2 decimals)
+}
+
+// token bucket: `perSec` on average, at most `burst` at once. b is a little state object kept by the caller.
+export function rate(b, t, perSec, burst) {
+  b.tk = Math.min(burst, (b.tk ?? burst) + Math.max(0, t - (b.t ?? t)) * perSec); b.t = t;
+  if (b.tk < 1) return false;
+  b.tk -= 1; return true;
+}
+
+// Per life: what a joiner may throw / fire. It starts with GRENADE.perLife (+1 for the Grenadier belt) and one load of
+// launcher ammo; every top-up the host sends (ammo pickup, care-package refill, wave resupply, a gun handed over) adds to
+// it. Infinite-ammo rules (Sandbox) skip the counting; the rate and distance checks still apply.
+export function newLife(u) { u.ng = { g: 0, gMax: GRENADE.perLife + 1, r: 0, loads: 1, seen: new Set(), b: {}, drop: 0 }; return u.ng; }
+const ng = (u) => u.ng || newLife(u);
+export function hostGave(u, msg) {
+  const s = ng(u);
+  if (msg.t === 'pk' && msg.k === 'ammo') { s.gMax += 1; s.loads++; }
+  else if (msg.t === 'gift' && msg.r === 'refill') { s.gMax += 2; s.loads++; }
+  else if (msg.t === 'resupply') { s.gMax += Math.min(3, +msg.g || 2); s.loads++; }
+  else if (msg.t === 'give') s.loads++;
+}
+const NADES = ['frag', 'flash', 'smoke', 'sticky'];
+const full = (w) => w.mag + Math.ceil(w.reserve * 1.5); // a full launcher with the Bandolier belt
+// 'gr' / 'rk' from a joiner: a = [x, y, z, vx|dx, vy|dy, vz|dz, fuse|speed, gl?]. True when the host should replay it.
+export function spawnOk(u, m, t, inf) {
+  const a = m.a, s = ng(u);
+  if (!fin(a, 7)) return false;
+  if (Math.hypot(a[0] - u.x, a[2] - u.z) > 4 || Math.abs(a[1] - u.y) > 4) return false; // starts at the thrower's hand / muzzle
+  if (m.t === 'gr') {
+    if (m.k !== undefined && !NADES.includes(m.k)) return false;
+    if (Math.hypot(a[3], a[4], a[5]) > 40 || a[6] < 0 || a[6] > GRENADE.fuse + 1) return false;
+    if (!rate(s.b.g || (s.b.g = {}), t, 1.5, 2)) return false;
+    if (!inf && s.g >= s.gMax) return false;
+    s.g++; return true;
+  }
+  if (m.t !== 'rk') return false;
+  const kind = a[7] ? 'gl' : 'rpg';
+  if (u.weapon !== kind || !(a[6] > 0 && a[6] <= 60)) return false; // the launcher in their hands (from their state stream)
+  if (!rate(s.b.r || (s.b.r = {}), t, 1 / WEAPONS[kind].rate * 1.3, 2)) return false;
+  if (!inf && s.r >= s.loads * full(WEAPONS[kind])) return false;
+  s.r++; return true;
+}
+
+// 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
+export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
+
+// 'vdm' (a joiner's bullet hit on a vehicle): at most one bullet's worth (x3: tail rotor), no faster than the gun fires
+export function vehHitOk(u, a, t) {
+  if (typeof a !== 'number' || !(a > 0)) return 0;
+  const ws = [weapon(u.weapon) || WEAPONS.m4].concat(u.vehicle ? [WEAPONS.m2] : []); // in a vehicle: maybe the mounted gun
+  const per = Math.max(...ws.map((w) => (w.pellets || 1) / w.rate)), pel = Math.max(...ws.map((w) => w.pellets || 1)), most = Math.max(...ws.map((w) => w.damage));
+  const s = ng(u); if (!rate(s.b.v || (s.b.v = {}), t, per * 1.3 + 1, pel + 2)) return 0;
+  return Math.min(a, most * 3, 400);
+}
+
+// 'sh' (a joiner's shot, for tracers and the kill cam): 8 finite numbers starting near the sender. The joiner names
+// itself by its own page's id, which means nothing here, so the host stamps the sender's unit (never another unit).
+export function shotFrom(u, s) {
+  if (!fin(s, 8) || Math.hypot(s[2] - u.x, s[4] - u.z) > 8) return null;
+  return [u.id, ...s.slice(1, 8)];
+}
+
+// 'drop': the joiner's old gun falls when it takes one from the floor. Only right after the host handed one over
+// (one drop per pickup), never a knife, a power weapon (RPG, launcher, rail) only if they were seen holding it this
+// life, and the ammo within what that gun can carry. Returns the ammo to drop with, or null.
+export function seen(u, wid) { if (weapon(wid)) ng(u).seen.add(wid); }
+export function tookGun(u, t) { ng(u).drop = t; }
+export function dropOk(u, id, ammo, t) {
+  const s = ng(u), w = weapon(id);
+  if (!w || w.melee || !s.drop || t - s.drop > 5) return null;
+  if (w.power && !s.seen.has(id)) return null;
+  s.drop = 0;
+  const n = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : max);
+  return ammo && typeof ammo === 'object' ? { mag: n(ammo.mag, Math.ceil(w.mag * 1.5)), res: n(ammo.res, Math.ceil(w.reserve * 1.5)) } : undefined;
+}

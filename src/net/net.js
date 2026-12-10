@@ -25,6 +25,7 @@ import { succOrder, phoneBotCap, shiftTimers } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -427,7 +428,7 @@ export function spawnRemote(u, sp, notify = true) {
   Object.assign(u, { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, vx: 0, vz: 0, vy: 0, alive: true, health: u.maxHealth, grounded: true, crouch: false, crouchT: 0, prone: false, h: PHYS.standH, protectUntil: G.now + 2.2, streak: 0 });
   u.damagers.clear();
   const s = u.soldier; s.deathT = -1; s.root.visible = true; s.root.position.set(sp.x, sp.y, sp.z); s.pose.rotation.set(0, 0, 0);
-  const r = u.rec; r.seq++; r.buf = [];
+  const r = u.rec; r.seq++; r.buf = []; newLife(u); // MP-11: grenades / rockets counted per life
   if (notify) r.link.send({ t: 'spawn', ...spawnOf(u), seq: r.seq });
 }
 function removeRemoteUnit(r) {
@@ -497,7 +498,7 @@ function relayPing(p, team, from) {
   for (const r of S.remotes) if (r !== from && r.hello && r.unit && same(r.unit.team)) r.link.send({ t: 'png', ...p });
 }
 S.bcast = (msg) => { if (S.host) bcast(msg); };
-S.toRemote = (u, msg) => { if (u.rec) u.rec.link.send(msg); };
+S.toRemote = (u, msg) => { if (u.rec) { hostGave(u, msg); u.rec.link.send(msg); } }; // top-ups count toward what they may throw (MP-11)
 S.banner = (a, b, s) => { if (S.host && S.live) bcast({ t: 'bn', a, b, s }); };
 S.bcast = (o) => bcast(o);
 S.send = (o) => { if (S.link) S.link.send(o); };
@@ -539,28 +540,29 @@ function hostMsg(r, m) {
   }
   if (!S.live || !u) return;
   switch (m.t) {
-    case 'st': if (m.q === r.seq) { r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); } break;
+    case 'st': if (m.q === r.seq) { r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break;
     case 'hit': {
       const v = unitById(m.id), w = WEAPONS[m.w];
       const road = m.w === 'roadkill' && u.vehicle && u.seat === 0; // run over by a joiner's jeep
       if (!v || !v.alive || !u.alive || !(w || road) || !(m.a > 0) || m.a > 1000) break;
+      if (!road && !hitOk(m.w, m.a, G.match.mode)) break; // MP-11: no more than that weapon can do in one hit
       if (Math.hypot(v.x - u.x, v.z - u.z) > (road ? 7 : (w.range || 3) + 8)) break;
       damage(v, m.a, u, { weapon: m.w, zone: m.z, headshot: m.h, melee: m.m, dist: m.d, sx: u.x, sz: u.z, claim: true });
       break;
     }
-    case 'self': if (u.alive) damage(u, Math.min(999, m.a), null, { weapon: 'fall', claim: true }); break;
-    case 'sh': replayShot(m.s, r); break;
-    case 'gr': case 'rk': replaySpawn(m, u); bcast(m, r); break;
+    case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
+    case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
+    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
     case 'door': { const d = G.world.doors && G.world.doors[m.i]; if (d) toggleDoor(d); break; }
     case 'brl': { const c = (G.world.barrelCols || [])[m.i]; if (c && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; }
     case 'take': {
       const d = drops.find((x) => x.key === m.k);
       if (!d || !u.alive || Math.hypot(d.x - u.x, d.z - u.z) > 2.5) { r.link.send({ t: 'deny', msg: '' }); break; }
       if (d.power && G.match.powerTaken) G.match.powerTaken(d);
-      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 });
+      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 }); hostGave(u, { t: 'give' }); tookGun(u, now());
       break;
     }
-    case 'drop': { const w = WEAPONS[m.id]; if (w && !w.melee) dropWeapon(m.id, u.x, u.y + 0.02, u.z, m.ammo); break; }
+    case 'drop': { const am = dropOk(u, m.id, m.ammo, now()); if (am !== null) dropWeapon(m.id, u.x, u.y + 0.02, u.z, am); break; } // MP-11: their old gun, once
     case 'use': remoteUseStreak(u, m); break;
     case 'clay': if (u.alive && m.p && Math.hypot(m.p[0] - u.x, m.p[2] - u.z) < 4) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
     case 'gear': u.vest = m.v; u.belt = m.b; if (Array.isArray(m.pk)) u.picks = m.pk.filter((x) => typeof x === 'string').slice(0, 3); break;
