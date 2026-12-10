@@ -241,7 +241,10 @@ export function initLobby(cb) {
     const code = $('mpCode').value.trim().toUpperCase();
     if (code.length < 5) { status('Type the 5-letter room code from the host.', 'warn'); return; }
     setState('client');
-    net.joinCode(name(), code, G.profile.skin, watch).catch(() => setState('choose'));
+    // MP-4: a failed join closes its half-open session (G.mp, the screen wake lock, the PeerJS peer), unless Back or a
+    // newer join replaced it meanwhile (the session token changed)
+    const run = net.joinCode(name(), code, G.profile.skin, watch), tok = net.session.tok;
+    run.catch(() => { if (net.session.tok !== tok) return; net.leave(true); setState('choose'); });
   };
   $('mpJoin').addEventListener('click', () => join(false));
   $('mpWatch').addEventListener('click', () => join(true));
@@ -262,20 +265,22 @@ export function initLobby(cb) {
     catch (e) { status(e.message, 'warn'); }
   });
   const reply = async (watch) => {
+    let tok;
     try {
       status('Making reply code…');
       setState('client');
-      const c = await net.joinManual(name(), $('mpInviteIn').value, G.profile.skin, watch);
+      const run = net.joinManual(name(), $('mpInviteIn').value, G.profile.skin, watch); tok = net.session.tok;
+      const c = await run;
       $('mpReplyOut').value = c; copy(c);
       status('Reply copied. Send it to the host; you connect as soon as they paste it.', 'ok');
-    } catch (e) { status(e.message, 'warn'); setState('choose'); }
+    } catch (e) { if (tok !== undefined && net.session.tok !== tok) return; status(e.message, 'warn'); net.leave(true); setState('choose'); } // MP-4: as for join above
   };
   $('mpReply').addEventListener('click', () => reply(false));
   $('mpReplyWatch').addEventListener('click', () => reply(true));
   $('mpWarm').addEventListener('click', () => { if (!net.hostWarmup()) status('Warm-up starts once a friend has joined.', 'warn'); });
   $('mpStart').addEventListener('click', () => { if (!net.hostStart()) status(net.notReady().length ? 'Waiting for everyone to press Ready.' : 'Wait for a player to join first.', 'warn'); });
   $('mpBack').addEventListener('click', () => {
-    if (panel().dataset.state === 'choose') { show('menu'); return; }
+    if (panel().dataset.state === 'choose') { if (net.session.role || G.mp) net.leave(); show('menu'); return; } // MP-4: never leave a session open behind the menu
     net.leave(); setState('choose'); status('');
     $('mpInviteOut').value = $('mpReplyOut').value = '';
   });

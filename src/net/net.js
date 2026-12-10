@@ -211,7 +211,7 @@ export async function joinCode(name, code, skin, spec) {
   G.mp = S; awake(true);
   status('Joining room ' + code.toUpperCase() + '…');
   const tok = S.tok, p = joinRoom(code); S.pending = p;
-  let L; try { L = await p; } catch (e) { status(e.message, 'warn'); throw e; }
+  let L; try { L = await p; } catch (e) { if (p.cancel) p.cancel(); status(e.message, 'warn'); throw e; } // MP-4: destroy the PeerJS peer of a failed join
   if (S.tok !== tok) { L.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Quit, Back): don't slip back in
   attach(L);
 }

@@ -1,6 +1,7 @@
 // Multiplayer session edge cases (Duet find pass, 2026-12): node tests/mpsession.mjs (FPS_LOOPBACK=1 on the M14, see README)
 // MP-3: after the host leaves, a spectator reconnects as a spectator, and quitting (Back) clears the old succession list
 //       and room code and stops the migration retries.
+// MP-4: a failed join (room not found) closes its half-open session; Back from the first screen closes any left open.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -72,6 +73,26 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   const c2 = await state(C2);
   check('MP-3: no join attempt after Back', c2.role === null && !c2.client && !/Joining room/.test(c2.status), c2);
   for (const p of all) await p.close();
+}
+
+// MP-4: a mistyped room code ("Room not found") must not leave a half-open session (G.mp kept Restart dead, sent Quit
+// to the Multiplayer screen and kept the screen awake); Back from the first screen closes any session left there.
+{
+  const C = await mk('C');
+  await ev(C, () => { window.__NET_OPTS.fakeRooms = { ZZZZZ: 'gone' }; window.__frontline.openMp(); document.getElementById('mpCode').value = 'ZZZZZ'; document.getElementById('mpJoin').click(); });
+  await sleep(600);
+  const s = await state(C), panel = await ev(C, () => document.querySelector('#mp .panel').dataset.state);
+  check('MP-4: a failed join closes its session and keeps the message', s.role === null && !s.mp && /Room not found/.test(s.status) && panel === 'choose', { s, panel });
+  await ev(C, () => document.getElementById('mpBack').click());
+  const m1 = await ev(C, () => ({ mpHidden: document.getElementById('mp').classList.contains('hidden'), menu: !document.getElementById('menu').classList.contains('hidden'), mp: !!window.__frontline.G.mp }));
+  check('MP-4: Back goes to the main menu with no session', m1.mpHidden && m1.menu && !m1.mp, m1);
+  // a session still open while the first screen shows (a join started from code here): Back closes it too
+  await ev(C, () => { window.__frontline.openMp(); window.__NET_OPTS.fakeRooms = { YYYYY: 'down' }; window.__frontline.net.joinCode('ECHO', 'YYYYY').catch(() => {}); });
+  await sleep(300);
+  await ev(C, () => document.getElementById('mpBack').click());
+  const m2 = await state(C);
+  check('MP-4: Back from the first screen closes a session left open', m2.role === null && !m2.mp, m2);
+  await C.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
