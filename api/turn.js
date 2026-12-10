@@ -7,6 +7,45 @@
 // GET only, and the request must come from the game's own site (checked below), and a login lasts 1 hour, not 6.
 // (A Vercel rate limit on /api/turn is dashboard config, not code: see PLAN.md.)
 const TTL = 3600; // a login lasts 1 hour (the game asks again for rooms opened after that)
+// MP-10 cap (Brian, 2026-12-10: "cap it at the free limit ... make sure not to exceed that free limit"). Cloudflare's
+// free tier is the first 1,000 GB of relayed traffic a month, then $0.05/GB. Before a login, this asks Cloudflare how
+// much the relay sent in the last 31 days (any billing month fits inside that window, whatever day it starts) and
+// hands out no login at CAP_BYTES or more: the game stays direct-only until older traffic leaves the window. 800 GB
+// leaves room for logins already out (they last up to 1 hour) and for Cloudflare's sampled counts.
+// Setup (once, Vercel environment variables): CF_ACCOUNT_ID, and CF_ANALYTICS_TOKEN = a Cloudflare API token with only
+// "Account Analytics: Read". Without them the cap can't check and the relay works as before ("X-Relay: on, cap not
+// set up"); once they're set, a failed check hands out no login (fail closed). X-Relay says which case applied.
+export const CAP_BYTES = 800e9, WINDOW_DAYS = 31;
+const CHECK_EVERY = 5 * 60e3, RETRY_FAILED = 60e3;
+let usage = null; // { at, result }: reused for 5 minutes (1 minute after a failed check) while the function stays warm
+export const resetRelayUsage = () => { usage = null; };
+const day = (t) => new Date(t).toISOString().slice(0, 10);
+export async function relayUsed(now = Date.now()) {
+  const acct = process.env.CF_ACCOUNT_ID, key = process.env.CF_ANALYTICS_TOKEN;
+  if (!acct && !key) return { state: 'unset' };
+  if (usage && now - usage.at < (usage.result.state === 'error' ? RETRY_FAILED : CHECK_EVERY)) return usage.result;
+  let result;
+  try {
+    if (!key || !/^[0-9a-f]{32}$/i.test(acct || '')) throw new Error('CF_ACCOUNT_ID / CF_ANALYTICS_TOKEN incomplete');
+    const query = `{ viewer { accounts(filter: { accountTag: "${acct}" }) { callsTurnUsageAdaptiveGroups(limit: 1, filter: { date_geq: "${day(now - (WINDOW_DAYS - 1) * 864e5)}", date_leq: "${day(now)}" }) { sum { egressBytes } } } } }`;
+    const r = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query }),
+      signal: AbortSignal.timeout(4000),
+    });
+    const j = r.ok ? await r.json() : null, acc = j && !(j.errors && j.errors.length) && j.data && j.data.viewer && j.data.viewer.accounts && j.data.viewer.accounts[0];
+    if (!acc || !Array.isArray(acc.callsTurnUsageAdaptiveGroups)) throw new Error(`usage answer not readable (HTTP ${r.status})`);
+    const bytes = acc.callsTurnUsageAdaptiveGroups.reduce((n, g) => n + (Number(g && g.sum && g.sum.egressBytes) || 0), 0);
+    result = { state: bytes >= CAP_BYTES ? 'over' : 'ok', bytes };
+  } catch (e) {
+    console.error('MP-10 relay usage check failed:', e && e.message);
+    result = { state: 'error' };
+  }
+  usage = { at: now, result };
+  return result;
+}
+const RELAY_NOTE = { unset: 'on, cap not set up', ok: 'on', over: 'off, free limit reached', error: 'off, usage check failed' };
 // The game's own sites. The game asks with a same-origin fetch, which browsers send without an Origin header but with
 // Sec-Fetch-Site: same-origin (older Safari: only a Referer). Preview deployments pass as same-origin too.
 const SITES = /^(frontlinesquad\.vercel\.app|localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -24,6 +63,9 @@ export default async function handler(req, res) {
   if (!fromGame(req)) return res.status(403).json({ error: 'not from the game' });
   const id = process.env.TURN_KEY_ID, token = process.env.TURN_KEY_API_TOKEN;
   if (!id || !token) return res.status(204).end();
+  const used = await relayUsed();
+  res.setHeader('X-Relay', RELAY_NOTE[used.state]);
+  if (used.state === 'over' || used.state === 'error') return res.status(204).end();
   try {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
       method: 'POST',
