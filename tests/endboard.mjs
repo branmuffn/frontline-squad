@@ -1,6 +1,7 @@
 // End screen: a K/D board for every mode; an Infection timer win goes straight to the end screen (no stale replay).
 // GP-8 (Duet find pass, 2026-12): a timed Sandbox ends as "Time's up" (it said "Overrun, wave 0") and adds nothing to
 // Career; the practice range adds nothing either.
+// GP-13: losing your last Survival life, then restarting within 1.6 s, must not end the new match.
 import { open } from './harness.mjs';
 const { browser, page, errors } = await open({ w: 1280, h: 720 });
 const out = {};
@@ -26,9 +27,18 @@ const sb = await page.evaluate(() => {
   return r;
 });
 out.sandbox = sb;
+await page.evaluate(() => {
+  const F = window.__frontline, G = F.G;
+  F.deploy({ mode: 'survival', map: 'yard', skill: 5, count: 0 }); window.__step(240);
+  G.match.lives = 1; G.player.protectUntil = 0; F.damage(G.player, 9999, null, { weapon: 'frag' }); window.__step(2);
+  F.deploy({ mode: 'survival', map: 'yard', skill: 5, count: 0 }); window.__step(30); // restart at once
+});
+await new Promise((r) => setTimeout(r, 2200)); // the old 1.6 s end timer (real time) has fired by now
+out.restart = await page.evaluate(() => { window.__step(5); const G = window.__frontline.G; return { ended: G.match.ended, state: G.state }; });
 await page.screenshot({ path: '/tmp/endboard.png' });
+const restartOk = !out.restart.ended && out.restart.state !== 'ended';
 const sbOk = sb.state === 'ended' && /Time/.test(sb.title) && !/wave/i.test(sb.detail) && sb.career && sb.xp && sb.rangeCareer;
-const ok = Object.entries(out).every(([k, v]) => k === 'sandbox' || (v[0] === 'ended' && v[1] >= 2)) && out.infection[2] === 'Victory' && sbOk;
+const ok = Object.entries(out).every(([k, v]) => k === 'sandbox' || k === 'restart' || (v[0] === 'ended' && v[1] >= 2)) && out.infection[2] === 'Victory' && sbOk && restartOk;
 console.log(JSON.stringify(out), ok && !errors.length ? 'PASS endboard' : 'FAIL endboard', errors.slice(0, 3));
 process.exitCode = ok && !errors.length ? 0 : 1; // exit non-zero on FAIL
 await browser.close();

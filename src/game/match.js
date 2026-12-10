@@ -183,6 +183,8 @@ export function pickSpawn(u, opts = {}) {
   return best;
 }
 
+// a delayed end must not end the next match (Esc -> Restart within the delay)
+const endLater = (m, reason, ms) => setTimeout(() => { if (G.match === m) endMatch(reason); }, ms);
 export function onKill(credited, victim, info) {
   const m = G.match; if (!m || m.ended) return;
   m.killsTotal++;
@@ -194,7 +196,7 @@ export function onKill(credited, victim, info) {
     G.state = 'dead';
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { setTimeout(() => endMatch('time'), 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
     }
     victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     hud.showDeath(credited, info, victim.respawnAt);
@@ -202,7 +204,7 @@ export function onKill(credited, victim, info) {
   } else if (victim.remote) { // another human player (multiplayer host)
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { setTimeout(() => endMatch('time'), 1600); victim.respawnAt = -1; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); victim.respawnAt = -1; }
       else victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     } else victim.respawnAt = G.now + 3;
   } else {
@@ -210,7 +212,7 @@ export function onKill(credited, victim, info) {
     if (m.mode === 'survival') m.alive = Math.max(0, (m.alive || 0) - 1);
   }
   if (m.hook && m.hook.holdRespawn && m.hook.holdRespawn(victim)) { victim.respawnAt = 1e9; if (victim.isPlayer) hud.waitRound(); } // one life per round
-  if (hookEnd === 'end') { setTimeout(() => endMatch('limit'), 300); hud.scoreChanged(); return; }
+  if (hookEnd === 'end') { endLater(m, 'limit', 300); hud.scoreChanged(); return; }
   if (m.mode === 'ffa' && credited && credited.kills >= m.scoreLimit) endMatch('limit');
   if (m.mode === 'tdm' && (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit)) endMatch('limit');
   hud.scoreChanged();
