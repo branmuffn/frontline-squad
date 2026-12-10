@@ -76,7 +76,7 @@ export function initTouch(o) {
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
-  root.addEventListener('pointercancel', onUp);
+  root.addEventListener('pointercancel', onCancel);
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   // PH-1 (Duet find pass, 2026-12): the end-of-match replay isn't live play, so the controls (and their banner tap) are
   // hidden and a tap reached only the canvas, which ignores replays. Its "Tap to skip" banner gets its own tap here.
@@ -150,9 +150,10 @@ function onUp(e) {
   if (!p) return;
   ptrs.delete(e.pointerId);
   p.el.classList.remove('down');
-  if (p.wait) { p.wait = false; press(p); } // a tap: act now
-  release(p);
   const P = G.player;
+  // a tap: act now, if you're still alive and playing (PH-7: a button held through death used to act afterwards)
+  if (p.wait) { p.wait = false; if (P && P.alive && G.state === 'playing' && !killcamActive()) press(p); }
+  release(p);
   // double tap to fire (Brian, 2026-11-19): the second of two quick taps shoots
   const quick = p.role === 'look' && (p.moved || 0) < AUTO_FIRE.swipe && G.realTime - p.t0 < AUTO_FIRE.tapFire;
   let dbl = false;
@@ -161,6 +162,17 @@ function onUp(e) {
     && P && P.alive && !P.vehicle && G.state === 'playing' && !G.spectating && !killcamActive()) {
     tapShotUntil = G.realTime + AUTO_FIRE.tapShot; input.fire = true; input.h.onMouseDown(0);
   }
+}
+
+// PH-7 (Duet find pass, 2026-12): a cancelled touch (Android's edge Back, a notification pull) only lets go. It went to the
+// lift handler, so it acted as a tap: a held Reload, Jump, Grenade or Use fired, a quick look tap shot, Crouch toggled.
+function onCancel(e) {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  ptrs.delete(e.pointerId);
+  p.el.classList.remove('down');
+  p.wait = false;
+  release(p, true);
 }
 
 let lastTapAt = -9;
@@ -207,7 +219,7 @@ function press(p) {
   else if (r === 'turn') { if (P && P.alive && !P.vehicle) turnLeft = Math.PI; }
 }
 
-function release(p) {
+function release(p, cancel) {
   const r = p.role, P = G.player;
   if (r === 'move') {
     input.moveX = input.moveY = 0;
@@ -217,7 +229,7 @@ function release(p) {
   else if (r === 'jump') keyUp('jump');
   else if (r === 'crouch') {
     if (P && P.vehicle) keyUp('crouch');
-    else if (!p.long && P && P.alive) { // tap: crouch on / off (or stand up from prone)
+    else if (!cancel && !p.dropped && !p.long && P && P.alive) { // tap: crouch on / off (or stand up from prone)
       if (P.prone) tap('prone');
       else if (input.keys[binding('crouch')]) keyUp('crouch'); else keyDown('crouch');
     }
@@ -302,6 +314,7 @@ export function touchTick() {
   if (tapShotUntil && G.realTime > tapShotUntil) { tapShotUntil = 0; if (!autoOn && ![...ptrs.values()].some((q) => q.role === 'fire')) input.fire = false; }
   autoFire(P, alive);
   for (const p of ptrs.values()) {
+    if (p.wait && !alive) { p.wait = false; p.dropped = true; } // PH-7: died holding a button: its tap is dropped (it acted on lift, even after respawning)
     if (p.role === 'crouch' && !p.long && alive && !P.vehicle && G.realTime - p.t0 > LONG) {
       p.long = true; p.wait = false; keyUp('crouch'); if (!P.prone) tap('prone');
     }

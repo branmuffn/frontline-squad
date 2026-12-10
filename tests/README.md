@@ -105,3 +105,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `gpumem.mjs` — GPU memory (renderer.info, one real frame each) does not climb over CTF, Zombies and S&D rematches or yard/outpost map switches; a taken power-up frees its mesh (PF-3).
 - `zombierules.mjs` — node only, no browser: Zombies revive counts real frame time and the round-break banner and wait use the same `ZOMBIES` numbers in config.js (GP-9).
 - `clip.mjs` — copying a manual code reports whether the clipboard really took it, and the lobby says "copied" only then, else "Tap the code box and copy it" (MP-8).
+- `touchcancel.mjs` — phone: a cancelled touch only lets go (no reload, no tap-to-fire shot, no crouch toggle), and a button held through death and respawn does nothing on lift; normal taps still act (PH-7).
