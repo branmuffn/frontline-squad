@@ -236,6 +236,7 @@ const LIVE_REJOIN = { tries: 8, wait: 1500 };
 function liveRejoin(code, tries, saved, sc = S.succ) { // sc: carried along, since each try's leave(true) clears S.succ (MP-3)
   const name = S.name, skin = S.skin, spec = S.spectate, cb = S.cb;
   S.reconnecting = true; // the match keeps showing, but this page doesn't run the host's rules meanwhile (match.js)
+  S.liveCtx = { retry: () => liveRejoin(code, tries + 1, saved, sc), last: tries >= LIVE_REJOIN.tries }; // MP-6: 'Room is full' while our old copy still holds the seat: try again
   status(`Lost the connection to the host. Reconnecting… (${tries}/${LIVE_REJOIN.tries})`, 'warn');
   if (tries === 1) hud.banner('Connection lost', 'Reconnecting…', 'wave');
   setTimeout(() => {
@@ -265,6 +266,11 @@ function attach(L) {
   L.onclose = () => {
     if (S.link !== L) return; // an old link we already left (re-join, Back): not news
     const was = S.live; status(S.why || 'Disconnected from the host.', 'warn'); S.link = null; // MP-6: keep the host's reason (room full, closed)
+    if (!was && S.reconnecting && S.liveCtx && S.liveCtx.full) { // MP-6: mid-match reconnect refused as full (our old copy still counts): keep trying
+      const c = S.liveCtx; S.liveCtx = null;
+      if (!c.last) c.retry(); else { S.reconnecting = false; clearProxies(); S.cb.abort('Lost the connection to the host.'); }
+      refreshUi(); return;
+    }
     // MP-1 (Duet find pass, 2026-12): a link that drops mid-match is often OUR side (phone Wi-Fi, an app switch, the
     // host's watchdog dropping a silent phone), not the host leaving; a host that quits sends 'closed' first (clientMsg).
     // So try the same room again first; only when the broker says that room is gone does the next player take over.
@@ -291,7 +297,7 @@ export function leave(silent) {
   if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
   clearProxies();
   Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null, hostPaused: false, why: '' }); // MP-3: no old succession list or room code in the next room
-  if (!silent) S.reconnecting = false; // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
+  if (!silent) { S.reconnecting = false; S.liveCtx = null; } // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
   awake(false);
   if (G.mp === S) G.mp = null;
   if (!silent) status('');
@@ -348,6 +354,7 @@ function migrate(saved) {
     let tries = 0; const go = () => {
       if (S.link || !S.reconnecting) return;
       if (tries++ > 8) { S.reconnecting = false; if (S.client) { clearProxies(); S.cb.abort('Couldn’t reach the new host.'); refreshUi(); } return; }
+      S.liveCtx = { retry: () => setTimeout(go, 1500), last: false }; // MP-6: 'Room is full' from the new host: try again (go caps the tries)
       joinCode(me, sc.code, skin, spec).catch(() => setTimeout(go, 1500)); // MP-3: a spectator comes back as a spectator
     };
     setTimeout(go, 1800);
@@ -581,13 +588,18 @@ function hostMsg(r, m) {
 function clientMsg(m) {
   switch (m.t) {
     case 'welcome': S.slot = m.slot; return;
-    case 'full': S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
+    case 'full':
+      if (S.reconnecting && S.liveCtx && m.why === 'Room is full.') { S.liveCtx.full = true; return; } // mid-match reconnect: our old copy may still hold the seat; onclose tries again
+      if (S.reconnecting) { S.reconnecting = false; S.liveCtx = null; S.why = m.why; S.joined = null; status(m.why, 'warn'); clearProxies(); S.cb.abort(m.why); refreshUi(); return; } // refused for good (version, removed): end the match with the reason
+      S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
     case 'kicked': status('The host removed you from the room.', 'warn'); { const was = S.live; S.live = false; leave(true); if (was) S.cb.abort('The host removed you from the room.'); else refreshUi(); } return;
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
     case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg; refreshUi(); return;
     case 'pi': S.link.send({ t: 'po', c: m.c }); return;
     case 'po': S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
-    case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn'); if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
+    case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn');
+      if (S.reconnecting) { S.reconnecting = false; S.liveCtx = null; clearProxies(); S.cb.abort(S.why); refreshUi(); return; } // MP-6: closed while we were getting back in: say so, don't sit on a frozen map
+      if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
     case 'start': clientStart(m); return;
     case 'succ': S.succ = m; return;
     case 'abort': if (S.live) { S.live = false; clearProxies(); S.cb.abort(m.w ? 'Warm-up over: press Ready, the match starts when everyone is ready.' : 'The host ended the match.'); } return;
@@ -636,7 +648,7 @@ function clientMsg(m) {
   }
 }
 function clientStart(m) {
-  S.reconnecting = false; S.hostPaused = false; // back in a match (MP-1)
+  S.reconnecting = false; S.hostPaused = false; S.liveCtx = null; // back in a match (MP-1)
   if (S.link) S.link.send({ t: 'go' });
   if (S.live && m.uid === S.uid && m.late) return; // a re-sent start we already have
   S.uid = m.uid; S.team = m.team; S.seq = m.seq; S.haveClock = false; S.mstr = '';

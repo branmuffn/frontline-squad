@@ -63,5 +63,14 @@ const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(i
   check('MP-15: the wire version is bumped, so an older build gets "Version mismatch" instead of garbled snapshots', /const VER = 2\b/.test(net), '');
 }
 
+// MP-6 follow-up (review): a mid-match reconnect refused with 'Room is full' (our old copy still holds the seat) tries
+// again instead of stopping with nothing left to retry; other refusals end the match with the host's reason
+{
+  const net = fs.readFileSync(new URL('../src/net/net.js', import.meta.url), 'utf8');
+  check('MP-6: liveRejoin and migrate leave a retry for a "Room is full" answer', /S\.liveCtx = \{ retry: \(\) => liveRejoin\(/.test(net) && /S\.liveCtx = \{ retry: \(\) => setTimeout\(go/.test(net), '');
+  check('MP-6: the close handler retries after "Room is full" while reconnecting', /S\.reconnecting && S\.liveCtx && S\.liveCtx\.full\) \{[^\n]*\n\s*const c = S\.liveCtx;[^\n]*\n\s*if \(!c\.last\) c\.retry\(\)/.test(net), '');
+  check('MP-6: "full" or "closed" while reconnecting never leaves a frozen match', /case 'full':\n[^\n]*Room is full\.'\) \{ S\.liveCtx\.full = true; return; \}[^\n]*\n\s*if \(S\.reconnecting\) \{[^\n]*S\.cb\.abort\(m\.why\)/.test(net) && /case 'closed':[^\n]*\n\s*if \(S\.reconnecting\) \{[^\n]*S\.cb\.abort\(S\.why\)/.test(net), '');
+}
+
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK mpnode');
 process.exitCode = fails.length ? 1 : 0;

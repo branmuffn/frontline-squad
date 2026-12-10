@@ -157,7 +157,16 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   await sleep(3000);
   const f = await state(C2);
   check('MP-6: "Room is full" stays, no reconnect', /Room is full/.test(f.status) && !/Reconnecting|not found/i.test(f.status) && !f.joined && !f.link, f);
-  for (const p of [H, C, H2, C2]) await p.close();
+  // ...but a joiner already in a match that is reconnecting (MP-1) and hears 'Room is full' (its old copy still holds
+  // the seat on the host) must try again, not sit on a frozen map with nothing left to retry
+  const C3 = await mk('C3');
+  const rep3 = await ev(C3, (a) => window.__frontline.net.joinManual(a[0], a[1]), ['CHARLIE', await ev(H2, () => window.__frontline.net.hostInvite())]);
+  await ev(C3, () => { const S = window.__frontline.net.session; S.reconnecting = true; window.__retried = 0; S.liveCtx = { retry: () => { window.__retried++; }, last: false }; });
+  await ev(H2, (r) => window.__frontline.net.hostAccept(r), rep3);
+  await sleep(3000);
+  const g = await ev(C3, () => ({ retried: window.__retried, link: !!window.__frontline.net.session.link }));
+  check('MP-6: a mid-match reconnect told "Room is full" tries again', g.retried === 1 && !g.link, g);
+  for (const p of [H, C, H2, C2, C3]) await p.close();
 }
 
 // MP-14: the host kicks BRAVO mid-match; BRAVO presses Join again at once. The room must refuse BRAVO with a clear
