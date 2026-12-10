@@ -21,6 +21,7 @@ import { awardKill } from '../game/progression.js';
 import { pickSpawn, endMatch } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
+import { succOrder, phoneBotCap } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
@@ -308,7 +309,7 @@ export function lookFor(team, slot, mode, skin) {
 const nextCode = (c) => { c = c || 'ROOMX'; const i = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.indexOf(c[4]); return c.slice(0, 4) + (i < 0 ? 'A' : 'BCDEFGHJKLMNPQRSTUVWXYZA'[i]); };
 function sendSuccession() {
   if (!S.host || !S.live || !S.code) return;
-  const order = S.remotes.filter((r) => r.hello && !r.spec).sort((a, b) => a.slot - b.slot).map((r) => r.name);
+  const order = succOrder(S.remotes.filter((r) => r.hello && !r.spec)); // MP-2: computers first, phones only if no computer is left
   bcast({ t: 'succ', code: nextCode(S.code), cur: S.code, order, cfg: S.liveCfg }); // cur: the room to try first (MP-1)
 }
 // everyone's kills/deaths, taken before a rejoin attempt clears the other players off the map (MP-1)
@@ -323,12 +324,15 @@ function migrate(saved) {
   hud.banner('Host left', first ? 'You are taking over the match…' : `${sc.order[0]} is taking over…`);
   S.live = false; clearProxies();
   if (first) {
+    // MP-2: a phone that has to take over (no computer left in line) gets the phone host bot cap, as when it opens a room
+    const cap = input.touch || myDevice() === 'phone' ? phoneBotCap(cfg) : null; if (cap !== null) cfg.count = cap;
     hostOpen(me, cfg, skin, sc.code);
     S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
     S.cb.deploy(cfg);
     const P = G.player, mine = keep.scores[me]; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; }
     G.match.time = keep.time; if (keep.ts) G.match.teamScores = keep.ts; G.state = 'playing';
     chat.add('', 'You are now the host. Others are reconnecting…', 'sys');
+    if (cap !== null) chat.add('', `Phone host: bots set to ${cap}${G.match.teams ? ' a side' : ''} to keep it smooth.`, 'sys');
   } else {
     // MP-1: not reaching the new host used to leave a frozen map with no message; now the match ends and says why
     S.reconnecting = true;

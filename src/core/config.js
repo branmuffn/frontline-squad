@@ -477,6 +477,9 @@ export const STREAK_RULES = [
 ];
 
 export const PICKUP = { health: 50, respawn: 25 };
+// Phone host mode (Brian, A3 2026-11-19): a phone host starts with at most this many bots (team modes: per side), because
+// the host's device runs every bot for everyone. Used when a phone opens a room and when one takes over a match (MP-2).
+export const PHONE_HOST_BOTS = { ffa: 3, gungame: 3, infection: 5, tdm: 3, ctf: 3, dom: 3, koth: 3, snd: 3 };
 
 export const SANDBOX_RULES = [
   ['teams', 'Team play'], ['infAmmo', 'Infinite ammo'], ['god', 'God mode'], ['lowGrav', 'Low gravity'],

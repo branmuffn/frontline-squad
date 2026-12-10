@@ -6,6 +6,7 @@ import { rankFor } from '../game/progression.js';
 import { saveProfile } from '../core/storage.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
+import { phoneBotCap } from './rules.js';
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 
@@ -77,11 +78,10 @@ const SHORT = { survival: 'Survival', zombies: 'Zombies', ffa: 'Free for all', t
 let phoneMoved = null, manualMark = null, lastList = [], chatSeen = 0, tilesKey = '';
 const isPhone = () => document.body.classList.contains('touch');
 // Phone host mode (Brian, A3 2026-11-19): the host's device runs every bot for everyone, which is heavy for a phone.
-// Opening a room on a phone starts with at most PHONE_BOTS bots (team modes: 3 v 3); the host can still pick more.
-const PHONE_BOTS = { ffa: 3, gungame: 3, infection: 5, tdm: 3, ctf: 3, dom: 3, koth: 3, snd: 3 };
+// Opening a room on a phone starts with at most PHONE_HOST_BOTS bots (config.js; team modes: 3 v 3); the host can still pick more.
 function phoneHostBots(cfg) {
-  const cap = PHONE_BOTS[cfg.mode];
-  if (!isPhone() || cap === undefined || +cfg.count <= cap) return '';
+  const cap = isPhone() ? phoneBotCap(cfg) : null;
+  if (cap === null) return '';
   cfg.count = cap; persist();
   return `Phone host: bots set to ${['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode) ? cap + ' v ' + cap : cap} to keep it smooth (change it on the Match tab).`;
 }
