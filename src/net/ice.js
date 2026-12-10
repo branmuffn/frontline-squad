@@ -16,10 +16,25 @@ export function within(ready, ms, msg, late) {
 // be cached as "no relay" for the whole page session). 204 (relay not set up) is a real answer: not asked again.
 const KEY = 'frontline_relay_v1';
 let RELAY = [], until = 0, none = false, asking = null;
+// MP-16: Firefox warns at 5+ STUN/TURN addresses and gathers more slowly, and a manual code waits at most 4.5 s for
+// gathering. The relay's list (about 6 Cloudflare addresses) is cut to one STUN (3478, for direct routes), TURN over
+// UDP 3478 and TURNS on 443 (gets through firewalls that only allow web traffic); transport.js then drops Google's
+// STUN when the relay brings its own.
+// The same rule is in api/turn.js. If the list doesn't look like that (no TURN left), it's kept as it came.
+const KEEP = /^(stun:[^?]+:3478|turn:[^?]+:3478\?transport=udp|turns:[^?]+:443\?transport=tcp)$/;
+const has = (list, re) => list.some((s) => [].concat(s.urls).some((u) => re.test(u)));
+export const hasTurn = (list) => has(list, /^turns?:/), hasStun = (list) => has(list, /^stun:/);
+export function trimRelay(list) {
+  const out = list.map((s) => ({ ...s, urls: [].concat(s.urls).filter((u) => KEEP.test(u)) })).filter((s) => s.urls.length);
+  return hasTurn(out) ? out : list;
+}
+// the ICE servers for a new connection: Google's STUN only when the relay doesn't bring its own, then the player's own
+// TURN (Settings), then the relay
+export const iceList = (stun, custom, relay) => (hasStun(relay) ? [] : stun).concat(custom ? [custom] : [], relay);
 export const relayServers = () => (Date.now() < until ? RELAY : []); // read when each connection is made
 export function loadRelay(skip, cap = 2500) {
   if (none || Date.now() < until) return Promise.resolve();
-  try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now() && Array.isArray(c.iceServers)) { RELAY = c.iceServers; until = c.expires; return Promise.resolve(); } } catch {}
+  try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now() && Array.isArray(c.iceServers)) { RELAY = trimRelay(c.iceServers); until = c.expires; return Promise.resolve(); } } catch {}
   if (skip) { none = true; return Promise.resolve(); } // offline file, tests: direct links only
   if (!asking) {
     asking = fetch('/api/turn', { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
@@ -27,7 +42,7 @@ export function loadRelay(skip, cap = 2500) {
       .then((j) => {
         if (!j) return;
         if (!Array.isArray(j.iceServers) || !j.iceServers.length) throw new Error('relay answer');
-        RELAY = j.iceServers; until = +j.expires > Date.now() ? +j.expires : Date.now() + 1800e3;
+        RELAY = trimRelay(j.iceServers); until = +j.expires > Date.now() ? +j.expires : Date.now() + 1800e3;
         try { sessionStorage.setItem(KEY, JSON.stringify({ iceServers: RELAY, expires: until })); } catch {}
       })
       .catch(() => {}) // slow, down or broken: forget it; the next room asks again

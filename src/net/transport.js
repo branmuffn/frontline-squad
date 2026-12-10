@@ -1,5 +1,5 @@
 import { encodeSn, encodeSt, decode } from './codec.js';
-import { within, loadRelay as askRelay, relayServers } from './ice.js';
+import { within, loadRelay as askRelay, relayServers, iceList } from './ice.js';
 // WebRTC transport. Two ways to connect, both ending in a Link (reliable channel + unreliable "fast" channel):
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
@@ -26,7 +26,8 @@ export function customTurn() {
   try { const t = (JSON.parse(localStorage.getItem('frontline_mp_v1')) || {}).turn; if (t && /^turns?:/.test(t.url || '')) return { urls: t.url.trim(), username: (t.user || '').trim(), credential: (t.pass || '').trim() }; } catch {}
   return null;
 }
-export const iceServers = () => { if (opts().nostun) return []; const c = customTurn(); return STUN.concat(c ? [c] : [], relayServers()); };
+// MP-16: with the relay there, its own STUN does Google's job: fewer addresses (Firefox warns at 5+, gathers slower)
+export const iceServers = () => (opts().nostun ? [] : iceList(STUN, customTurn(), relayServers()));
 // 'direct' or 'relay' once a link is up (shown next to the player's ping)
 export async function routeOf(pc) {
   try {

@@ -33,8 +33,13 @@ export default async function handler(req, res) {
     });
     if (!r.ok) return res.status(502).json({ error: `relay service said ${r.status}` });
     const { iceServers = [] } = await r.json();
-    // Browsers block port 53; drop those addresses so connecting doesn't wait on them (Cloudflare's own advice).
-    const list = iceServers.map((s) => ({ ...s, urls: [].concat(s.urls).filter((u) => !/:53\b/.test(u)) })).filter((s) => s.urls.length);
+    // MP-16: keep one STUN (3478), TURN over UDP 3478 and TURNS on 443. Browsers block port 53 anyway, and Firefox
+    // warns at 5+ addresses and gathers slower (same rule as trimRelay in src/net/ice.js; if nothing TURN is left,
+    // fall back to the full list minus port 53, Cloudflare's own advice).
+    const KEEP = /^(stun:[^?]+:3478|turn:[^?]+:3478\?transport=udp|turns:[^?]+:443\?transport=tcp)$/;
+    const pick = (ok) => iceServers.map((s) => ({ ...s, urls: [].concat(s.urls).filter(ok) })).filter((s) => s.urls.length);
+    let list = pick((u) => KEEP.test(u));
+    if (!list.some((s) => s.urls.some((u) => /^turns?:/.test(u)))) list = pick((u) => !/:53\b/.test(u));
     res.status(200).json({ iceServers: list, expires: Date.now() + (TTL - 1800) * 1000 }); // the game reuses it for 30 min
   } catch {
     res.status(502).json({ error: 'relay service unreachable' });

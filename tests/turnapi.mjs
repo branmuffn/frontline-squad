@@ -2,7 +2,10 @@
 // Cloudflare API is never called). node tests/turnapi.mjs
 //  - MP-10 (Duet find pass, 2026-12): GET only; logins only for the game's own pages (same-origin fetch, or an Origin /
 //    Referer on the game's own site); other sites and bare scripts (curl) get 403; logins last about 1 hour
+//  - MP-16: the answer has one STUN (3478), TURN UDP 3478 and TURNS 443 only (Firefox warns at 5+ addresses), the same
+//    rule as the game's own trim (src/net/ice.js)
 import handler, { fromGame } from '../api/turn.js';
+import { trimRelay } from '../src/net/ice.js';
 const fails = [], out = {};
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
 const CF = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
@@ -33,6 +36,11 @@ for (const [name, h] of [['the game, with an Origin header', { origin: 'https://
   calls = []; const r = await ask('GET', h); check(`MP-10: ${name} gets a login`, r.code === 200 && calls.length === 1, r.code);
 }
 check('MP-10: fromGame checks the Origin host exactly', fromGame({ headers: { origin: 'https://frontlinesquad.vercel.app' } }) && !fromGame({ headers: { origin: 'https://xfrontlinesquad.vercel.app' } }));
+{ calls = []; const r = await ask('GET', GAME), urls = r.body.iceServers.flatMap((x) => [].concat(x.urls));
+  check('MP-16: STUN 3478, TURN UDP 3478, TURNS 443 only', JSON.stringify(urls) === JSON.stringify(['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp']), urls);
+  check('MP-16: same as the game\'s own trim', JSON.stringify(r.body.iceServers) === JSON.stringify(trimRelay(CF.iceServers)));
+  check('MP-16: login kept on the TURN entry', r.body.iceServers.some((x) => x.username === 'made-up-user' && x.credential === 'made-up-pass'));
+}
 { delete process.env.TURN_KEY_ID; calls = []; const r = await ask('GET', GAME); check('relay not set up: 204', r.code === 204 && calls.length === 0, r.code); }
 
 console.log(JSON.stringify(out, null, 1));

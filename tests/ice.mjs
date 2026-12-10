@@ -4,6 +4,8 @@
 //  - MP-9: a slow /api/turn answer only caps the wait: the answer still arrives and later connections use it; a failed
 //    answer is asked again by the next room (not cached as "no relay"); 204 (not set up) is not asked again; PeerJS reads
 //    the ICE servers per connection
+//  - MP-16: with the relay, Firefox gets fewer than 5 STUN/TURN addresses: one STUN, TURN UDP 3478, TURNS 443, and no
+//    Google STUN; without the relay, Google's STUN stays
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -87,6 +89,29 @@ const hasTurn = (list) => list.some((s) => [].concat(s.urls).some((u) => /^turns
   const src = fs.readFileSync(path.join(HERE, '../src/net/transport.js'), 'utf8');
   check('MP-9: room connections read the ICE servers per connection', /config: \{ get iceServers\(\) \{ return iceServers\(\); \} \}/.test(src));
   check('MP-9: no 2.5 s abort on the relay ask', !/AbortSignal\.timeout\(2500\)/.test(src + fs.readFileSync(path.join(HERE, '../src/net/ice.js'), 'utf8')));
+}
+// MP-16 (Cloudflare's usual answer, before api/turn.js trims it)
+{
+  const M = await fresh();
+  const CF = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
+    { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:3478?transport=tcp', 'turns:turn.cloudflare.com:5349?transport=tcp', 'turn:turn.cloudflare.com:53?transport=udp', 'turn:turn.cloudflare.com:80?transport=tcp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }];
+  const GOOGLE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  const urls = (l) => l.flatMap((x) => [].concat(x.urls));
+  const t = M.trimRelay(CF), all = urls(M.iceList(GOOGLE, null, t));
+  check('MP-16: relay cut to STUN 3478, TURN UDP 3478, TURNS 443', JSON.stringify(urls(t)) === JSON.stringify(['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp']), urls(t));
+  check('MP-16: the TURN login is kept', t[1].username === 'u' && t[1].credential === 'c', t);
+  check('MP-16: with the relay, under 5 addresses and no Google STUN', all.length < 5 && !all.some((u) => /google/.test(u)), all);
+  check('MP-16: with the player\'s own TURN too, still under 5', urls(M.iceList(GOOGLE, { urls: 'turn:my.example:3478', username: 'a', credential: 'b' }, t)).length < 5);
+  check('MP-16: no relay: Google STUN stays', JSON.stringify(urls(M.iceList(GOOGLE, null, []))) === JSON.stringify(urls(GOOGLE)));
+  check('MP-16: a relay with no STUN of its own keeps Google STUN', urls(M.iceList(GOOGLE, null, [CF[1]])).some((u) => /google/.test(u)));
+  const odd = [{ urls: ['turn:relay.example:3479'], username: 'x', credential: 'y' }];
+  check('MP-16: an unexpected relay list is kept as it came (not cut to nothing)', JSON.stringify(M.trimRelay(odd)) === JSON.stringify(odd));
+  // the trimmed list is what loadRelay keeps, from the network and from the session cache
+  store.clear(); store.set('frontline_relay_v1', JSON.stringify({ iceServers: CF, expires: Date.now() + 600e3 }));
+  const M2 = await fresh(); await M2.loadRelay(false, 50);
+  check('MP-16: a cached full list is trimmed too', urls(M2.relayServers()).length === 3, urls(M2.relayServers()));
+  const src = fs.readFileSync(path.join(HERE, '../src/net/transport.js'), 'utf8');
+  check('MP-16: transport.js builds its list with iceList', /iceList\(STUN, customTurn\(\), relayServers\(\)\)/.test(src));
 }
 await sleep(20);
 check('MP-7: no uncaught promise errors', unhandled.length === 0, unhandled);
