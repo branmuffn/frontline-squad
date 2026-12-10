@@ -77,6 +77,11 @@ export function initTouch(o) {
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', onUp);
   root.addEventListener('contextmenu', (e) => e.preventDefault());
+  // PH-1 (Duet find pass, 2026-12): the end-of-match replay isn't live play, so the controls (and their banner tap) are
+  // hidden and a tap reached only the canvas, which ignores replays. Its "Tap to skip" banner gets its own tap here.
+  window.addEventListener('pointerdown', (e) => {
+    if (input.touch && !playing && G.state === 'finale' && onKillcamBanner(e.clientX, e.clientY)) skipKillcam();
+  }, true);
   setTouch(wantTouch());
 }
 
