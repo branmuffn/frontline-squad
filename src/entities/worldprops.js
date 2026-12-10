@@ -8,6 +8,7 @@ import { trail } from '../engine/fx.js';
 import { takeWeapon, pickupSlot } from './player.js';
 import * as hud from '../ui/hud.js';
 import { keyName } from '../ui/hud.js';
+import { resetDoors } from '../world/doors.js';
 
 // ---------- explosive barrels ----------
 let barrelMeshes = [], BGEO = null, BMATS = null;
@@ -33,7 +34,7 @@ export function resetWorldProps() {
     const m = barrelMesh(); m.position.set((c.minX + c.maxX) / 2, c.home, (c.minZ + c.maxZ) / 2); G.scene.add(m);
     c.mesh = m; barrelMeshes.push(m);
   }
-  clearDrops();
+  clearDrops(); resetDoors();
 }
 
 export function damageBarrel(c, dmg, attacker, explosive) {

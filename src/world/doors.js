@@ -26,6 +26,11 @@ export function setupDoors(specs, group) {
     place(d);
   }
 }
+// a new match on the same (cached) map: every door back to its map state
+export function resetDoors() {
+  const w = G.world; if (!w || !w.doors) return;
+  for (const d of w.doors) { d.t01 = d.target = d.open ? 1 : 0; place(d); }
+}
 function place(d) {
   const x = d.x + d.slide * d.t01;
   d.mesh.position.set(x, d.y + d.h / 2, d.z);
