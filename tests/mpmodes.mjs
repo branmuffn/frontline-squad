@@ -2,6 +2,7 @@
 // GP-6 (Duet find pass, 2026-12): a CTF joiner who quits while carrying the flag: the flag goes home (it stayed taken).
 // GP-9: a Zombies revive held on a 30 fps host still takes 3 s of game time (it took twice as long).
 // GP-10: Infection with a host who only watches and no bots: the joiner is patient zero (nobody was infected).
+// GP-11 (allytags): TDM, both people on one team: each sees a name tag over the other (tags were only over bots).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -38,10 +39,11 @@ const out = {}, fail = [];
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fail.push(n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ev = (p, f, a) => p.evaluate(f, a);
-for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
+for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'allytags', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
   const H = await mk('HOST'), C = await mk('C1'), all = [H, C];
   const run = async (frames) => { for (let i = 0; i < frames; i += 2) { for (const p of all) await p.evaluate(() => window.__step(2)); if (i % 20 === 0) await sleep(5); } };
-  const cfg0 = mode === 'infwatch' ? { mode: 'infection', map: 'yard', skill: 5, count: 0, bots: {}, hostWatch: true } : { mode, map: 'yard', skill: 5, count: 4, bots: {} };
+  const cfg0 = mode === 'infwatch' ? { mode: 'infection', map: 'yard', skill: 5, count: 0, bots: {}, hostWatch: true }
+    : mode === 'allytags' ? { mode: 'tdm', map: 'yard', skill: 5, count: 2, bots: {}, sameTeam: true } : { mode, map: 'yard', skill: 5, count: 4, bots: {} };
   await ev(H, (c) => window.__frontline.net.hostOpen('ALPHA', c), cfg0);
   const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (c) => window.__frontline.net.joinManual('BRAVO', c), inv);
   await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
@@ -71,6 +73,13 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'ctf', '
     const h = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r && r.team, G.units.includes(G.player), G.units.filter((u) => u.team === 1).length]; });
     const c = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(',')]);
     check('GP-10 watching host: the joiner is patient zero', h[0] === 1 && !h[1] && h[2] === 1 && c[0] === 1 && c[1] === 'knife', [h, c]);
+  } else if (mode === 'allytags') {
+    // stand 6 m from the other person, facing them, on each page; the tag over them must show their name
+    const face = (p, name) => ev(p, (name) => { const G = window.__frontline.G, P = G.player, o = G.units.find((u) => u !== P && u.name === name); if (!o) return null; P.protectUntil = 1e9; P.x = o.x + 6; P.z = o.z; P.y = o.y; P.yaw = Math.atan2(-(o.x - P.x), -(o.z - P.z)); P.pitch = 0; return true; }, name);
+    const tagged = (p, name) => ev(p, (name) => [...document.querySelectorAll('#tags .tag.ally')].some((el) => el.style.display === 'block' && el.textContent === name), name);
+    const fh = await face(H, 'BRAVO'); await run(6); const th = await tagged(H, 'BRAVO');
+    const fc = await face(C, 'ALPHA'); await run(6); const tc = await tagged(C, 'ALPHA');
+    check('GP-11 ally name tag over a human teammate (host and joiner)', fh && fc && th && tc, [fh, th, fc, tc]);
   } else if (mode === 'dom' || mode === 'koth') {
     const h = await ev(H, () => JSON.stringify(window.__frontline.G.match.hook.netState())), c = await ev(C, () => JSON.stringify(window.__frontline.G.match.hook.netState()));
     check(mode + ' zones mirrored', h === c || (mode === 'koth' && JSON.parse(h)[0] === JSON.parse(c)[0]), [h, c]);

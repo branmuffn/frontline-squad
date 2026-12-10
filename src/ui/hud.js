@@ -290,9 +290,9 @@ function updateTags() {
   const P = G.player, m = G.match, cam = G.camera;
   let ti = 0;
   const W = window.innerWidth, H = window.innerHeight;
-  if (m.teams) for (const u of G.bots) {
+  if (m.teams) for (const u of G.units) { // bots and people (joiners on the host, everyone else on a joiner)
     if (ti >= tags.length) break;
-    if (!u.alive || u.team !== P.team) continue;
+    if (u === P || !u.alive || u.team !== P.team) continue;
     _v.set(u.x, u.y + u.h + 0.35, u.z).project(cam);
     if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
     const d = Math.hypot(u.x - P.x, u.z - P.z);
