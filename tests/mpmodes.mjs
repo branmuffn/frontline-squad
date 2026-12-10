@@ -1,5 +1,6 @@
 // 3d: multiplayer Gun Game (tiers through the host), Infection (joiner turns), CTF (joiner grabs the flag). node tests/mpmodes.mjs [mode]
 // GP-6 (Duet find pass, 2026-12): a CTF joiner who quits while carrying the flag: the flag goes home (it stayed taken).
+// GP-9: a Zombies revive held on a 30 fps host still takes 3 s of game time (it took twice as long).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -103,6 +104,15 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     const d2 = await ev(H, () => { const r = window.__frontline.G.units.find((u) => u.remote); return [r.downed || 0, r.health]; });
     const c2 = await ev(C, () => { const P = window.__frontline.G.player; return [P.downed || 0, P.prone, P.health]; });
     check('zombies host revives joiner', d2[0] === 0 && d2[1] === 50 && c2[0] === 0 && !c2[1] && c2[2] === 50, [d2, c2]);
+    // GP-9: down the joiner again and revive at 30 fps: ~3.9 s of game time is enough (a fixed 1/60 per frame gave ~2 s)
+    const run30 = async (frames) => { for (let i = 0; i < frames; i += 2) { for (const p of all) await p.evaluate(() => window.__step(2, 33.333)); if (i % 20 === 0) await sleep(5); } };
+    await ev(H, () => { const F = window.__frontline, r = F.G.units.find((u) => u.remote); r.protectUntil = 0; F.damage(r, 999, null, { weapon: 'claws', melee: true }); });
+    await run(10);
+    const down30 = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote), P = G.player; P.x = r.x + 1; P.z = r.z; P.y = r.y; return r.downed > 0; });
+    const t30 = await ev(H, () => window.__frontline.G.now);
+    await E(H, true); await run30(118); await E(H, false);
+    const d30 = await ev(H, (t0) => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r.downed || 0, r.health, +(G.now - t0).toFixed(2)]; }, t30);
+    check('GP-9 revive at 30 fps takes 3 s of game time', down30 && d30[0] === 0 && d30[1] === 50 && d30[2] > 3.2 && d30[2] < 4.5, [down30, d30]);
     // the joiner revives the host
     await ev(H, () => { const F = window.__frontline, P = F.G.player; P.protectUntil = 0; F.damage(P, 999, null, { weapon: 'claws', melee: true }); });
     await run(20);

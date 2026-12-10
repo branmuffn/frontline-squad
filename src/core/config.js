@@ -19,6 +19,8 @@ export const AUTO_FIRE = { settle: 0.4, radius: 0.45, grow: 0.008, range: 70, sk
   useHold: 0.3,
   // Tap to fire (Settings, off by default): a quick tap (s) where you turn shoots for tapShot s
   tapFire: 0.25, tapShot: 0.15 };
+// Zombies co-op: holding Use next to a downed teammate for reviveSecs revives them; the break between rounds (s)
+export const ZOMBIES = { reviveSecs: 3, roundBreak: 10 };
 export const PHYS = {
   fallSafe: 4,         // drops up to this height (m) are free
   fallLethal: 12,      // drops from this height kill

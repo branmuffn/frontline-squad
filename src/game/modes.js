@@ -5,7 +5,7 @@ import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Hook fields: setup, weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { WEAPONS, ALL_GUNS, TEAMS } from '../core/config.js';
+import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
 import { rand, randInt, pick, shuffle, chance } from '../core/util.js';
 import { supportHeight, blocked } from '../world/physics.js';
 import { isEnemy, kill } from '../entities/units.js';
@@ -302,10 +302,10 @@ function reviveTick(dt) {
     if (!ups.length || G.now > v.downed) { v.downed = 0; if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 0 }); kill(v, null, { weapon: 'bleed' }); continue; }
     const by = ups.find((h) => (h.isPlayer ? !!input.keys[G.profile.settings.keys.interact] : h.revHold) && Math.hypot(h.x - v.x, h.z - v.z) < 1.9);
     v.reviveT = by ? v.reviveT + dt : Math.max(0, v.reviveT - dt * 2);
-    if (by && v.reviveT >= 3) revive(v, by);
+    if (by && v.reviveT >= ZOMBIES.reviveSecs) revive(v, by);
   }
-  if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.ceil(P.downed - G.now)} s` + (P.reviveT > 0 ? ` · reviving ${Math.round(P.reviveT / 3 * 100)}%` : ''));
-  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / 3 * 100)}%` : '')); }
+  if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.ceil(P.downed - G.now)} s` + (P.reviveT > 0 ? ` · reviving ${Math.round(P.reviveT / ZOMBIES.reviveSecs * 100)}%` : ''));
+  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / ZOMBIES.reviveSecs * 100)}%` : '')); }
 }
 function zombieName(r) { return r >= 8 && chance(0.2) ? 'BRUTE' : 'ZOMBIE'; }
 const zombies = {
@@ -380,7 +380,7 @@ const zombies = {
     else { P.downed = 0; P.prone = false; if (m.hp) { P.health = m.hp; hud.banner('Revived', '', 'streak'); } }
   },
   netHostMsg(u, m) { if (u) u.revHold = !!m.rev; },
-  update() {
+  update(dt) {
     const m = G.match, P = G.player;
     // rounds
     if (m.roundState === 'none' || (m.roundState === 'break' && G.now >= m.nextRoundAt)) {
@@ -399,7 +399,7 @@ const zombies = {
         b.zombie = true; b.maxHealth = b.health = Math.round(zHealth(m.round) * (name === 'BRUTE' ? 2 : 1)); b.brain.speedMul = zFrac(m.round) * zd().spd * (name === 'BRUTE' ? 0.85 : 1) * (PHYS.walk * PHYS.sprintMul * 0.95) / (PHYS.walk * WEAPONS.knife.speed * (G.match.ai.speed || 1) * PHYS.sprintMul); b.brain.alwaysHunt = true;
         b.clawDmg = zClaw(m.round) * (name === 'BRUTE' ? 1.5 : 1);
       }
-      if (m.toSpawn <= 0 && alive === 0) { m.roundState = 'break'; m.nextRoundAt = G.now + 10; if (m.round <= 5 || m.round % 5 === 0) squadResupply(); for (const h of humans()) if (h.downed) revive(h, null); hud.banner(`Round ${m.round} survived`, 'Next round in 8 seconds', 'streak'); play('streak', null, { important: true }); }
+      if (m.toSpawn <= 0 && alive === 0) { m.roundState = 'break'; m.nextRoundAt = G.now + ZOMBIES.roundBreak; if (m.round <= 5 || m.round % 5 === 0) squadResupply(); for (const h of humans()) if (h.downed) revive(h, null); hud.banner(`Round ${m.round} survived`, `Next round in ${ZOMBIES.roundBreak} seconds`, 'streak'); play('streak', null, { important: true }); }
     }
     m.remaining = m.toSpawn + alive;
     // box roll
@@ -423,7 +423,7 @@ const zombies = {
       }
     }
     stationPrompt(P);
-    reviveTick(1 / 60);
+    reviveTick(dt);
   },
   score() {
     const m = G.match, fx = [G.now < m.insta ? 'Insta-kill' : '', G.now < m.doubleUntil ? 'Double points' : ''].filter(Boolean).join(' · ');
