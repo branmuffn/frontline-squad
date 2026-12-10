@@ -2,6 +2,7 @@
 //  PH-4 no pinch / double-tap zoom on phones (viewport tag + touch-action), scroll lists still pan.
 //  PH-5 no pull-to-refresh on phones (overscroll-behavior on html and body), no touch gestures on the 3D view.
 //  PH-6 short phones: the Sandbox / Range Weapons button clear of 180° Turn, Chat, the stick and the radar.
+//  PH-9 a long press on a Loadout gun picture doesn't open the browser's image menu.
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -81,6 +82,13 @@ const html = read('index.html');
   check('PH-6 short phones: Weapons clear of 180° Turn, Chat, the stick and the radar', !bad.length && arm.right === 'auto', { bad, arm });
   const mp = decl('#touchUI.t-mp .t-armory', SHORT).right;
   check('PH-6 short phones, multiplayer: Weapons placed from the left only (no stretched button)', mp === 'auto', mp);
+}
+
+// ---- PH-9: gun card pictures ----
+{
+  const d = decl('body.touch .lo-card img');
+  check('PH-9 phones: gun card pictures let the touch through (no image menu on a long press)', d['pointer-events'] === 'none' && d['-webkit-touch-callout'] === 'none', d);
+  check('PH-9 computers: gun card pictures unchanged', !decl('.lo-card img')['pointer-events'], decl('.lo-card img'));
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');

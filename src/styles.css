@@ -609,6 +609,9 @@ body.touch { touch-action: pan-x pan-y; }
    a multiplayer room). The page itself never scrolls, so nothing else changes; the 3D view takes no pans or zooms at all. */
 html:has(> body.touch), body.touch { overscroll-behavior: none; }
 body.touch #game canvas { touch-action: none; }
+/* PH-9: a long press on a Loadout gun card opened the browser's image menu (save / share image); the picture now lets the
+   touch through to its card, so a long press is just a press */
+body.touch .lo-card img { pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 #touchUI { position: fixed; inset: 0; z-index: 12; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch.t-play #touchUI { display: block; }
 .t-zone, .t-hit { position: absolute; }
