@@ -42,7 +42,8 @@ const res = await page.evaluate(() => {
   // a bot walking into a closed door opens it
   toggle: { const D2 = doors.find((d) => d.x === -4.5 && d.z < 0); D2.target = 0; D2.t01 = 0; window.__step(1);
     const b = G.spawnBot({ name: 'DOOR', team: 1, weapon: 'm4' }); b.x = -4.5; b.z = -2.05; b.y = 8; b.moveSpeed = 2; window.__step(2);
-    out.push({ label: 'bot opens door', opened: D2.target === 1 }); }
+    out.push({ label: 'bot opens door', opened: D2.target === 1 });
+    G.removeBot(b); } // 2026-12-10: gone before GP-14 below, or it walks into the door it stands by and opens it again
   out.push({ label: 'doors', count: doors.length, closed, blockedByDoor, rayStops, reopened });
   // GP-14: flip every door away from its map state, play again on Gorge: all back (the map is cached between matches)
   for (const d of doors) { d.target = d.open ? 0 : 1; } window.__step(90);
