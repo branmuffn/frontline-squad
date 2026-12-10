@@ -251,7 +251,7 @@ function liveRejoin(code, tries, saved, sc = S.succ) { // sc: carried along, sin
 export async function joinManual(name, invite, skin, spec) {
   leave(true);
   Object.assign(S, { role: 'client', host: false, client: true, name: clean(name), skin: cleanSkin(skin || S.skin), ready: false, spectate: !!spec, slot: undefined, lobby: [], joined: null }); chat.reset();
-  G.mp = S;
+  G.mp = S; awake(true); // MP-17: keep a phone's screen on, as room-code joins do
   const tok = S.tok, r = await manualReply(invite);
   if (S.tok !== tok) { r.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Back): this reply code is dead
   S.reply = r;

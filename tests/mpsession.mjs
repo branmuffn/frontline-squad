@@ -6,6 +6,7 @@
 // MP-13: a quick rejoin after a silent drop replaces the old copy: same name, score and slot, no ghost.
 // MP-6: 'Room is full' and 'The host closed the room' stay on screen instead of turning into reconnect attempts.
 // MP-14: a kicked player can't rejoin the room at once, and keeps no score.
+// MP-17: a manual-code joiner keeps the screen awake.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -178,6 +179,16 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   const c = await state(C2);
   check('MP-14: the others play on', c.live && c.link, c);
   for (const p of [H, C1, C1b, C2]) await p.close();
+}
+
+// MP-17: a joiner using manual codes keeps the screen awake (Wake Lock), as room-code joiners and hosts do.
+{
+  const H = await host(), C = await mk('C1');
+  await ev(C, () => { window.__wl = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: () => { window.__wl++; return Promise.resolve({ release: () => Promise.resolve(), addEventListener() {} }); } } }); });
+  await join(H, C, 'BRAVO'); await sleep(200);
+  const n = await ev(C, () => window.__wl);
+  check('MP-17: a manual-code joiner asks for the screen wake lock', n >= 1, n);
+  await H.close(); await C.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
