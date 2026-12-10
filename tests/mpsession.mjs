@@ -125,7 +125,7 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
 {
   const H = await host(), C1 = await mk('C1'), C2 = await mk('C2'); await join(H, C1, 'BRAVO'); await join(H, C2, 'CHARLIE');
   await sleep(200); await ev(H, () => window.__frontline.net.hostStart()); await run([H, C1, C2], 240);
-  const slot0 = await ev(H, () => { const F = window.__frontline, r = F.net.session.remotes.find((x) => x.name === 'BRAVO'); F.G.units.find((u) => u.name === 'BRAVO').kills = 3; r.link.heard = Date.now() - 5000; return r.slot; });
+  const slot0 = await ev(H, () => { const F = window.__frontline, r = F.net.session.remotes.find((x) => x.name === 'BRAVO'); F.G.units.find((u) => u.name === 'BRAVO').kills = 3; r.link._recv = () => {}; r.link.heard = Date.now() - 5000; return r.slot; }); // silent: the host hears nothing more from the old link (the old page itself keeps sending, which would refresh 'heard')
   await ev(C1, () => { window.__NET_OPTS.fakeRooms = { KQXPA: 'down', KQXPB: 'down' }; }); // the old page can't get back in by itself
   const C1b = await mk('C1b'); await join(H, C1b, 'BRAVO');
   await sleep(300); await run([H, C1b, C2], 60);
