@@ -58,6 +58,11 @@ const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(i
   check('MP-15: deaths above 255 survive', a[11] === 256, a);
   check('MP-15: small numbers and the other unit fields are unchanged', b[0] === 9 && b[9] === 100 && b[10] === 2 && b[11] === 255 && b[13] === 1 && a[8] === 9 && a[12] === 3 && Math.abs(a[1] - 12.5) < 0.03 && Math.abs(a[3] + 30.25) < 0.03, [a, b]);
   check('MP-15: values past 16 bits are capped, not wrapped', c[10] === 65535, c);
+  // 2026-12-10: ordinary numbers still cost one byte each; only a value past 255 adds its high byte (a flat 16-bit made
+  // every snapshot ~10% bigger, and the host uploads one to each joiner 30 times a second)
+  const size = (us) => encodeSn({ n: 1, u: us, vh: [], sh: [] }).byteLength, small = [9, 1, 1, 1, 0, 0, 0, 0, 0, 100, 5, 3, 1, 0];
+  const s1 = size([small]), s2 = size([small, small]), sBig = size([small, [...small.slice(0, 9), 1500, 300, 5, 1, 0]]);
+  check('MP-15: a unit with small numbers is 20 bytes, two big ones add 2', s2 - s1 === 20 && sBig - s1 === 22, { s1, s2, sBig });
   check('MP-15: vehicles, shots and the tail still decode after the units', back.vh && back.vh[0][13] === 900 && back.vh[0][14] === 7 && back.sh && back.sh[0][0] === 7 && back.m && back.m.time === 61.5 && back.pk === '101', back);
   const net = fs.readFileSync(new URL('../src/net/net.js', import.meta.url), 'utf8');
   check('MP-15: the wire version is bumped, so an older build gets "Version mismatch" instead of garbled snapshots', /const VER = 2\b/.test(net), '');

@@ -214,7 +214,7 @@ export function initLobby(cb) {
         + (list.length < net.maxPlayers() ? `<li><i>Waiting for players… (up to ${net.maxPlayers()})</i></li>` : '');
       $('mpCount8').textContent = `${list.length}/${net.maxPlayers()}`;
       // big rooms: the host's upload grows with every player (each gets the whole match ~20-30 times a second)
-      const c = cfg || net.session.cfg || {}, n = list.length, units = n + (+c.count || 0), mbps = Math.max(0, n - 1) * (23 * units + 60) * (n > 8 ? 20 : 30) * 0.7 * 1.12 * 8 / 1e6;
+      const c = cfg || net.session.cfg || {}, n = list.length, units = n + (+c.count || 0), mbps = Math.max(0, n - 1) * (20 * units + 60) * (n > 8 ? 20 : 30) * 0.7 * 1.12 * 8 / 1e6;
       const relayed = list.some((p) => p.route === 'relay');
       $('mpNet').classList.toggle('hidden', n <= 8 && !c.big);
       $('mpNet').textContent = `Big room: the host needs about ${mbps.toFixed(1)} Mbps upload. Best on wired or strong Wi-Fi, not a phone hotspot.` + (relayed ? ' Some players are relayed: they may lag.' : '');
