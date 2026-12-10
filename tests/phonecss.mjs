@@ -3,6 +3,7 @@
 //  PH-5 no pull-to-refresh on phones (overscroll-behavior on html and body), no touch gestures on the 3D view.
 //  PH-6 short phones: the Sandbox / Range Weapons button clear of 180° Turn, Chat, the stick and the radar.
 //  PH-9 a long press on a Loadout gun picture doesn't open the browser's image menu.
+//  PH-10 phone main menu buttons have a minimum height, not a fixed one (Firefox font scaling).
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -89,6 +90,17 @@ const html = read('index.html');
   const d = decl('body.touch .lo-card img');
   check('PH-9 phones: gun card pictures let the touch through (no image menu on a long press)', d['pointer-events'] === 'none' && d['-webkit-touch-callout'] === 'none', d);
   check('PH-9 computers: gun card pictures unchanged', !decl('.lo-card img')['pointer-events'], decl('.lo-card img'));
+}
+
+// ---- PH-10: phone main menu buttons grow with enlarged text instead of overflowing ----
+{
+  const PH = '@media (max-height: 560px)', bad = {};
+  for (const sel of ['body.touch #menu .modes button', 'body.touch #menu .menu-nav button']) {
+    const d = decl(sel, PH);
+    // at least 34 px, never a fixed height: content at normal font sizes is ~18 px (12 px text), so they stay 34 px
+    if (d['min-height'] !== '34px' || (d.height && d.height !== 'auto')) bad[sel] = d;
+  }
+  check('PH-10 phone menu buttons: at least 34 px, not fixed', !Object.keys(bad).length, bad);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');

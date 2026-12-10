@@ -698,7 +698,9 @@ body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pause
   body.touch #menu #rankPlate, body.touch #menu #bestLine, body.touch #menu .build-tag, body.touch #menu .credit-tag { display: none; }
   body.touch #menu .flabel { font-size: 12px; }
   body.touch #menu .modes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  body.touch #menu .modes button { min-height: 0; height: 34px; padding: 0 8px !important; }
+  /* PH-10 (Duet find pass, 2026-12): at least 34 px rather than exactly, so text that Firefox enlarges with Android's font
+     size grows the button instead of spilling out of it (at normal font sizes they are 34 px as before) */
+  body.touch #menu .modes button { min-height: 34px; height: auto; padding: 0 8px !important; }
   body.touch #menu .modes button b { font-size: 12px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.touch #menu .mode-desc { font-size: 12px; margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.touch #menu #mapSel > button { flex: 0 0 168px; padding: 5px; gap: 8px; }
@@ -708,7 +710,7 @@ body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pause
   body.touch #menu .menu-r2 .row2 { display: flex; flex-direction: column; gap: 6px; }
   body.touch #menu .seg button { padding: 0 2px; min-height: 34px; font-size: 12px; }
   body.touch #menu .menu-nav { order: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  body.touch #menu .menu-nav button { padding: 0 2px; height: 34px; font-size: 11.5px; }
+  body.touch #menu .menu-nav button { padding: 0 2px; min-height: 34px; height: auto; font-size: 11.5px; } /* PH-10: see the mode buttons */
   body.touch #menu #deploy { order: 2; margin-top: auto; width: 100%; height: 50px; min-height: 50px; padding: 0; font-size: 22px; }
   /* other screens (Brian, 2026-11-15: "fits in one screen, no overhang"): the panel fits the screen; its title row
      (with Back) and its buttons stay put and only the middle part scrolls, as ONE scroll area (lists inside it don't
