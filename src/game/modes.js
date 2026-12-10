@@ -2,7 +2,7 @@ import { restyleSoldier, setFlash } from '../entities/soldier.js';
 import { saveProfile } from '../core/storage.js';
 import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Phase 5 modes as hooks on top of the shared match flow (match.js calls these when present).
-// Hook fields: setup, weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
+// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
@@ -73,11 +73,18 @@ function infect(u) {
 const infection = {
   noDrops: true, noStreaks: true, ffaSpawns: true, teamNames: INF_TEAMS,
   setup(m) {
-    for (const u of G.units) u.team = 0;
     m.teams = true;
-    if (G.mp && G.mp.live && G.mp.client) return; // the host picks patient zero
-    const first = pick(G.units.filter((u) => !u.isPlayer).concat(chance(1 / G.units.length) && G.units.includes(G.player) ? [G.player] : []));
-    infect(first); m.firstInfected = first;
+    if (G.mp && G.mp.live && G.mp.client) return; // a joiner keeps the team its start message gave it
+    for (const u of G.units) u.team = 0;
+  },
+  // patient zero: picked once the joiners' units exist, from everyone who plays (never a host who only watches)
+  start(m, cfg) {
+    if (G.mp && G.mp.live && G.mp.client) return;
+    const watch = !!(cfg.hostWatch && G.mp && G.mp.live && G.mp.host), first = pick(G.units.filter((u) => !(u.isPlayer && watch)));
+    if (!first) return;
+    if (first.remote) { first.team = 1; if (first.soldier) restyleSoldier(first.soldier, 'infected', first.look && first.look.accent); } // its start message carries team 1
+    else infect(first);
+    m.firstInfected = first;
   },
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
   netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); hud.notice('You’ve been infected. Hunt the survivors.'); play('radio'); },

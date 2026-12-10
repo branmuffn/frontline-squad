@@ -1,6 +1,7 @@
 // 3d: multiplayer Gun Game (tiers through the host), Infection (joiner turns), CTF (joiner grabs the flag). node tests/mpmodes.mjs [mode]
 // GP-6 (Duet find pass, 2026-12): a CTF joiner who quits while carrying the flag: the flag goes home (it stayed taken).
 // GP-9: a Zombies revive held on a 30 fps host still takes 3 s of game time (it took twice as long).
+// GP-10: Infection with a host who only watches and no bots: the joiner is patient zero (nobody was infected).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -37,10 +38,11 @@ const out = {}, fail = [];
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fail.push(n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ev = (p, f, a) => p.evaluate(f, a);
-for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
+for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'ctf', 'zombies', 'range', 'dom', 'koth', 'snd']) {
   const H = await mk('HOST'), C = await mk('C1'), all = [H, C];
   const run = async (frames) => { for (let i = 0; i < frames; i += 2) { for (const p of all) await p.evaluate(() => window.__step(2)); if (i % 20 === 0) await sleep(5); } };
-  await ev(H, (m) => window.__frontline.net.hostOpen('ALPHA', { mode: m, map: 'yard', skill: 5, count: 4, bots: {} }), mode);
+  const cfg0 = mode === 'infwatch' ? { mode: 'infection', map: 'yard', skill: 5, count: 0, bots: {}, hostWatch: true } : { mode, map: 'yard', skill: 5, count: 4, bots: {} };
+  await ev(H, (c) => window.__frontline.net.hostOpen('ALPHA', c), cfg0);
   const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (c) => window.__frontline.net.joinManual('BRAVO', c), inv);
   await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
   for (let i = 0; i < 80 && !(await ev(C, () => !!window.__frontline.net.session.link)); i++) await sleep(50);
@@ -65,6 +67,10 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'ctf', 'zombies', 'r
     const r = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(',')]);
     const h = await ev(H, () => window.__frontline.G.units.find((u) => u.remote).team);
     check('infection turns joiner', r[0] === 1 && h === 1 && r[1] === 'knife', [r, h]);
+  } else if (mode === 'infwatch') {
+    const h = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r && r.team, G.units.includes(G.player), G.units.filter((u) => u.team === 1).length]; });
+    const c = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(',')]);
+    check('GP-10 watching host: the joiner is patient zero', h[0] === 1 && !h[1] && h[2] === 1 && c[0] === 1 && c[1] === 'knife', [h, c]);
   } else if (mode === 'dom' || mode === 'koth') {
     const h = await ev(H, () => JSON.stringify(window.__frontline.G.match.hook.netState())), c = await ev(C, () => JSON.stringify(window.__frontline.G.match.hook.netState()));
     check(mode + ' zones mirrored', h === c || (mode === 'koth' && JSON.parse(h)[0] === JSON.parse(c)[0]), [h, c]);
