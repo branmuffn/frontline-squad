@@ -3,6 +3,7 @@
 //       and room code and stops the migration retries.
 // MP-4: a failed join (room not found) closes its half-open session; Back from the first screen closes any left open.
 // MP-5: a hidden host tab shows joiners a 'Host paused' notice, and their timers survive the clock jump on its return.
+// MP-13: a quick rejoin after a silent drop replaces the old copy: same name, score and slot, no ghost.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -113,6 +114,25 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   check('MP-5: the pause notice ends when the host is back', !p2.paused, p2);
   check('MP-5: a running cooldown keeps its time left after the clock jump', p2.left > 2 && p2.left <= 3, p2);
   await H.close(); await C.close();
+}
+
+// MP-13: BRAVO's phone goes silent mid-match (the host still holds the link: its watchdog waits 15 s) and BRAVO joins
+// again at once from a fresh page. The host must drop the silent copy: one BRAVO (not BRAVO2), with the score and
+// the slot it had, and no ghost soldier left standing in the match. (The ghost / NAME2 / score part came with PR #2.)
+{
+  const H = await host(), C1 = await mk('C1'), C2 = await mk('C2'); await join(H, C1, 'BRAVO'); await join(H, C2, 'CHARLIE');
+  await sleep(200); await ev(H, () => window.__frontline.net.hostStart()); await run([H, C1, C2], 240);
+  const slot0 = await ev(H, () => { const F = window.__frontline, r = F.net.session.remotes.find((x) => x.name === 'BRAVO'); F.G.units.find((u) => u.name === 'BRAVO').kills = 3; r.link.heard = Date.now() - 5000; return r.slot; });
+  await ev(C1, () => { window.__NET_OPTS.fakeRooms = { KQXPA: 'down', KQXPB: 'down' }; }); // the old page can't get back in by itself
+  const C1b = await mk('C1b'); await join(H, C1b, 'BRAVO');
+  await sleep(300); await run([H, C1b, C2], 60);
+  const h = await ev(H, () => { const F = window.__frontline, S = F.net.session; return { names: S.remotes.filter((r) => r.hello).map((r) => r.name), slot: (S.remotes.find((r) => r.name === 'BRAVO') || {}).slot, units: F.G.units.filter((u) => /^BRAVO/.test(u.name)).map((u) => [u.name, u.kills]) }; });
+  check('MP-13: one BRAVO after a quick rejoin, not BRAVO2', h.names.filter((n) => n === 'BRAVO').length === 1 && !h.names.some((n) => /^BRAVO\d/.test(n)), h);
+  check('MP-13: no ghost soldier, and the score is kept', h.units.length === 1 && h.units[0][1] === 3, h);
+  check('MP-13: the rejoiner gets its old slot back', h.slot === slot0, { h, slot0 });
+  const b = await state(C1b);
+  check('MP-13: the rejoiner is in the match', b.client && b.live, b);
+  for (const p of [H, C1, C1b, C2]) await p.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));

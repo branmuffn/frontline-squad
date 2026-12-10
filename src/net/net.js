@@ -511,8 +511,9 @@ function hostMsg(r, m) {
       r.name = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
       if (m.b && m.b !== BUILD) { const w = `${clean(m.name)} is on ${m.b}, you are on ${BUILD}. Everyone should reload the same link.`; status(w, 'warn'); r.link.send({ t: 'chat', n: '', m: w, k: 'sys' }); }
       // MP-1/MP-13: a player coming back after a drop may find their old link still here (the watchdog waits 15 s). If
-      // that one has been silent 3 s+, it's the same person: drop it first, so they return with their score, not as NAME2.
-      { const old = S.remotes.find((x) => x !== r && x.hello && x.name === r.name); if (old && Date.now() - old.link.heard > 3000) { dropRemote(old, 'lost'); old.link.close(); } }
+      // that one has been silent 3 s+, it's the same person: drop it first, so they return with their score, not as NAME2,
+      // and in their old slot (FFA colours, place in the succession list).
+      { const old = S.remotes.find((x) => x !== r && x.hello && x.name === r.name); if (old && Date.now() - old.link.heard > 3000) { dropRemote(old, 'lost'); old.link.close(); r.slot = old.slot; } }
       { let n = 2; const base = r.name; while ([S.name, ...S.remotes.filter((x) => x !== r && x.hello).map((x) => x.name)].includes(r.name)) r.name = (base.slice(0, 12) + n++); }
       r.link.send({ t: 'welcome', slot: r.slot });
       status(`${r.name} ${r.spec ? 'is spectating' : 'joined'}.`, 'ok'); play('pickup');
