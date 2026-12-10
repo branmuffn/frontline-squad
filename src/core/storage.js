@@ -59,7 +59,7 @@ function merge(base, saved) {
     if (!(k in saved)) continue;
     const b = base[k], s = saved[k];
     if (b && typeof b === 'object' && !Array.isArray(b) && b.__open) base[k] = s && typeof s === 'object' ? { ...s } : {}; // free-form maps (medal counts)
-    if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
+    else if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
     else if (typeof s === typeof b) base[k] = s;
   }
   return base;
