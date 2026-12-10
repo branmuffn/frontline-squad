@@ -72,5 +72,13 @@ const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(i
   check('MP-6: "full" or "closed" while reconnecting never leaves a frozen match', /case 'full':\n[^\n]*Room is full\.'\) \{ S\.liveCtx\.full = true; return; \}[^\n]*\n\s*if \(S\.reconnecting\) \{[^\n]*S\.cb\.abort\(m\.why\)/.test(net) && /case 'closed':[^\n]*\n\s*if \(S\.reconnecting\) \{[^\n]*S\.cb\.abort\(S\.why\)/.test(net), '');
 }
 
+// MP-14 follow-up (review): the kick list holds the name a player joins with, not the shown BOB2, so a renamed
+// duplicate who was kicked is also refused when they join again as BOB
+{
+  const net = fs.readFileSync(new URL('../src/net/net.js', import.meta.url), 'utf8');
+  check('MP-14: hello keeps the asked-for name', /r\.name = r\.base = clean\(m\.name\)/.test(net), '');
+  check('MP-14: kick stores the asked-for name, hello checks the same', /S\.kicked\.add\(r\.base \|\| r\.name\)/.test(net) && /S\.kicked\.has\(clean\(m\.name\)\)/.test(net), '');
+}
+
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK mpnode');
 process.exitCode = fails.length ? 1 : 0;

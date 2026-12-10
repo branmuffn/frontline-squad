@@ -134,7 +134,7 @@ function bcastFast(o) { for (const r of S.remotes) if (r.hello) r.link.sendFast(
 // host: remove a player from the room
 export function kick(slot) {
   const r = S.remotes.find((x) => x.slot === slot); if (!S.host || !r) return;
-  if (r.hello) S.kicked.add(r.name); // MP-14: they stay out of this room (a new room starts a new list)
+  if (r.hello) S.kicked.add(r.base || r.name); // MP-14: the name they join with (r.name may be BOB2 after a duplicate); they stay out of this room (a new room starts a new list)
   r.link.send({ t: 'kicked' }); dropRemote(r, 'kicked'); setTimeout(() => r.link.close(), 300);
 }
 // joiner: ready toggle (the host starts once everyone is ready). The button shows what the HOST has (the lobby list),
@@ -518,7 +518,7 @@ function hostMsg(r, m) {
     case 'hello':
       if (m.v !== VER) { r.link.send({ t: 'full', why: 'Version mismatch: both players need the same game file.' }); setTimeout(() => r.link.close(), 500); return; }
       if (S.kicked && S.kicked.has(clean(m.name))) { r.link.send({ t: 'full', why: 'You were removed from this room.' }); setTimeout(() => r.link.close(), 500); return; } // MP-14
-      r.name = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
+      r.name = r.base = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
       if (m.b && m.b !== BUILD) { const w = `${clean(m.name)} is on ${m.b}, you are on ${BUILD}. Everyone should reload the same link.`; status(w, 'warn'); r.link.send({ t: 'chat', n: '', m: w, k: 'sys' }); }
       // MP-1/MP-13: a player coming back after a drop may find their old link still here (the watchdog waits 15 s). If
       // that one has been silent 3 s+, it's the same person: drop it first, so they return with their score, not as NAME2,
