@@ -54,6 +54,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `mpdrop.mjs` — a joiner's own link drops mid-match: it reconnects to the same room instead of taking over (A); when the broker says the room is gone the first in line takes over and keeps the others' scores (B); `ROOM=1` (needs internet) also rejoins over the real room-code broker (C). `FPS_LOOPBACK=1` on the M14.
 - `skins.mjs` — screenshot of skin combinations (/tmp/skins.png).
 - `power.mjs` — B0: quality presets, migration to Balanced, low-power menus (30 renders/s), perf readout, settings UI (/tmp/settings_b0.png).
+- `persist.mjs` — PH-8 (option C, Brian 2026-12-10): the "keep my data" storage request never pops a question at the first tap. Firefox waits for Export profile; Chromium/Safari ask silently at the first tap; 'denied' is never asked again. Rule (node) + the real build with a fake navigator.storage.
 - `zsurvive.mjs [secs] [diffs] [map]` — B1: a stand-still pistol 'turret' player per Zombies difficulty: rounds, first death, game over, zombie speed vs your sprint.
 - `mpmodes.mjs zombies` — co-op revives: joiner downed, host revives, joiner revives host, bleed-out uses a life.
 - `kcvictim.mjs` — B2: kill cam victim visible while the slug flies, falls after it lands (60 m L96, 15 m M4).

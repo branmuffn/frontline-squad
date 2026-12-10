@@ -13,6 +13,7 @@ import { showPreview, stopPreview, gunThumb } from './preview.js';
 import { setScene, stinger } from '../engine/music.js';
 import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
+import { requestPersist } from '../engine/persist.js';
 
 const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls', 'pause', 'end', 'armory', 'mp'];
 let cb = null, back = 'menu';
@@ -493,6 +494,7 @@ export function initMenus(callbacks) {
   const saveMsg = (t, ok) => { const m = $('saveMsg'); m.textContent = t; m.className = 'save-msg ' + (ok ? 'ok' : 'err'); };
   $('exportProfile').addEventListener('click', () => {
     G.profile.backup.last = Date.now(); saveProfile();
+    requestPersist(false); // PH-8: Firefox's "store data" question shows here, not at the first tap
     const txt = exportProfile(), name = 'frontline-profile-' + new Date().toISOString().slice(0, 10) + '.json';
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch (e) { /* downloads blocked */ }
     // the download can be blocked inside an embedded page, so the text also goes to the clipboard
