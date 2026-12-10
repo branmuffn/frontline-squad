@@ -2,7 +2,9 @@
 // MP-2: host migration puts computers before phones in the succession list, and a phone that takes over gets the phone
 // host bot cap.
 // MP-5: when the host's clock jumps (its tab was hidden), a joiner's own timers move with it and keep their time left.
+// MP-15: snapshots carry health, kills and deaths past 255 (they stopped at 255 on joiners).
 import { succOrder, phoneBotCap, shiftTimers, CLOCK_KEYS } from '../src/net/rules.js';
+import { encodeSn, decode } from '../src/net/codec.js';
 import fs from 'fs';
 const fails = [], out = {};
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
@@ -42,6 +44,23 @@ const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(i
   const net = fs.readFileSync(new URL('../src/net/net.js', import.meta.url), 'utf8');
   check('MP-5: the joiner shifts its timers when its clock offset jumps (onSnap)', /Math\.abs\(off - S\.offset\) > 0\.5\) \{\s*if \(S\.haveClock\) shiftTimers\(G\.player, off - S\.offset\)/.test(net), '');
   check('MP-5: the host tells joiners when its tab is hidden or back', /visibilitychange[^\n]*S\.host && S\.live\) bcast\(\{ t: 'hp', on: document\.hidden/.test(net), '');
+}
+
+// MP-15: snapshot round trip with big numbers. A unit is [id, x, y, z, yaw, pitch, crouch, speed, flags, hp, kills,
+// deaths, weapon, in vehicle]; vehicles, shots and the JSON tail come after the units, so they show the layout is sound.
+{
+  const u = [[7, 12.5, 1.2, -30.25, 1, 0.1, 0.5, 4, 1 | 8, 1500, 300, 256, 3, 0], [9, 0, 0, 0, 0, 0, 0, 0, 1, 100, 2, 255, 0, 1], [11, 1, 1, 1, 0, 0, 0, 0, 0, 0, 70000, 0, 255, 0]];
+  const vh = [[2, 1, 10, 0.5, -4, 0.3, 0, 0, 5, 0, 0, 0, 0, 900, 7, 0]], sh = [[7, 3, 1, 1.5, 2, 20, 1.4, 30]];
+  const back = decode(encodeSn({ n: 123.5, u, vh, sh, m: { time: 61.5, ts: [3, 4] }, pk: '101' }));
+  const a = back.u[0], b = back.u[1], c = back.u[2];
+  check('MP-15: health above 255 survives (a 1500 HP zombie)', a[9] === 1500, a);
+  check('MP-15: kills above 255 survive', a[10] === 300, a);
+  check('MP-15: deaths above 255 survive', a[11] === 256, a);
+  check('MP-15: small numbers and the other unit fields are unchanged', b[0] === 9 && b[9] === 100 && b[10] === 2 && b[11] === 255 && b[13] === 1 && a[8] === 9 && a[12] === 3 && Math.abs(a[1] - 12.5) < 0.03 && Math.abs(a[3] + 30.25) < 0.03, [a, b]);
+  check('MP-15: values past 16 bits are capped, not wrapped', c[10] === 65535, c);
+  check('MP-15: vehicles, shots and the tail still decode after the units', back.vh && back.vh[0][13] === 900 && back.vh[0][14] === 7 && back.sh && back.sh[0][0] === 7 && back.m && back.m.time === 61.5 && back.pk === '101', back);
+  const net = fs.readFileSync(new URL('../src/net/net.js', import.meta.url), 'utf8');
+  check('MP-15: the wire version is bumped, so an older build gets "Version mismatch" instead of garbled snapshots', /const VER = 2\b/.test(net), '');
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK mpnode');

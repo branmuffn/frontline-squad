@@ -33,7 +33,7 @@
 <div class="box b4"><b>Room code</b>free PeerJS broker only introduces the peers</div><div class="arrow">⇄</div><div class="box b2"><b>Joiner's browser</b>moves and shoots locally (no input lag)</div></div>
 <div class="g" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
 <div class="box b1"><b>1 · Direct</b>STUN finds a route through home routers (most cases)</div><div class="box b1"><b>2 · Relay</b>TURN server forwards traffic for strict NATs (hotspots, CGNAT)</div><div class="box b1"><b>3 · No internet</b>copy-paste codes on a LAN, or Tailscale</div></div>
-<ul style="margin-top:14px"><li><b>30 Hz binary snapshots</b> (20 bytes per player) on an unreliable channel; events (kills, chat, buys) on a reliable one</li><li>Others drawn <b>100 ms behind</b>, interpolated, for smooth movement</li>
+<ul style="margin-top:14px"><li><b>30 Hz binary snapshots</b> (23 bytes per player) on an unreliable channel; events (kills, chat, buys) on a reliable one</li><li>Others drawn <b>100 ms behind</b>, interpolated, for smooth movement</li>
 <li><b>Shooter-favoured hits</b>: you claim what you hit, the host sanity-checks range and state</li><li>Host decides deaths, respawns, explosives, pickups, seats, streak rewards</li>
 <li>Lobby: ready-up, kick, chat, skins by rank, ping, Direct / LAN / Relayed shown</li></ul></div></div>
 <div class="g" style="grid-template-columns:1fr 1fr 1fr;margin-top:22px">

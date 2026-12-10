@@ -37,7 +37,7 @@ const humanCount = () => 1 + S.remotes.filter((r) => r.unit).length;
 export const MP_MODES = ['survival', 'zombies', 'ffa', 'tdm', 'gungame', 'ctf', 'dom', 'koth', 'snd', 'infection', 'range'];
 export const COOP = (mode) => mode === 'survival' || mode === 'zombies' || mode === 'range';
 export const BUILD = (typeof window !== 'undefined' && window.__BUILD) || 'dev build';
-const VER = 1, SNAP_DT = 1 / 30, INTERP = 0.1;
+const VER = 2, SNAP_DT = 1 / 30, INTERP = 0.1; // VER: the wire format (hello refuses another); 2 = 16-bit health / kills / deaths in snapshots (MP-15)
 const WIDS = Object.keys(WEAPONS);
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const clean = (s) => String(s || '').replace(/[^\w \-.]/g, '').trim().slice(0, 14).toUpperCase() || 'PLAYER';
