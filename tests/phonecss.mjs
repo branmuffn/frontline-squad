@@ -4,6 +4,7 @@
 //  PH-6 short phones: the Sandbox / Range Weapons button clear of 180° Turn, Chat, the stick and the radar.
 //  PH-9 a long press on a Loadout gun picture doesn't open the browser's image menu.
 //  PH-10 phone main menu buttons have a minimum height, not a fixed one (Firefox font scaling).
+//  PH-11 hover looks only where there is a real hover (computers with a mouse keep them).
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -101,6 +102,13 @@ const html = read('index.html');
     if (d['min-height'] !== '34px' || (d.height && d.height !== 'auto')) bad[sel] = d;
   }
   check('PH-10 phone menu buttons: at least 34 px, not fixed', !Object.keys(bad).length, bad);
+}
+
+// ---- PH-11: hover looks only with a real hover (a tap left them stuck on phones) ----
+{
+  const all = css.filter((r) => r.sels.some((x) => x.includes(':hover')));
+  const loose = all.filter((r) => !/\(hover: hover\)/.test(r.media)).map((r) => r.sels.join(', '));
+  check('PH-11 every :hover rule is inside @media (hover: hover)', all.length >= 8 && !loose.length, { n: all.length, loose });
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');

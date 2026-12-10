@@ -48,9 +48,10 @@ h3 { margin: 22px 0 4px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .btn-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .btn-primary { border: 0; background: var(--brass); color: #18160f; font-weight: 800; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 28px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); transition: filter 0.12s; }
-.btn-primary:hover { filter: brightness(1.12); }
+/* PH-11 (Duet find pass, 2026-12): hover looks only where there is a real hover (a mouse); on phones a tap left them stuck */
+@media (hover: hover) { .btn-primary:hover { filter: brightness(1.12); } }
 .btn-ghost { border: 1px solid var(--line-2); background: transparent; font-weight: 600; font-size: 17px; padding: 10px 18px; text-align: left; transition: background 0.12s, border-color 0.12s; }
-.btn-ghost:hover { background: var(--panel-3); border-color: var(--ink-faint); }
+@media (hover: hover) { .btn-ghost:hover { background: var(--panel-3); border-color: var(--ink-faint); } }
 .panel.narrow .btn-primary, .panel.narrow .btn-ghost { width: 100%; text-align: center; }
 
 /* ---------- main menu ---------- */
@@ -80,7 +81,7 @@ h3 { margin: 22px 0 4px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .modes button b { display: block; font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
 .modes button small, .maps button small { display: block; color: var(--ink-dim); font-size: 14px; line-height: 1.25; margin-top: 3px; }
 .modes button.sel, .maps button.sel { border-color: var(--brass); background: rgba(143, 108, 44, 0.28); }
-.modes button:hover, .maps button:hover { border-color: var(--ink-faint); }
+@media (hover: hover) { .modes button:hover, .maps button:hover { border-color: var(--ink-faint); } }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .maps button { display: flex; gap: 10px; align-items: center; padding: 8px; }
 .maps canvas { width: 72px; height: 72px; flex: none; border: 1px solid var(--line); }
@@ -93,7 +94,7 @@ h3 { margin: 22px 0 4px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .best { margin: -4px 0 0; color: var(--ink-dim); font-size: 15px; }
 .menu-nav { display: flex; gap: 6px; flex-wrap: wrap; }
 .menu-nav button { flex: 1; border: 1px solid var(--line); background: transparent; padding: 9px 10px; font-weight: 700; font-size: 17px; }
-.menu-nav button:hover { background: var(--panel-3); }
+@media (hover: hover) { .menu-nav button:hover { background: var(--panel-3); } }
 
 /* ---------- loadout ---------- */
 .weapons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -123,7 +124,7 @@ h3 { margin: 22px 0 4px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .arm-grid button b { display: block; font-size: 18px; font-weight: 800; }
 .arm-grid button small { color: var(--ink-dim); font-size: 14px; }
 .arm-grid button.sel { border-color: var(--brass); background: rgba(143, 108, 44, 0.22); }
-.arm-grid button:hover { border-color: var(--ink-faint); }
+@media (hover: hover) { .arm-grid button:hover { border-color: var(--ink-faint); } }
 
 /* ---------- settings ---------- */
 .slider { display: block; margin-bottom: 12px; }
@@ -320,7 +321,7 @@ body.touch .st-bar { height: 3px; margin-top: 2px; }
 @media (max-width: 560px) { .maps, .row2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } .keys { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { #banner.show, #center.pop, .xp, .nadewarn i, .load-bar i { animation-duration: 0.01s; } .rp-bar i { transition: none; } }
 .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-ghost:disabled:hover { background: transparent; border-color: var(--line-2); }
+@media (hover: hover) { .btn-ghost:disabled:hover { background: transparent; border-color: var(--line-2); } }
 
 .stat em { font-style: normal; font-size: 12px; text-align: right; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .arm-grid .stat { width: 100%; }
@@ -518,7 +519,7 @@ h3 { margin-top: clamp(10px, 2.2vh, 22px); }
 .menu-nav { flex-wrap: nowrap; } .menu-nav button { min-width: 0; padding: 9px 4px; font-size: clamp(13px, 1.15vw, 17px); white-space: nowrap; }
 .build-tag { margin: 4px 0 0; font-size: 12px; color: var(--ink-faint, #7f8a87); letter-spacing: 0.04em; }
 .credit-tag { margin: 2px 0 0; font-size: 12px; color: var(--ink-faint, #7f8a87); letter-spacing: 0.04em; }
-.credit-tag a { color: inherit; text-decoration: underline; } .credit-tag a:hover { color: var(--ink, #e8ecea); } #mpBuild { margin: -4px 0 4px; }
+.credit-tag a { color: inherit; text-decoration: underline; } @media (hover: hover) { .credit-tag a:hover { color: var(--ink, #e8ecea); } } #mpBuild { margin: -4px 0 4px; }
 #buildTag { position: fixed; right: 14px; bottom: 10px; margin: 0; pointer-events: none; }
 .row2.tight { gap: 10px; } .row2.tight .field { min-width: 0; } #fpsSel button { padding-left: 4px; padding-right: 4px; }
 #flashbang { position: absolute; inset: 0; background: #f4f6f2; opacity: 0; pointer-events: none; z-index: 3; }
@@ -749,7 +750,7 @@ body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pause
 #settings .set-side h2 { margin: 0 0 8px; }
 .set-tabs { display: flex; flex-direction: column; gap: 5px; }
 .set-tabs button { text-align: left; padding: 10px 12px; border: 1px solid var(--line); background: rgba(29, 36, 40, 0.8); font-weight: 700; font-size: 16px; line-height: 1.15; }
-.set-tabs button:hover { border-color: var(--ink-faint); }
+@media (hover: hover) { .set-tabs button:hover { border-color: var(--ink-faint); } }
 .set-tabs button.sel { border-color: var(--brass); background: rgba(143, 108, 44, 0.32); color: #ffe2a6; }
 #settings .set-side .btn-row { margin-top: auto; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; background: none; position: static; }
 #settings .set-side .btn-row button { width: 100%; margin: 0; text-align: center; justify-content: center; }
