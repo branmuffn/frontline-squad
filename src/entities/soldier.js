@@ -452,6 +452,9 @@ function deathPose(s, u, dt) {
 export function disposeSoldier(s) {
   G.scene.remove(s.root);
   s.mats.body.dispose(); // geometry is cached and shared
+  // PF-3 follow-up (2026-12-10): three.js gives each skeleton its own bone texture on the GPU at its first draw; without
+  // this, one per removed soldier piled up (7 per team-mode rematch in tests/gpumem.mjs)
+  s.root.traverse((o) => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
 }
 
 // A standalone gun model (dropped weapons, wall-buys). Pass mat to override the colours (e.g. chalk outlines).

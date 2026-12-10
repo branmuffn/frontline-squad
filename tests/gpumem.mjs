@@ -33,6 +33,11 @@ async function rematches(mode, before, after) {
   return s;
 }
 
+// Warm-up (2026-12-10, first run on a real browser): soldier shapes are cached per look and gun shapes per gun (bounded
+// caches, src/entities/soldier.js), and the first CTF rematches kept filling them (92, 96, 98, 99, 99). Four unmeasured
+// rounds fill them, so the checks below see only real leaks.
+for (let i = 0; i < 4; i++) { await deploy({ mode: 'ctf', map: 'yard', skill: 5, count: 4 }); await sample(); }
+
 // CTF: two flags (pole, cloth, ring) per rematch
 const ctf = await rematches('ctf');
 check('CTF rematches: geometries do not climb', climb(ctf, 'geo') <= 2, ctf);
