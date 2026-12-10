@@ -647,8 +647,10 @@ body.touch.t-play #touchUI { display: block; }
 .t-armory { width: auto; height: 38px; border-radius: 10px; flex-direction: row; gap: 6px; padding: 0 12px 0 10px; right: calc(56px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
 .t-armory small { font-size: 11px; }
 .t-equip.show, .t-armory.show { display: flex; }
-@media (max-height: 340px) { /* short phones: Weapons moves under the radar, Grenade clears Pause */
-  .t-armory { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(100px + env(safe-area-inset-top, 0px)); }
+@media (max-height: 340px) { /* short phones: Weapons moves beside the radar, Grenade clears Pause */
+  /* PH-6 (Duet find pass, 2026-12): under the radar it overlapped 180° Turn by up to 26 px (Turn won the tap); beside the
+     radar, under the health bar and the multiplayer Chat button, it is clear of Turn and the stick */
+  .t-armory { right: auto; left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(96px + env(safe-area-inset-top, 0px)); }
   .t-nade { width: 44px; height: 44px; bottom: calc(230px + env(safe-area-inset-bottom, 0px)); }
 }
 .t-pause { width: 38px; height: 38px; border-radius: 10px; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
@@ -979,6 +981,7 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 .t-chat { display: none; width: 38px; height: 38px; border-radius: 10px; left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(54px + env(safe-area-inset-top, 0px)); }
 .t-chat.show { display: flex; }
 #touchUI.t-mp .t-armory { right: calc(102px + env(safe-area-inset-right, 0px)); }
+@media (max-height: 340px) { #touchUI.t-mp .t-armory { right: auto; } } /* PH-6: short phones place it from the left (a right edge too stretched it across the top) */
 .chat-quick { position: fixed; z-index: 14; top: calc(54px + env(safe-area-inset-top, 0px)); left: calc(150px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-height: calc(100% - 170px); overflow-y: auto; scrollbar-width: none; }
 .chat-quick button { flex: none; }
 .chat-quick.hidden { display: none; }

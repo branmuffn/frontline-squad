@@ -1,6 +1,7 @@
 // Phone-only CSS and page rules from the Duet find pass (2026-12), checked in the source without a browser:
 //  PH-4 no pinch / double-tap zoom on phones (viewport tag + touch-action), scroll lists still pan.
 //  PH-5 no pull-to-refresh on phones (overscroll-behavior on html and body), no touch gestures on the 3D view.
+//  PH-6 short phones: the Sandbox / Range Weapons button clear of 180° Turn, Chat, the stick and the radar.
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -52,6 +53,34 @@ const html = read('index.html');
   const c = decl('body.touch #game canvas')['touch-action'];
   check('PH-5 phones: the 3D view takes no pans or zooms', c === 'none', c);
   check('PH-5 computers: no overscroll-behavior on html / body', !decl('html')['overscroll-behavior'] && !decl('body')['overscroll-behavior'] && !decl('#game canvas')['touch-action'], [decl('html'), decl('#game canvas')]);
+}
+
+// ---- PH-6: short phones (320-340 px tall): the Weapons button must not cover 180° Turn ----
+{
+  // px from a CSS length: "calc(104px + env(...))" -> 104; "clamp(158px, 100% - 172px, 186px)" -> for a screen H px tall
+  const px = (v, H) => {
+    const c = /clamp\((\d+)px, 100% - (\d+)px, (\d+)px\)/.exec(v); if (c) return Math.min(+c[3], Math.max(+c[1], H - +c[2]));
+    const m = /(-?\d+(?:\.\d+)?)px/.exec(v); return m ? +m[1] : NaN;
+  };
+  const SHORT = '@media (max-height: 340px)';
+  const arm = { ...decl('.t-armory'), ...decl('.t-armory', SHORT) }, turn = decl('.t-turn'), chat = decl('.t-chat');
+  const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+  const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  const bad = [];
+  for (const H of [320, 330, 340]) {
+    // Weapons: "WEAPONS" + icon is ~110 px wide; take 130 to be safe
+    const A = box(px(arm.left, H), px(arm.top, H), 130, px(arm.height, H));
+    const T = box(px(turn.left, H), H - px(turn.bottom, H) - px(turn.height, H), px(turn.width, H), px(turn.height, H));
+    const C = box(px(chat.left, H), px(chat.top, H), px(chat.width, H), px(chat.height, H));
+    const stickTop = H - px(decl('.t-stick').bottom, H) - px(decl('.t-stick').height, H);
+    if (hit(A, T)) bad.push(`${H}: Weapons covers 180° Turn`);
+    if (hit(A, C)) bad.push(`${H}: Weapons covers Chat`);
+    if (A.b > stickTop) bad.push(`${H}: Weapons reaches the stick`);
+    if (hit(A, box(12, 8, 84, 84))) bad.push(`${H}: Weapons over the radar`); // the phone radar: 84 px, 12 px from the left, 8 from the top
+  }
+  check('PH-6 short phones: Weapons clear of 180° Turn, Chat, the stick and the radar', !bad.length && arm.right === 'auto', { bad, arm });
+  const mp = decl('#touchUI.t-mp .t-armory', SHORT).right;
+  check('PH-6 short phones, multiplayer: Weapons placed from the left only (no stretched button)', mp === 'auto', mp);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');
