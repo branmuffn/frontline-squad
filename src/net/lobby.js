@@ -68,7 +68,7 @@ function fillSettings(cfg) {
   const vOk = !!(MAPS[cfg.map] && MAPS[cfg.map].vehicles) && VEHICLE_MODES.includes(cfg.mode);
   $('mpVehRow').classList.toggle('hidden', !vOk); $('mpVeh').value = cfg.vehicles ? '1' : '0';
   $('mpTeams').value = cfg.sameTeam ? '1' : '0';
-  $('mpHostPlay').value = cfg.hostWatch ? '0' : '1'; $('mpHostPlayRow').classList.toggle('hidden', !host || isPhone()); // phones don't host (and the Rules tab must fit) // Brian 2026-11-19: host can just watch
+  $('mpHostPlay').value = cfg.hostWatch ? '0' : '1'; $('mpHostPlayRow').classList.toggle('hidden', !host || isPhone()); // a phone host always plays (the phone Rules tab must fit) // Brian 2026-11-19: host can just watch
   refreshPhone();
 }
 
@@ -87,11 +87,14 @@ function phoneHostBots(cfg) {
   cfg.count = cap; persist();
   return `Phone host: bots set to ${['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode) ? cap + ' v ' + cap : cap} to keep it smooth (change it on the Match tab).`;
 }
-// Brian (2026-11-19): hosting from a phone didn't work for him (joiners never entered the match), so phones can join,
-// watch and play but not host. The code stays (phoneHostBots, Wake Lock); tests switch it back on with __NET_OPTS.phoneHost.
+// K11 (Brian, 2026-12-10: "let a phone host a game"): phones host again (off since 11-19, when joiners never entered a
+// phone's match; the TURN relay and the MP fixes came after). The host's tab runs the match for everyone, so a phone host
+// sees a note to keep this tab open; MP-5 tells joiners when the host's tab is hidden, MP-2 hands the match to a computer
+// first when the host leaves, phoneHostBots lowers the bots and Wake Lock keeps the screen on.
+// __NET_OPTS.phoneHost === false still hides Host on phones (kill switch for tests or a quick rollback).
 function phoneNoHost() {
-  const off = isPhone() && !(window.__NET_OPTS || {}).phoneHost;
-  $('mpHost').classList.toggle('hidden', off); $('mpPhoneHostNote').classList.toggle('hidden', !off);
+  const off = isPhone() && (window.__NET_OPTS || {}).phoneHost === false;
+  $('mpHost').classList.toggle('hidden', off); $('mpPhoneHostNote').classList.toggle('hidden', !isPhone() || off);
   $('mp').querySelector('.mp-host-only').classList.toggle('hidden', off);
 }
 const title = (s) => String(s).toLowerCase().replace(/(^|[\s·-])(\w)/g, (m, a, c) => a + c.toUpperCase()); // HARBOUR -> Harbour

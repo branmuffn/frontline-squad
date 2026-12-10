@@ -171,11 +171,11 @@ if (PARTS.includes('c')) {
     await set('mpHostPlay', '1');
   }
   await P.close();
-  { // Brian 2026-11-19: phones can't host (real phone hosts failed); they still Join and Watch
+  { // K11 (Brian 2026-12-10): phones host again: the Host button shows with the keep-this-tab-open note, Join + Watch stay
     const Ph = await mk('PHONE', true, false);
-    await Ph.evaluate(() => { window.__NET_OPTS.phoneHost = false; document.getElementById('openMp').click(); });
+    await Ph.evaluate(() => { delete window.__NET_OPTS.phoneHost; document.getElementById('openMp').click(); });
     const v = await Ph.evaluate(() => { const vis = (id) => !document.getElementById(id).classList.contains('hidden') && document.getElementById(id).offsetParent !== null; return { host: vis('mpHost'), note: vis('mpPhoneHostNote'), join: vis('mpJoin'), watch: vis('mpWatch') }; });
-    row('c', 'phone: no Host button, Join + Watch stay', !v.host && v.note && v.join && v.watch, v);
+    row('c', 'phone: Host button + keep-tab-open note, Join + Watch stay', v.host && v.note && v.join && v.watch, v);
     await Ph.ctx.close();
   }
   // touch controls switched off on a phone: the phone gets the computer lobby and still hosts
