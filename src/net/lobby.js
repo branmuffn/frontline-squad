@@ -89,9 +89,19 @@ function phoneHostBots(cfg) {
 }
 // Brian (2026-11-19): hosting from a phone didn't work for him (joiners never entered the match), so phones can join,
 // watch and play but not host. The code stays (phoneHostBots, Wake Lock); tests switch it back on with __NET_OPTS.phoneHost.
+// Q14 (Brian, 2026-12-10: test phone hosting before the K11 layout): the hidden test link ?phonehost=1 shows Host on
+// phones for this tab only (remembered while the tab is open); everyone else keeps the 11-19 behaviour.
+function phoneHostTest() {
+  try {
+    if (/[?&]phonehost=1(&|$)/.test(location.search)) sessionStorage.setItem('fl_phonehost', '1');
+    return sessionStorage.getItem('fl_phonehost') === '1';
+  } catch (e) { return false; }
+}
 function phoneNoHost() {
-  const off = isPhone() && !(window.__NET_OPTS || {}).phoneHost;
-  $('mpHost').classList.toggle('hidden', off); $('mpPhoneHostNote').classList.toggle('hidden', !off);
+  const test = phoneHostTest(), off = isPhone() && !((window.__NET_OPTS || {}).phoneHost || test);
+  const note = $('mpPhoneHostNote');
+  note.textContent = off ? 'Host from a computer; phones can join.' : 'Hosting on a phone: keep this tab open. If you switch away, the match pauses for everyone.';
+  $('mpHost').classList.toggle('hidden', off); note.classList.toggle('hidden', !(off || (isPhone() && test)));
   $('mp').querySelector('.mp-host-only').classList.toggle('hidden', off);
 }
 const title = (s) => String(s).toLowerCase().replace(/(^|[\s·-])(\w)/g, (m, a, c) => a + c.toUpperCase()); // HARBOUR -> Harbour
