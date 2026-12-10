@@ -1,4 +1,5 @@
 import { encodeSn, encodeSt, decode } from './codec.js';
+import { within } from './ice.js';
 // WebRTC transport. Two ways to connect, both ending in a Link (reliable channel + unreliable "fast" channel):
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
@@ -184,13 +185,20 @@ function rawPair() {
   const L = new Link((s) => rel.send(s), () => rel.readyState === 'open', pc, fast);
   rel.onmessage = (e) => L._recv(e.data);
   rel.onclose = () => L._end();
-  const opened = new Promise((res, rej) => { rel.onopen = () => res(L); setTimeout(() => rej(new Error('Couldn’t connect. Make a fresh code and try again.')), 30000); });
-  return { pc, L, opened };
+  const up = new Promise((res) => { rel.onopen = () => res(L); });
+  // MP-7: the wait starts when asked (the host's Accept, the joiner's finished reply), not when the code was made, so a
+  // code that sat in a chat app for a minute still works; a link that misses it is closed (no half-connected player).
+  let wait = null, quit = false;
+  const opened = (ms) => wait || (wait = within(up, ms, 'Couldn’t connect. Make a fresh code and try again.', () => { try { pc.close(); } catch {} })
+    .catch((e) => { if (quit) return new Promise(() => {}); throw e; })); // closed on purpose (Back, a fresh code): no error later
+  const stop = () => { quit = true; try { pc.close(); } catch {} };
+  return { pc, L, opened, stop };
 }
+const ACCEPT_WAIT = 30000, REPLY_WAIT = 5 * 60000; // host: from Accept; joiner: the host may take minutes to paste the reply
 // Host side: make an invite code; accept(replyCode) resolves with the Link.
 export async function manualInvite() {
   await loadRelay();
-  const { pc, opened } = rawPair();
+  const { pc, opened, stop } = rawPair();
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc);
   const code = await pack({ k: 'o', sdp: loSdp(pc.localDescription.sdp) });
@@ -198,19 +206,20 @@ export async function manualInvite() {
     code,
     async accept(reply) {
       const r = await unpack(reply); if (r.k !== 'a') throw new Error('Paste the REPLY code from your friend here.');
+      if (pc.signalingState === 'closed') throw new Error('That invite code has run out. Make a fresh one.');
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
-      return opened;
+      return opened(ACCEPT_WAIT);
     },
-    close() { try { pc.close(); } catch {} },
+    close: stop,
   };
 }
 // Joiner side: take the invite code, return a reply code plus a promise of the Link.
 export async function manualReply(invite) {
   const r = await unpack(invite); if (r.k !== 'o') throw new Error('Paste the INVITE code from the host here.');
   await loadRelay();
-  const { pc, opened } = rawPair();
+  const { pc, opened, stop } = rawPair();
   await pc.setRemoteDescription({ type: 'offer', sdp: r.sdp });
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc);
-  return { code: await pack({ k: 'a', sdp: loSdp(pc.localDescription.sdp) }), link: opened, close() { try { pc.close(); } catch {} } };
+  return { code: await pack({ k: 'a', sdp: loSdp(pc.localDescription.sdp) }), link: opened(REPLY_WAIT), close: stop };
 }
