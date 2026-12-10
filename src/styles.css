@@ -605,6 +605,10 @@ h3 { margin-top: clamp(10px, 2.2vh, 22px); }
    controls block pinching back). Pans still work, so scroll lists scroll. With maximum-scale=1 in the viewport tag; this
    also holds where Firefox's "Zoom on all websites" overrides the tag. */
 body.touch { touch-action: pan-x pan-y; }
+/* PH-5: no pull-to-refresh (a downward drag in the lobby, Loadout or the final replay reloaded the page, which silently left
+   a multiplayer room). The page itself never scrolls, so nothing else changes; the 3D view takes no pans or zooms at all. */
+html:has(> body.touch), body.touch { overscroll-behavior: none; }
+body.touch #game canvas { touch-action: none; }
 #touchUI { position: fixed; inset: 0; z-index: 12; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch.t-play #touchUI { display: block; }
 .t-zone, .t-hit { position: absolute; }

@@ -1,5 +1,6 @@
 // Phone-only CSS and page rules from the Duet find pass (2026-12), checked in the source without a browser:
 //  PH-4 no pinch / double-tap zoom on phones (viewport tag + touch-action), scroll lists still pan.
+//  PH-5 no pull-to-refresh on phones (overscroll-behavior on html and body), no touch gestures on the 3D view.
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -42,6 +43,15 @@ const html = read('index.html');
   check('PH-4 computers: body / html have no touch-action', !decl('body')['touch-action'] && !decl('html')['touch-action'], decl('body'));
   const pb = decl('body.touch .panel.fit > .pbody', '@media (max-height: 560px)')['touch-action'];
   check('PH-4 phone panel bodies still scroll up and down', pb === 'pan-y', pb);
+}
+
+// ---- PH-5: pull-to-refresh ----
+{
+  const h = decl('html:has(> body.touch)')['overscroll-behavior'], b = decl('body.touch')['overscroll-behavior'];
+  check('PH-5 phones: no pull-to-refresh (html and body)', h === 'none' && b === 'none', { h, b });
+  const c = decl('body.touch #game canvas')['touch-action'];
+  check('PH-5 phones: the 3D view takes no pans or zooms', c === 'none', c);
+  check('PH-5 computers: no overscroll-behavior on html / body', !decl('html')['overscroll-behavior'] && !decl('body')['overscroll-behavior'] && !decl('#game canvas')['touch-action'], [decl('html'), decl('#game canvas')]);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');
