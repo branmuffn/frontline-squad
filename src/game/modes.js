@@ -71,6 +71,7 @@ function infect(u) {
   if (u.remote) { G.mp.toRemote(u, { t: 'mode', inf: 1 }); if (u.soldier) restyleSoldier(u.soldier, 'infected', u.look && u.look.accent); return; }
   convertBot(u, 'infected', 'knife');
 }
+function infNotice() { if (G.match) G.match.infNoted = true; hud.notice('You’ve been infected. Hunt the survivors.'); play('radio'); } // once a match, the first time you're infected
 const infection = {
   noDrops: true, noStreaks: true, ffaSpawns: true, teamNames: INF_TEAMS,
   setup(m) {
@@ -88,13 +89,15 @@ const infection = {
     m.firstInfected = first;
   },
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
-  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); hud.notice('You’ve been infected. Hunt the survivors.'); play('radio'); },
-  onSpawn(u) { if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true; },
+  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },
+  onSpawn(u) {
+    if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
+    if (u.isPlayer && u.team === 1 && G.match && !G.match.infNoted) infNotice(); // GP-10: patient zero (host or joiner) is told too
+  },
   onKill(c, v) {
     if (v.team === 0 && (!c || c.team === 1)) {
       infect(v);
-      hud.notice(v.isPlayer ? 'You’ve been infected. Hunt the survivors.' : `${v.name} was infected`);
-      play('radio');
+      if (v.isPlayer) infNotice(); else { hud.notice(`${v.name} was infected`); play('radio'); }
     }
     if (!G.units.some((u) => u.team === 0)) return 'end';
   },

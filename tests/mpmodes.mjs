@@ -72,8 +72,9 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'allytag
     check('infection turns joiner', r[0] === 1 && h === 1 && r[1] === 'knife', [r, h]);
   } else if (mode === 'infwatch') {
     const h = await ev(H, () => { const G = window.__frontline.G, r = G.units.find((u) => u.remote); return [r && r.team, G.units.includes(G.player), G.units.filter((u) => u.team === 1).length]; });
-    const c = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(',')]);
+    const c = await ev(C, () => [window.__frontline.G.player.team, window.__frontline.G.player.weapons.join(','), !!window.__frontline.G.match.infNoted]);
     check('GP-10 watching host: the joiner is patient zero', h[0] === 1 && !h[1] && h[2] === 1 && c[0] === 1 && c[1] === 'knife', [h, c]);
+    check('GP-10 the joiner who is patient zero is told so', c[2], c);
   } else if (mode === 'allytags') {
     // stand 6 m from the other person, facing them, on each page; the tag over them must show their name
     const face = (p, name) => ev(p, (name) => { const G = window.__frontline.G, P = G.player, o = G.units.find((u) => u !== P && u.name === name); if (!o) return null; P.protectUntil = 1e9; P.x = o.x + 6; P.z = o.z; P.y = o.y; P.yaw = Math.atan2(-(o.x - P.x), -(o.z - P.z)); P.pitch = 0; return true; }, name);
