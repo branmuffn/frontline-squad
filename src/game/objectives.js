@@ -9,6 +9,7 @@ import { damage } from '../entities/units.js';
 import { explode } from '../entities/grenades.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject } from '../engine/dispose.js';
 
 const isClient = () => !!(G.mp && G.mp.live && G.mp.client);
 const keyE = () => hud.keyName('interact'); // "E" on a computer, the Use button's name on phones (GP-2, 2026-12)
@@ -45,7 +46,7 @@ function makeZone(p, name, r) {
   G.scene.add(g); return { ...p, name, r, g, ring, beam, lab, owner: -1, prog: 0 };
 }
 function tintZone(z) { const c = new THREE.Color(z.owner < 0 ? 0xdedede : TEAMS[z.owner].hex); z.ring.material.color.copy(c); z.beam.material.color.copy(c); }
-function disposeZones(list) { for (const z of list) { G.scene.remove(z.g); z.g.traverse((o) => { if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.geometry) o.geometry.dispose(); }); } list.length = 0; }
+function disposeZones(list) { for (const z of list) disposeObject(z.g); list.length = 0; }
 const inZone = (u, z) => u.alive && Math.hypot(u.x - z.x, u.z - z.z) < z.r && Math.abs(u.y - z.y) < 2.5;
 function presence(z) { const n = [0, 0]; for (const u of G.units) if ((u.team === 0 || u.team === 1) && inZone(u, z)) n[u.team]++; return n; }
 const teamResult = (unit) => () => {
@@ -120,7 +121,7 @@ function bombMesh(p) {
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); led.position.set(0.12, 0.13, 0); box.position.y = 0.11; g.add(box); g.add(led);
   g.position.set(p.x, p.y, p.z); G.scene.add(g); return { g, led };
 }
-function clearBomb() { if (bomb && bomb.mesh) { G.scene.remove(bomb.mesh.g); } bomb = null; }
+function clearBomb() { if (bomb && bomb.mesh) disposeObject(bomb.mesh.g); bomb = null; } // PF-3: freed every round
 function alive(t) { return G.units.filter((u) => u.alive && u.team === t); }
 function newRound(first) {
   const m = G.match; clearBomb();

@@ -4,6 +4,7 @@ import { PICKUP } from '../core/config.js';
 import { play } from '../engine/audio.js';
 import { pickupAmmo } from './player.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject } from '../engine/dispose.js';
 
 export const pickups = [];
 let built = null;
@@ -37,7 +38,7 @@ export function buildPickups() {
   }
   built = G.world.id;
 }
-export function clearPickups() { for (const p of pickups) G.scene.remove(p.g); pickups.length = 0; }
+export function clearPickups() { for (const p of pickups) disposeObject(p.g); pickups.length = 0; } // PF-3: rebuilt per map
 export function resetPickups() {
   if (built !== G.world.id) buildPickups();
   const off = !!(G.match && ((G.match.hook && G.match.hook.noPickups) || !G.match.pickupsOn)); // Zombies uses these spots for buy stations; lobby toggle

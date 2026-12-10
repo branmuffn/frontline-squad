@@ -4,6 +4,7 @@
 // call. Bones keep the old group names (pose, hips, legs[].thigh/knee, torso, head, arms[].sh/el) so the animation code
 // drives them directly. Geometry is cached per look (colours + style). Hands are placed on the gun with 2-bone IK.
 import * as THREE from 'three';
+import { shared } from '../engine/dispose.js';
 import { G } from '../core/state.js';
 
 const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
@@ -250,7 +251,7 @@ function gunGeometry(id) {
   }
   const g = b.pos.length ? b.geometry() : null;
   if (g) g.boundingSphere = new THREE.Sphere(V3(0, 0, -0.2), 0.8);
-  gunCache.set(id, g); return g;
+  gunCache.set(id, shared(g)); return g; // shared by every soldier and wall-buy: never disposed (PF-3)
 }
 
 // ---------- 2-bone IK (torso space) ----------
@@ -321,7 +322,7 @@ export function setSoldierGun(s, id) {
   s.gunId = KIND[id] ? id : 'm4';
   const g = gunGeometry(s.gunId);
   if (g) {
-    if (!gunMat) gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 });
+    if (!gunMat) gunMat = shared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 }));
     s.gun = new THREE.Mesh(g, gunMat); s.gun.castShadow = true; s.torso.add(s.gun);
   }
   computeArms(s);
@@ -458,7 +459,7 @@ export function gunModel(parent, id, mat) {
   const g = new THREE.Group(); parent.add(g);
   const geo = gunGeometry(KIND[id] ? id : 'm4');
   if (geo) {
-    if (!gunMat) gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 });
+    if (!gunMat) gunMat = shared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 }));
     const m = new THREE.Mesh(geo, mat && !mat.userData.keepVertexColors && mat.color && mat.emissive && mat.emissiveIntensity > 0 ? mat : gunMat);
     m.castShadow = true; g.add(m);
   }

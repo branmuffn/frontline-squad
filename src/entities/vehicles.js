@@ -4,6 +4,7 @@ import { mergeStatic } from '../engine/merge.js';
 // Bullets that hit its lower body damage it; occupants sit higher up and stay hittable. Explosions damage it.
 // At 0 health it blows up with everyone inside and respawns at its home spot after a while.
 import * as THREE from 'three';
+import { shared } from '../engine/dispose.js';
 import { G } from '../core/state.js';
 import { WEAPONS } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
@@ -82,6 +83,7 @@ function buildModels() {
   b.add(0, rbox(0.5, 0.26, 0.03, 0.01, 1), ODd, [0, 0.04, -0.3]); // shield
   mgGeo = b.geometry(); mgGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.5), 1.2);
   vMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.2 });
+  [jeepGeo, wheelGeo, mgGeo, vMat].forEach(shared); // PF-3: shared by every vehicle and chopper, never disposed
 }
 
 function makeJeepMesh() {
@@ -355,7 +357,7 @@ export function makeHeliMesh() {
   return { root, body, wheels: [], turret, gun, hull, rotor, blades, disc, tail, blob };
 }
 let heliGeo = null, glassM = null;
-const glassMat = () => glassM || (glassM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x86a8b6).convertSRGBToLinear(), transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false }));
+const glassMat = () => glassM || (glassM = shared(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x86a8b6).convertSRGBToLinear(), transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false })));
 // bullets: where on a vehicle a ray entered. Helicopters: the open doors and canopy let rounds reach the crew.
 export function crewMul(v, x, y, z) {
   if (v.type !== 'heli') return v.spec.crew || 0.85;
@@ -407,7 +409,7 @@ function buildHeli() {
   b = new Builder();
   for (let i = 0; i < 2; i++) b.add(0, rbox(0.03, 0.14, 1.1, 0.01, 1), K, [0, 0, 0], [i * Math.PI / 2, 0, 0]);
   const tail = b.geometry(); tail.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.8);
-  heliGeo = { body, rotor, tail, canopy: new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5) };
+  heliGeo = { body, rotor, tail, canopy: new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5) }; Object.values(heliGeo).forEach(shared);
 }
 const lathe2 = (profile, rs) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), rs);
 

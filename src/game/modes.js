@@ -16,9 +16,10 @@ import { setBotWeapon, convertBot } from '../entities/ai.js';
 import { giveWeapons, refillAmmo } from '../entities/player.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
+import { disposeObject } from '../engine/dispose.js';
 
 const keyE = () => hud.keyName('interact');
-const disposeAll = (list) => { for (const o of list) if (o.mesh) G.scene.remove(o.mesh); list.length = 0; };
+const disposeAll = (list) => { for (const o of list) disposeObject(o.mesh); list.length = 0; }; // PF-3: free GPU memory too
 function std(c, o = {}) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.7, metalness: o.m ?? 0, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 1 }); m.color.convertSRGBToLinear(); if (o.e) m.emissive.convertSRGBToLinear(); return m; }
 
 // =========================== GUN GAME ===========================
@@ -186,7 +187,7 @@ const ctf = {
   },
 };
 function flagLine() { return flags.map((f) => `${ctfName(f.team)} flag ${f.state === 'home' ? 'safe' : f.state === 'carried' ? 'taken' : 'dropped'}`).join(' · '); }
-function disposeFlags() { for (const f of flags) { G.scene.remove(f.mesh); G.scene.remove(f.ring); } flags = []; }
+function disposeFlags() { for (const f of flags) { disposeObject(f.mesh); disposeObject(f.ring); } flags = []; }
 export const ctfFlags = () => flags;
 
 // =========================== ZOMBIES ===========================
@@ -266,7 +267,7 @@ function spawnPowerup(x, y, z, forced, key) {
   powerups.push(p);
   if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '+', k: p.key, id, x, y, z });
 }
-function dropPowerup(i) { const p = powerups[i]; G.scene.remove(p.mesh); powerups.splice(i, 1); if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '-', k: p.key }); }
+function dropPowerup(i) { const p = powerups[i]; disposeObject(p.mesh); powerups.splice(i, 1); if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '-', k: p.key }); }
 const coop = (u) => u && (u.isPlayer || u.remote);
 function spinPowerups() { for (const p of powerups) { p.mesh.rotation.y += 0.04; p.mesh.position.y = p.y + 0.8 + Math.sin(G.realTime * 3) * 0.12; } }
 function stationPrompt(P) {
@@ -357,7 +358,7 @@ const zombies = {
   netGive(m) { zGive(m.id); play('pickup'); hud.notice(m.box ? `The box gave you ${WEAPONS[m.id].name}` : m.owned ? `${WEAPONS[m.id].name} ammo` : `Bought ${WEAPONS[m.id].name}`); },
   netPowerup(m) {
     if (m.a === '+') spawnPowerup(m.x, m.y, m.z, POWERUPS.find((p) => p[0] === m.id), m.k);
-    else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { G.scene.remove(powerups[i].mesh); powerups.splice(i, 1); } }
+    else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { disposeObject(powerups[i].mesh); powerups.splice(i, 1); } }
   },
   clientUpdate() {
     spinPowerups(); stationPrompt(G.player);
