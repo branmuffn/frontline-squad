@@ -1,4 +1,5 @@
 // 6c: bots crew vehicles. TDM on Gorge with Vehicles On: bots board, drive routes, fly, shoot; no NaN, no errors.
+// GP-7 (Duet find pass, 2026-12): after a long match, the next match (G.now back at 0) still gets bot crews.
 import { open } from './harness.mjs';
 const secs = +process.argv[2] || 75;
 const { browser, page, errors } = await open({ w: 320, h: 240 });
@@ -19,6 +20,17 @@ const r = await page.evaluate((secs) => {
   out.alive = F.vehicles.filter((v) => v.alive).length; out.state = G.state; out.botMgShots = G.mgShots || 0; out.kills = G.units.reduce((a, u) => a + (u.kills || 0), 0);
   return out;
 }, secs);
+// GP-7: end a match late (G.now ~15 min), play again: bots must be sent to the vehicles within 20 s
+const re = await page.evaluate(() => {
+  const F = window.__frontline, G = F.G;
+  G.now = 900; window.__step(5); // the crew timer was left at ~901 s
+  F.deploy({ mode: 'tdm', map: 'gorge', difficulty: 'normal', count: 9 }); window.__step(200);
+  G.player.protectUntil = 1e12; G.player.x = 0; G.player.z = 25;
+  let crewed = false;
+  for (let i = 0; i < 20 * 60 && !crewed; i++) { window.__step(1); G.player.health = 100; crewed = G.bots.some((u) => u.vehicle || u.brain.board); }
+  return { crewed, now: +G.now.toFixed(1) };
+});
+console.log('GP-7 rematch crews', JSON.stringify(re), re.crewed ? 'ok' : 'FAIL');
 console.log(JSON.stringify(r), 'ERRORS', errors.length, errors.slice(0, 3));
-process.exitCode = errors.length ? 1 : 0; // exit non-zero on FAIL
+process.exitCode = errors.length || !re.crewed ? 1 : 0; // exit non-zero on FAIL
 await browser.close();
