@@ -3,6 +3,7 @@
 // GP-9: a Zombies revive held on a 30 fps host still takes 3 s of game time (it took twice as long).
 // GP-10: Infection with a host who only watches and no bots: the joiner is patient zero (nobody was infected).
 // GP-11 (allytags): TDM, both people on one team: each sees a name tag over the other (tags were only over bots).
+// PF-4 (allytags): while a tag stays on screen its class and text are not rewritten every frame.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -80,6 +81,10 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'allytag
     const fh = await face(H, 'BRAVO'); await run(6); const th = await tagged(H, 'BRAVO');
     const fc = await face(C, 'ALPHA'); await run(6); const tc = await tagged(C, 'ALPHA');
     check('GP-11 ally name tag over a human teammate (host and joiner)', fh && fc && th && tc, [fh, th, fc, tc]);
+    await ev(C, () => { window.__tagMut = 0; window.__tagObs = new MutationObserver((l) => { window.__tagMut += l.length; }); window.__tagObs.observe(document.getElementById('tags'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }); });
+    await run(30);
+    const mut = await ev(C, () => { window.__tagObs.disconnect(); return window.__tagMut; }), still = await tagged(C, 'ALPHA');
+    check('PF-4 tag class and text not rewritten every frame', still && mut === 0, [still, mut]);
   } else if (mode === 'dom' || mode === 'koth') {
     const h = await ev(H, () => JSON.stringify(window.__frontline.G.match.hook.netState())), c = await ev(C, () => JSON.stringify(window.__frontline.G.match.hook.netState()));
     check(mode + ' zones mirrored', h === c || (mode === 'koth' && JSON.parse(h)[0] === JSON.parse(c)[0]), [h, c]);

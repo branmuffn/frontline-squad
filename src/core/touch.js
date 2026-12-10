@@ -225,7 +225,7 @@ function release(p, cancel) {
     input.moveX = input.moveY = 0;
     for (const a of ['forward', 'back', 'left', 'right', 'sprint']) setKey(a, false);
     stick.classList.remove('sprint'); knob.style.transform = '';
-  } else if (r === 'fire') { if (![...ptrs.values()].some((q) => q.role === 'fire')) input.fire = false; }
+  } else if (r === 'fire') { if (!fireHeld()) input.fire = false; }
   else if (r === 'jump') keyUp('jump');
   else if (r === 'crouch') {
     if (P && P.vehicle) keyUp('crouch');
@@ -276,9 +276,11 @@ export function autoReach(w) {
   const [f0, f1, mn] = w.falloff, want = (w.pellets || 1) > 1 ? F.minDmgPellets : F.minDmg;
   return Math.min(F.range, mn >= want ? f1 : f0 + (f1 - f0) * (1 - want) / (1 - mn));
 }
+// a thumb is on Fire (no array copy: this runs every frame; PF-4)
+function fireHeld() { for (const q of ptrs.values()) if (q.role === 'fire') return true; return false; }
 function autoFire(P, alive) {
   const s = G.profile.settings, w = alive && P.weapons ? WEAPONS[P.weapons[P.slot]] : null;
-  const manual = [...ptrs.values()].some((q) => q.role === 'fire');
+  const manual = fireHeld();
   const reach = w ? autoReach(w) : 0;
   // Brian (2026-11-16): never auto-fire through a scope (the Mk 14 / Barrett kick threw his aim off every shot); you
   // fire scoped shots yourself. Unzoomed it still helps. Semi-auto guns also wait for the last kick to settle, so
@@ -311,7 +313,7 @@ export function touchTick() {
   cls(tip, 'show', alive && G.realTime < tipUntil);
   const now = G.realTime, dt = Math.min(0.05, Math.max(0, now - (lastTick || now))); lastTick = now;
   if (turnLeft > 0 && alive && !P.vehicle) { const st = Math.min(turnLeft, dt * Math.PI / AUTO_FIRE.turn); P.yaw += st; turnLeft -= st; } else turnLeft = 0;
-  if (tapShotUntil && G.realTime > tapShotUntil) { tapShotUntil = 0; if (!autoOn && ![...ptrs.values()].some((q) => q.role === 'fire')) input.fire = false; }
+  if (tapShotUntil && G.realTime > tapShotUntil) { tapShotUntil = 0; if (!autoOn && !fireHeld()) input.fire = false; }
   autoFire(P, alive);
   for (const p of ptrs.values()) {
     if (p.wait && !alive) { p.wait = false; p.dropped = true; } // PH-7: died holding a button: its tap is dropped (it acted on lift, even after respawning)

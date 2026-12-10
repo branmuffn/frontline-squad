@@ -304,8 +304,8 @@ function revive(v, by) {
 }
 const nearDowned = (u) => G.units.find((d) => d !== u && d.downed && d.alive && Math.hypot(d.x - u.x, d.z - u.z) < 1.9 && Math.abs(d.y - u.y) < 1.5);
 function reviveTick(dt) {
-  const P = G.player, ups = humans().filter((h) => h.alive && !h.downed);
-  for (const v of humans()) {
+  const P = G.player, hs = humans(), ups = hs.filter((h) => h.alive && !h.downed); // one list a frame (PF-4)
+  for (const v of hs) {
     if (!v.alive || !v.downed) continue;
     if (!ups.length || G.now > v.downed) { v.downed = 0; if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 0 }); kill(v, null, { weapon: 'bleed' }); continue; }
     const by = ups.find((h) => (h.isPlayer ? !!input.keys[G.profile.settings.keys.interact] : h.revHold) && Math.hypot(h.x - v.x, h.z - v.z) < 1.9);
@@ -398,8 +398,8 @@ const zombies = {
       m.maxAlive = Math.max(4, Math.min(24, Math.round((4 + m.round) * (1 + 0.5 * (np - 1)) * zd().alive)));
       hud.banner(`Round ${m.round}`, m.round === 1 ? 'They’re coming. Buy weapons off the walls with points.' : `${m.toSpawn} undead`, 'wave'); play('wave', null, { important: true });
     }
-    for (let i = G.bots.length - 1; i >= 0; i--) { const b = G.bots[i]; if (!b.alive && G.now > b.respawnAt + 0.8) G.removeBot(b); }
-    const alive = G.bots.filter((b) => b.alive).length;
+    let alive = 0; // counted here: no new array every frame (PF-4)
+    for (let i = G.bots.length - 1; i >= 0; i--) { const b = G.bots[i]; if (b.alive) alive++; else if (G.now > b.respawnAt + 0.8) G.removeBot(b); }
     if (m.roundState === 'fighting') {
       if (m.toSpawn > 0 && alive < (m.maxAlive || 6) && G.now >= m.nextSpawnAt) {
         m.nextSpawnAt = G.now + Math.max(0.5, 2.2 - m.round * 0.1); m.toSpawn--; m.alive = alive + 1;

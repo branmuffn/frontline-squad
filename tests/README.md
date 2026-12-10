@@ -106,3 +106,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `zombierules.mjs` — node only, no browser: Zombies revive counts real frame time and the round-break banner and wait use the same `ZOMBIES` numbers in config.js (GP-9).
 - `clip.mjs` — copying a manual code reports whether the clipboard really took it, and the lobby says "copied" only then, else "Tap the code box and copy it" (MP-8).
 - `touchcancel.mjs` — phone: a cancelled touch only lets go (no reload, no tap-to-fire shot, no crouch toggle), and a button held through death and respawn does nothing on lift; normal taps still act (PH-7).
+- `framechurn.mjs` — node only, no browser: ally name tags write to the page only when something changes, and the per-frame array copies (live-bot count, revive human list, phone pointer copies) are gone (PF-4).

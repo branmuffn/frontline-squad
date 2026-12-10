@@ -252,11 +252,12 @@ function updateSurvival() {
   const m = G.match;
   if (m.waveState === 'none') { startWave(1); return; }
   // remove corpses after their fall animation
+  let alive = 0; // counted here: no new array every frame (PF-4)
   for (let i = G.bots.length - 1; i >= 0; i--) {
     const b = G.bots[i];
-    if (!b.alive && G.now > b.respawnAt + 0.8) { disposeBot(b); G.bots.splice(i, 1); G.units.splice(G.units.indexOf(b), 1); }
+    if (b.alive) alive++;
+    else if (G.now > b.respawnAt + 0.8) { disposeBot(b); G.bots.splice(i, 1); G.units.splice(G.units.indexOf(b), 1); }
   }
-  const alive = G.bots.filter((b) => b.alive).length;
   if (m.waveState === 'fighting') {
     const cap = Math.min(4 + Math.floor(m.wave / 2), 9);
     if (m.toSpawn > 0 && alive < cap && G.now >= m.nextSpawnAt) { spawnSurvivor(); m.nextSpawnAt = G.now + rand(0.8, 1.6); }
