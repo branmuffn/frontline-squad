@@ -84,8 +84,16 @@ function fromSaved(saved) {
   if (st.qv !== 1) { if (st.shadows === false) { applyQuality(st, 'balanced'); st.shadowQ = 'off'; st.shadows = false; st.quality = 'custom'; } else applyQuality(st, 'balanced'); st.qv = 1; }
   const L = p.lobby; // bot skill 1-10 replaced the 3-step difficulty
   if (!(L.skill >= 1 && L.skill <= 10)) L.skill = { easy: 3, normal: 5, hard: 7 }[L.difficulty] || 5;
+  // hand-edited or newer-build profiles: unknown ids fall back to defaults, squad sizes stay in each mode's range
+  if (!MODES[L.mode]) L.mode = 'ffa';
+  if (mapIds && !mapIds.includes(L.map)) L.map = 'yard';
+  if (!['easy', 'normal', 'hard', 'nightmare'].includes(L.zdiff)) L.zdiff = 'normal';
+  for (const m of Object.values(MODES)) if (m.counts) { const c = Math.round(L.counts[m.id]); L.counts[m.id] = isFinite(c) ? Math.max(m.counts[0], Math.min(m.counts[m.counts.length - 1], c)) : m.defaultCount; }
   return p;
 }
+// map ids live with the maps (three.js); main.js passes them in before the profile loads
+let mapIds = null;
+export function setMapIds(ids) { mapIds = ids.slice(); }
 
 export function loadProfile() {
   let p = null;

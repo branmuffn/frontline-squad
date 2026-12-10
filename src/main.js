@@ -3,7 +3,7 @@ import { aimAssistFactor } from './entities/aimassist.js';
 import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
-import { loadProfile, saveProfile, applyQuality, detectQuality } from './core/storage.js';
+import { loadProfile, saveProfile, applyQuality, detectQuality, setMapIds } from './core/storage.js';
 import { initTouch, setTouch, wantTouch, touchTick, goFullscreen } from './core/touch.js';
 import { $ } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
@@ -11,7 +11,7 @@ import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js
 import { initFx, updateFx } from './engine/fx.js';
 import { initAudio, setVolume, play, ambienceTick } from './engine/audio.js';
 import { setScene, stinger, setMusicVolume, musicScene } from './engine/music.js';
-import { loadMap, setShadows, setShadowSize } from './world/maps/index.js';
+import { loadMap, setShadows, setShadowSize, MAP_LIST } from './world/maps/index.js';
 import { doPing, updatePings, clearPings } from './ui/ping.js';
 import { startDrill } from './game/modes.js';
 import { startEditor, stopEditor, editorOn, editorKey, editorTick, exportMap } from './game/editor.js';
@@ -54,7 +54,7 @@ let wantResume = false, lastCfg = null;
 
 function boot() {
   if (!window.WebGLRenderingContext) throw new Error('WebGL is not available in this browser.');
-  loadProfile();
+  setMapIds(MAP_LIST.map((d) => d.id)); loadProfile();
   // Phones and tablets, once: Balanced graphics at 2x sharpness (auto resolution steps down if the frame rate drops).
   // v1 used Battery saver, which Brian found too blurry on a Pixel 7 (2026-11-14); v2 replaces it. Changeable in Settings.
   const st0 = G.profile.settings;
