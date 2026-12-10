@@ -37,7 +37,7 @@ const BUTTONS = [ // [role, label, class]
 ];
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-let opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
+let portraitQ = null, opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
 const btn = {};
 const ptrs = new Map(); // pointerId -> { role, el, x, y, cx, cy, t0, long }
 const cls = (el, c, on) => { if (el) el.classList.toggle(c, !!on); };
@@ -57,6 +57,7 @@ function setKey(action, on) { const c = binding(action); if (c) input.keys[c] = 
 
 export function initTouch(o) {
   opts = o;
+  portraitQ = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
   root = document.createElement('div');
   root.id = 'touchUI'; root.setAttribute('aria-hidden', 'true');
   root.innerHTML = '<div class="t-zone t-left" data-t="move"></div><div class="t-zone t-right" data-t="look"></div>'
@@ -286,6 +287,9 @@ export function touchTick() {
   const live = isLive() && !G.netPaused;
   if (live !== playing) { playing = live; document.body.classList.toggle('t-play', live); if (!live) { releaseAll(); hideQuick(); } }
   if (!live) return;
+  // PH-3 (Duet find pass, 2026-12): held upright, the "turn your phone sideways" cover hides the game, so a solo match
+  // pauses behind it (bots used to keep shooting). Multiplayer has no pause; it goes on, as with the menu open.
+  if (portraitQ && portraitQ.matches && !(G.mp && G.mp.live)) { opts.onPause(); return; }
   const P = G.player, alive = !!(P && P.alive) && !G.spectating && (G.state === 'playing' || G.state === 'deploy');
   if (P && P !== lastP) { // a new match (or respawn): the sprint tip shows for the first few matches on this device
     lastP = P; const s = G.profile.settings;

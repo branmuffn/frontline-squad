@@ -1,6 +1,7 @@
 // Touch controls (phones/tablets): desktop shows none of it; on a touch screen the fixed stick moves you, the rest of the screen looks,
 // and every button works (fire, aim, reload, crouch/prone, jump, grenade, weapon, scoreboard, pause/resume, use);
-// light aim assist slows turning over an enemy; phone defaults (Balanced at 2x sharpness) apply once; portrait asks to rotate;
+// light aim assist slows turning over an enemy; phone defaults (Balanced at 2x sharpness) apply once; portrait asks to rotate
+// and pauses a solo match (PH-3);
 // phone menus keep every screen's main button on screen.
 import { open } from './harness.mjs';
 const fails = [], errs = [];
@@ -274,8 +275,12 @@ check('deploy: full screen', await ev(() => !!document.fullscreenElement));
 await ev(() => document.fullscreenElement && document.exitFullscreen()); await step(2);
 await page.setViewportSize({ width: 412, height: 915 }); await step(2);
 check('portrait: rotate message', await ev(() => getComputedStyle(document.getElementById('rotateMsg')).display === 'flex'));
+// PH-3: the solo match pauses behind the rotate message (bots used to keep shooting), and stays paused when turned back
+const upright = await ev(() => ({ st: window.__frontline.G.state, pause: !document.getElementById('pause').classList.contains('hidden') }));
+check('portrait: solo match pauses', upright.st === 'paused' && upright.pause, upright);
 await page.setViewportSize({ width: 915, height: 412 }); await step(2);
 check('landscape: no rotate message', await ev(() => getComputedStyle(document.getElementById('rotateMsg')).display === 'none'));
+check('landscape again: still paused until Resume', await ev(() => window.__frontline.G.state === 'paused'));
 
 errs.push(...errors);
 await browser.close();
