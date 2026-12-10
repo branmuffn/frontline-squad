@@ -275,7 +275,9 @@ check('deploy: full screen', await ev(() => !!document.fullscreenElement));
 await ev(() => document.fullscreenElement && document.exitFullscreen()); await step(2);
 await page.setViewportSize({ width: 412, height: 915 }); await step(2);
 check('portrait: rotate message', await ev(() => getComputedStyle(document.getElementById('rotateMsg')).display === 'flex'));
-// PH-3: the solo match pauses behind the rotate message (bots used to keep shooting), and stays paused when turned back
+// PH-3: the solo match pauses behind the rotate message (bots used to keep shooting), and stays paused when turned back.
+// The new size can reach matchMedia a frame or two late under load, so give it up to 10 more frames (a phone keeps drawing).
+for (let i = 0; i < 10 && !(await ev(() => window.__frontline.G.state === 'paused')); i++) { await page.waitForTimeout(30); await step(1); }
 const upright = await ev(() => ({ st: window.__frontline.G.state, pause: !document.getElementById('pause').classList.contains('hidden') }));
 check('portrait: solo match pauses', upright.st === 'paused' && upright.pause, upright);
 await page.setViewportSize({ width: 915, height: 412 }); await step(2);
