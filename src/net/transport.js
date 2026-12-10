@@ -1,5 +1,5 @@
 import { encodeSn, encodeSt, decode } from './codec.js';
-import { within } from './ice.js';
+import { within, loadRelay as askRelay, relayServers } from './ice.js';
 // WebRTC transport. Two ways to connect, both ending in a Link (reliable channel + unreliable "fast" channel):
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
@@ -16,29 +16,17 @@ const loSdp = (sdp) => (opts().loopback ? sdp.replace(HOST_CAND, (_, head, addr,
 // carrier-grade NAT, some office/school Wi-Fi) only a TURN relay can forward the traffic. PeerJS's free relay
 // (eu-0/us-0.turn.peerjs.com) was shut down by the PeerJS team (late 2023; the names no longer resolve, checked
 // 2026-11-15). Built-in relay (2026-11-19): the game's own Vercel function /api/turn hands out short-lived Cloudflare TURN
-// logins (api/turn.js). It's fetched once when multiplayer starts, kept for the session, and skipped quietly when it
-// isn't set up or can't be reached (offline file, local dev, tests): then only direct links work, as before.
+// logins (api/turn.js), asked for in ice.js when multiplayer starts and kept for the session. It's skipped quietly when
+// it isn't set up or can't be reached (offline file, local dev, tests): then only direct links work, as before. A slow
+// answer no longer means no relay for the whole session (MP-9): rooms wait at most 2.5 s, and connections made after
+// the answer comes in use it (the ICE servers are read per connection).
 const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-let RELAY = [];
-let relayAsk = null;
-export function loadRelay() {
-  if (relayAsk) return relayAsk;
-  const KEY = 'frontline_relay_v1';
-  try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now()) { RELAY = c.iceServers; return (relayAsk = Promise.resolve()); } } catch {}
-  if (opts().nostun || !/^https?:$/.test(location.protocol)) return (relayAsk = Promise.resolve());
-  const ask = fetch('/api/turn', { signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined })
-    .then((r) => (r.status === 200 ? r.json() : null))
-    .then((j) => { if (j && Array.isArray(j.iceServers)) { RELAY = j.iceServers; try { sessionStorage.setItem(KEY, JSON.stringify(j)); } catch {} } })
-    .catch(() => {});
-  // never hold up a room for more than 2.5 s: if the relay is slow, connect without it
-  relayAsk = Promise.race([ask, new Promise((r) => setTimeout(r, 2500))]);
-  return relayAsk;
-}
+export const loadRelay = () => askRelay(opts().nostun || !/^https?:$/.test(location.protocol));
 export function customTurn() {
   try { const t = (JSON.parse(localStorage.getItem('frontline_mp_v1')) || {}).turn; if (t && /^turns?:/.test(t.url || '')) return { urls: t.url.trim(), username: (t.user || '').trim(), credential: (t.pass || '').trim() }; } catch {}
   return null;
 }
-export const iceServers = () => { if (opts().nostun) return []; const c = customTurn(); return STUN.concat(c ? [c] : [], RELAY); };
+export const iceServers = () => { if (opts().nostun) return []; const c = customTurn(); return STUN.concat(c ? [c] : [], relayServers()); };
 // 'direct' or 'relay' once a link is up (shown next to the player's ping)
 export async function routeOf(pc) {
   try {
@@ -56,7 +44,7 @@ export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random(
 const FAST = { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 };
 
 function peerOpts() {
-  const o = { config: { iceServers: iceServers() }, debug: 0 };
+  const o = { config: { get iceServers() { return iceServers(); } }, debug: 0 }; // PeerJS reads this for each new connection (MP-9)
   const s = opts().signal;
   if (s) { const [host, port] = s.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false, key: 'peerjs' }); }
   return o;
@@ -88,7 +76,7 @@ export class Link {
 
 function fromPeerConn(conn) {
   return new Promise((resolve, reject) => {
-    // The broker found the other device but no network route opened between them (no relay, see RELAY above).
+    // The broker found the other device but no network route opened between them (no relay, see the relay notes above).
     const t = setTimeout(() => reject(new Error(NO_ROUTE)), 20000);
     conn.on('open', () => {
       clearTimeout(t);
