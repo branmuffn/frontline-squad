@@ -80,7 +80,7 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (S.host && S.live) bcast({ t: 'hp', on: document.hidden ? 1 : 0 }); });
 export function hostOpen(name, cfg, skin, wantCode, note) {
   leave(true);
-  Object.assign(S, { role: 'host', host: true, client: false, name: clean(name), cfg, remotes: [], nextSlot: 1, skin: cleanSkin(skin || S.skin) });
+  Object.assign(S, { role: 'host', host: true, client: false, name: clean(name), cfg, remotes: [], nextSlot: 1, skin: cleanSkin(skin || S.skin), kicked: new Set() }); // kicked: names removed from this room (MP-14)
   chat.reset();
   G.mp = S; awake(true);
   status('Opening room…');
@@ -115,7 +115,7 @@ function addLink(L) {
 function dropRemote(r, why) {
   const i = S.remotes.indexOf(r); if (i < 0) return;
   S.remotes.splice(i, 1); clearInterval(r.pingT);
-  if (r.unit && S.live) S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team };
+  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team }; // MP-14: no score kept on a kick
   if (r.unit) removeRemoteUnit(r);
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
@@ -134,6 +134,7 @@ function bcastFast(o) { for (const r of S.remotes) if (r.hello) r.link.sendFast(
 // host: remove a player from the room
 export function kick(slot) {
   const r = S.remotes.find((x) => x.slot === slot); if (!S.host || !r) return;
+  if (r.hello) S.kicked.add(r.name); // MP-14: they stay out of this room (a new room starts a new list)
   r.link.send({ t: 'kicked' }); dropRemote(r, 'kicked'); setTimeout(() => r.link.close(), 300);
 }
 // joiner: ready toggle (the host starts once everyone is ready). The button shows what the HOST has (the lobby list),
@@ -509,6 +510,7 @@ function hostMsg(r, m) {
   switch (m.t) {
     case 'hello':
       if (m.v !== VER) { r.link.send({ t: 'full', why: 'Version mismatch: both players need the same game file.' }); setTimeout(() => r.link.close(), 500); return; }
+      if (S.kicked && S.kicked.has(clean(m.name))) { r.link.send({ t: 'full', why: 'You were removed from this room.' }); setTimeout(() => r.link.close(), 500); return; } // MP-14
       r.name = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
       if (m.b && m.b !== BUILD) { const w = `${clean(m.name)} is on ${m.b}, you are on ${BUILD}. Everyone should reload the same link.`; status(w, 'warn'); r.link.send({ t: 'chat', n: '', m: w, k: 'sys' }); }
       // MP-1/MP-13: a player coming back after a drop may find their old link still here (the watchdog waits 15 s). If

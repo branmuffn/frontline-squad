@@ -5,6 +5,7 @@
 // MP-5: a hidden host tab shows joiners a 'Host paused' notice, and their timers survive the clock jump on its return.
 // MP-13: a quick rejoin after a silent drop replaces the old copy: same name, score and slot, no ghost.
 // MP-6: 'Room is full' and 'The host closed the room' stay on screen instead of turning into reconnect attempts.
+// MP-14: a kicked player can't rejoin the room at once, and keeps no score.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -156,6 +157,27 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   const f = await state(C2);
   check('MP-6: "Room is full" stays, no reconnect', /Room is full/.test(f.status) && !/Reconnecting|not found/i.test(f.status) && !f.joined && !f.link, f);
   for (const p of [H, C, H2, C2]) await p.close();
+}
+
+// MP-14: the host kicks BRAVO mid-match; BRAVO presses Join again at once. The room must refuse BRAVO with a clear
+// message, and the host must not have kept BRAVO's score for a comeback.
+{
+  const H = await host(), C1 = await mk('C1'), C2 = await mk('C2'); await join(H, C1, 'BRAVO'); await join(H, C2, 'CHARLIE');
+  await sleep(200); await ev(H, () => window.__frontline.net.hostStart()); await run([H, C1, C2], 240);
+  await ev(H, () => { const F = window.__frontline, S = F.net.session; F.G.units.find((u) => u.name === 'BRAVO').kills = 3; F.net.kick(S.remotes.find((r) => r.name === 'BRAVO').slot); });
+  await sleep(600); await run([H, C2], 20);
+  const k = await ev(H, () => { const S = window.__frontline.net.session; return { saved: S.dropped.BRAVO || null, names: S.remotes.filter((r) => r.hello).map((r) => r.name) }; });
+  check('MP-14: no score kept for a kicked player', !k.saved && !k.names.includes('BRAVO'), k);
+  const C1b = await mk('C1b');
+  const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C1b, (a) => window.__frontline.net.joinManual(a[0], a[1]), ['BRAVO', inv]);
+  await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
+  await sleep(2500); await run([H, C2], 20);
+  const b = await state(C1b), h = await ev(H, () => { const F = window.__frontline, S = F.net.session; return { names: S.remotes.filter((r) => r.hello).map((r) => r.name), units: F.G.units.filter((u) => /^BRAVO/.test(u.name)).length }; });
+  check('MP-14: a kicked player can\'t rejoin the room', !h.names.some((n) => /^BRAVO/.test(n)) && h.units === 0 && !b.live, { h, b });
+  check('MP-14: and is told why', /removed from this room/.test(b.status), b);
+  const c = await state(C2);
+  check('MP-14: the others play on', c.live && c.link, c);
+  for (const p of [H, C1, C1b, C2]) await p.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
