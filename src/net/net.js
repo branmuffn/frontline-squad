@@ -263,7 +263,7 @@ function attach(L) {
   L.onmsg = clientMsg;
   L.onclose = () => {
     if (S.link !== L) return; // an old link we already left (re-join, Back): not news
-    const was = S.live; status('Disconnected from the host.', 'warn'); S.link = null;
+    const was = S.live; status(S.why || 'Disconnected from the host.', 'warn'); S.link = null; // MP-6: keep the host's reason (room full, closed)
     // MP-1 (Duet find pass, 2026-12): a link that drops mid-match is often OUR side (phone Wi-Fi, an app switch, the
     // host's watchdog dropping a silent phone), not the host leaving; a host that quits sends 'closed' first (clientMsg).
     // So try the same room again first; only when the broker says that room is gone does the next player take over.
@@ -289,7 +289,7 @@ export function leave(silent) {
   S.pending = null; S.tok = (S.tok || 0) + 1; // MP-3: a join still on its way when we leave is dropped when it arrives (joinCode)
   if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
   clearProxies();
-  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null, hostPaused: false }); // MP-3: no old succession list or room code in the next room
+  Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null, hostPaused: false, why: '' }); // MP-3: no old succession list or room code in the next room
   if (!silent) S.reconnecting = false; // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
   awake(false);
   if (G.mp === S) G.mp = null;
@@ -579,13 +579,13 @@ function hostMsg(r, m) {
 function clientMsg(m) {
   switch (m.t) {
     case 'welcome': S.slot = m.slot; return;
-    case 'full': status(m.why, 'warn'); return;
+    case 'full': S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
     case 'kicked': status('The host removed you from the room.', 'warn'); { const was = S.live; S.live = false; leave(true); if (was) S.cb.abort('The host removed you from the room.'); else refreshUi(); } return;
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
     case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg; refreshUi(); return;
     case 'pi': S.link.send({ t: 'po', c: m.c }); return;
     case 'po': S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
-    case 'closed': status('The host closed the room.', 'warn'); if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
+    case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn'); if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
     case 'start': clientStart(m); return;
     case 'succ': S.succ = m; return;
     case 'abort': if (S.live) { S.live = false; clearProxies(); S.cb.abort(m.w ? 'Warm-up over: press Ready, the match starts when everyone is ready.' : 'The host ended the match.'); } return;

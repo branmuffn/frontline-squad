@@ -4,6 +4,7 @@
 // MP-4: a failed join (room not found) closes its half-open session; Back from the first screen closes any left open.
 // MP-5: a hidden host tab shows joiners a 'Host paused' notice, and their timers survive the clock jump on its return.
 // MP-13: a quick rejoin after a silent drop replaces the old copy: same name, score and slot, no ghost.
+// MP-6: 'Room is full' and 'The host closed the room' stay on screen instead of turning into reconnect attempts.
 // Pages connect with manual codes; the room broker is faked per page with __NET_OPTS.fakeRooms (code -> 'gone' | 'down').
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -133,6 +134,28 @@ const state = (p) => ev(p, () => { const F = window.__frontline, S = F.net.sessi
   const b = await state(C1b);
   check('MP-13: the rejoiner is in the match', b.client && b.live, b);
   for (const p of [H, C1, C1b, C2]) await p.close();
+}
+
+// MP-6: "The host closed the room" and "Room is full" must stay on screen; they used to turn into "Lost the host.
+// Reconnecting… (1/5)" half a second later. The joiner is marked as a room-code joiner (S.joined), as the lobby's
+// Join does, so the old code would try to reconnect (the faked broker says the room is gone).
+{
+  const H = await host(), C = await mk('C1'); await join(H, C, 'BRAVO');
+  await ev(C, () => { window.__NET_OPTS.fakeRooms = { KQXPA: 'gone' }; window.__frontline.net.session.joined = { code: 'KQXPA', spec: false }; });
+  await ev(H, () => window.__frontline.net.leave()); // the host presses Back in the lobby
+  await sleep(2500);
+  const c = await state(C);
+  check('MP-6: "host closed the room" stays, no reconnect', /host closed the room/i.test(c.status) && !/Reconnecting|not found/i.test(c.status) && !c.joined && !c.link, c);
+  // a full room: 11 places taken (fake joiners that never said hello), then BRAVO tries to join
+  const H2 = await host(), C2 = await mk('C2');
+  await ev(H2, () => { const S = window.__frontline.net.session; for (let i = 0; i < 11; i++) S.remotes.push({ link: { send() {}, close() {}, heard: Date.now() }, slot: 50 + i, name: 'FAKE' + i, hello: false, rtt: 0, buf: [] }); });
+  const inv = await ev(H2, () => window.__frontline.net.hostInvite()), rep = await ev(C2, (a) => window.__frontline.net.joinManual(a[0], a[1]), ['BRAVO', inv]);
+  await ev(C2, () => { window.__NET_OPTS.fakeRooms = { KQXPA: 'gone' }; window.__frontline.net.session.joined = { code: 'KQXPA', spec: false }; });
+  await ev(H2, (r) => window.__frontline.net.hostAccept(r), rep);
+  await sleep(3000);
+  const f = await state(C2);
+  check('MP-6: "Room is full" stays, no reconnect', /Room is full/.test(f.status) && !/Reconnecting|not found/i.test(f.status) && !f.joined && !f.link, f);
+  for (const p of [H, C, H2, C2]) await p.close();
 }
 
 check('errors', errors.filter((e) => !/ERR_NAME_NOT_RESOLVED|WebSocket|peerjs/i.test(e)).length === 0, errors.slice(0, 6));
