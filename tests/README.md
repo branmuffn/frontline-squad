@@ -109,3 +109,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `framechurn.mjs` — node only, no browser: ally name tags write to the page only when something changes, and the per-frame array copies (live-bot count, revive human list, phone pointer copies) are gone (PF-4).
 - `favicon.mjs` — node only, no browser: index.html and the built one-file game have one inline SVG tab icon that loads nothing from the network (LK-1).
 - `docsfresh.mjs` — node only, no browser: ARCHITECTURE.md, ONE_PAGER.md, README.md and overview.html match the code on the TURN relay (/api/turn), the master record (git, not the ship.sh zip) and hosting (Vercel; Netlify only as history) (LK-2).
+- `docnumbers.mjs` — node only, no browser: README.md, docs/overview.html and docs/ONE_PAGER.md give the same modes, maps, room size and test-script numbers, and they match the code (LK-3).

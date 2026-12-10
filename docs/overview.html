@@ -12,10 +12,10 @@
 .foot{margin-top:22px;color:#7f8a87;font-size:15px;text-align:center}
 </style></head><body><div class="w">
 <h1>FRONTLINE <span>Solo Ops · how it works</span></h1>
-<div class="sub">A browser FPS in one offline HTML file. Single-player with smart bots, plus peer-to-peer multiplayer for up to 12 friends (16 experimental) on any networks. No server, no account, no install.</div>
+<div class="sub">A browser FPS in one offline HTML file. Single-player with smart bots, plus peer-to-peer multiplayer for up to 12 players (16 experimental) on any networks. No server, no account, no install.</div>
 <div class="g stats">
-<div class="st"><b>1.3 MB</b><small>one HTML file</small></div><div class="st"><b>100%</b><small>offline single-player</small></div><div class="st"><b>12–16</b><small>players (P2P)</small></div><div class="st"><b>13</b><small>game modes</small></div>
-<div class="st"><b>9</b><small>maps + editor</small></div><div class="st"><b>17</b><small>guns + power weapons</small></div><div class="st"><b>1–10</b><small>bot skill + 6 rules</small></div><div class="st"><b>67</b><small>headless test scripts</small></div></div>
+<div class="st"><b>1.3 MB</b><small>one HTML file</small></div><div class="st"><b>100%</b><small>offline single-player</small></div><div class="st"><b>12</b><small>players P2P (16 experimental)</small></div><div class="st"><b>12</b><small>game modes</small></div>
+<div class="st"><b>9</b><small>maps + editor</small></div><div class="st"><b>17</b><small>guns + power weapons</small></div><div class="st"><b>1–10</b><small>bot skill + 6 rules</small></div><div class="st"><b>80+</b><small>test scripts</small></div></div>
 <div class="g" style="grid-template-columns:1.05fr 1fr">
 <div class="c"><h2>One frame (60 per second)</h2>
 <div class="g" style="grid-template-columns:repeat(4,1fr);gap:10px">
@@ -26,7 +26,7 @@
 <div style="margin-top:14px;font-size:16px;color:#c9cfcd">Everything shares one state object <b style="color:#fff">G</b>. All tuning numbers live in <b style="color:#fff">config.js</b>.</div>
 <h2 style="margin-top:20px">Code map (src/)</h2>
 <ul><li><b>core</b> config, state, input, save data (localStorage + export/import)</li><li><b>world</b> maps → merged geometry + colliders, physics, nav graph</li>
-<li><b>entities</b> player, bots, soldiers, guns, bullets, vehicles, killstreaks</li><li><b>game</b> match flow, 13 modes + objectives, XP and ranks, kill cam, map editor</li>
+<li><b>entities</b> player, bots, soldiers, guns, bullets, vehicles, killstreaks</li><li><b>game</b> match flow, 12 modes + objectives, XP and ranks, kill cam, map editor</li>
 <li><b>engine / ui</b> renderer, Web Audio sound + music, effects, HUD, menus, chat</li><li><b>net</b> transport (WebRTC), session (host/joiner), lobby, vehicles</li></ul></div>
 <div class="c"><h2>Multiplayer: how two networks meet</h2>
 <div class="flow"><div class="box b2"><b>Host's browser</b>runs the real match: rules, bots, damage, vehicles</div><div class="arrow">⇄</div>

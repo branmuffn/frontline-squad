@@ -33,7 +33,7 @@ https://frontlinesquad.vercel.app (or open the file directly). All art, audio an
   2 m nav grid drives bot A* (on a **Web Worker** in the browser).
 - **Build:** `scripts/build-standalone.mjs` (esbuild + inlining) → `dist-standalone/frontline_solo_ops.html`;
   `scripts/site.sh` → `site/index.html`, which Vercel builds and deploys on every push (`vercel.json`).
-- **Quality loop:** 67 headless-Chromium test scripts (every mode × map, multiplayer with 2–16 pages, screens fit at
+- **Quality loop:** 80+ test scripts, mostly headless Chromium (every mode × map, multiplayer with 2–16 pages, screens fit at
   4 sizes, a visual-vs-collider audit of every map, spawn separation, weapons, vehicles, editor) + screenshots reviewed.
   `bash tests/quick.sh` is the 3-minute smoke suite. ~11,800 lines of game code, ~100 commits (one per item).
 

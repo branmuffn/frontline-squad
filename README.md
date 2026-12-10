@@ -18,7 +18,7 @@ Desktop browser with a mouse and keyboard (press **Controls** in the main menu f
 - **12 modes:** Free for All, Team Deathmatch, Domination, King of the Hill, Search & Destroy, Capture the Flag, Gun Game, Infection, Survival, Zombies (co-op), Practice Range, Sandbox (plus a lobby warm-up between multiplayer matches).
 - **9 maps**, including Cascade Gorge (canyon, rail bridge with a freight train), Harbour, Snowbound Radar Base and a night variant of Atomic Acres. An **in-game map editor** lets you build your own (export/import as JSON).
 - **17 guns and a knife,** attachments, power weapons, grenades, killstreaks, ranks and medals, and four drivable or flyable vehicles (jeep, helicopter, ATV, Kestrel attack flyer).
-- **Multiplayer for up to 12 players,** peer to peer over WebRTC. Invite links, ready-up, in-match chat and votes, host migration, spectating, and join-in-progress.
+- **Multiplayer for up to 12 players (16 with the host's Experimental option),** peer to peer over WebRTC. Invite links, ready-up, in-match chat and votes, host migration, spectating, and join-in-progress.
 - **Bots** with skill levels 1 to 10 that patrol, flank, take cover, throw grenades and play every objective.
 - **Everything is generated in code:** all art, audio and music. The whole game ships as **one self-contained HTML file (about 1.3 MB)** that also works offline.
 
@@ -28,7 +28,7 @@ Desktop browser with a mouse and keyboard (press **Controls** in the main menu f
 - **Collision and bots:** maps are data. They are merged into a few meshes plus axis-aligned colliders in a spatial hash. A 2 m navigation grid drives A* pathfinding, which runs on a Web Worker.
 - **Multiplayer:** the host is the referee. Anything with consequences (damage, deaths, rewards, rounds) has exactly one owner, the host, and joiners mirror it. Joiners move and shoot locally so there is no input lag, and the host checks their hit claims. Rooms connect directly when possible. For strict networks the game can hand out short-lived logins to a Cloudflare TURN relay from a tiny serverless function (`api/turn.js`); without it, only direct links work. No game server is involved, only a free public matchmaking broker and STUN/TURN servers.
 - **Build:** a Vite project in `src/`, bundled into the single HTML file by `scripts/build-standalone.mjs` (esbuild).
-- **Tests:** 68 headless-Chromium (Playwright) test scripts cover every mode on every map, multiplayer with 2 to 16 simulated pages, screen fit at four resolutions, a visual-vs-collider audit of every map, spawn separation, vehicles and the editor.
+- **Tests:** 80+ test scripts (most drive headless Chromium through Playwright, a few run in plain node) cover every mode on every map, multiplayer with 2 to 16 simulated pages, screen fit at four resolutions, a visual-vs-collider audit of every map, spawn separation, vehicles and the editor.
 
 Deeper dives: [architecture](docs/ARCHITECTURE.md) · [decisions and roadmap](docs/ONE_PAGER.md) · [full build log](PLAN.md) · [test guide](tests/README.md)
 
