@@ -6,6 +6,7 @@
 //  PH-10 phone main menu buttons have a minimum height, not a fixed one (Firefox font scaling).
 //  PH-11 hover looks only where there is a real hover (computers with a mouse keep them).
 //  PH-12 the Exit full screen button's font rule is valid.
+//  PF-5 phone menu screens don't blur the live 3D view behind them (computers still do).
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -117,6 +118,15 @@ const html = read('index.html');
   const f = decl('.exit-full').font || '';
   // "inherit" (or any CSS-wide keyword) can't be mixed into the font shorthand: the browser drops the whole declaration
   check('PH-12 Exit full screen font is a valid shorthand in the game font', f === '600 12px/1 var(--font)' && !/\b(inherit|initial|unset|revert)\b/.test(f), f);
+}
+
+// ---- PF-5: no backdrop blur behind phone menus ----
+{
+  const d = decl('body.touch .screen'), pc = decl('.screen');
+  check('PF-5 phones: menu screens have no backdrop blur, a darker backdrop instead', d['backdrop-filter'] === 'none' && d['-webkit-backdrop-filter'] === 'none' && /rgba\(9, 12, 14, 0\.8\d?\)/.test(d.background || ''), d);
+  check('PF-5 computers: menu screens still blur behind them', pc['backdrop-filter'] === 'blur(3px)' && pc.background === 'rgba(9, 12, 14, 0.7)', pc);
+  // the main menu keeps its own see-through gradient on phones (an id rule outranks body.touch .screen)
+  check('PF-5 main menu keeps its own backdrop', /linear-gradient/.test(decl('#menu').background || ''), decl('#menu').background);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');

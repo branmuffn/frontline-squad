@@ -613,6 +613,9 @@ body.touch #game canvas { touch-action: none; }
 /* PH-9: a long press on a Loadout gun card opened the browser's image menu (save / share image); the picture now lets the
    touch through to its card, so a long press is just a press */
 body.touch .lo-card img { pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+/* PF-5: no blur behind menu panels on phones. The blur was redrawn every frame over the live 3D view (a multiplayer pause
+   keeps the match running; Loadout runs a second 3D view), costing battery and heat. A darker backdrop stands in for it. */
+body.touch .screen { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 12, 14, 0.82); }
 #touchUI { position: fixed; inset: 0; z-index: 12; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch.t-play #touchUI { display: block; }
 .t-zone, .t-hit { position: absolute; }
