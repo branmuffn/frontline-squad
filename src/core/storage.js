@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { MODES, LIMITS, limitDefault } from './config.js';
 
 const KEY = 'frontline_solo_ops_v2';
 
@@ -29,6 +30,10 @@ export const DEFAULT_SETTINGS = {
   crosshair: '#eaf2e4', xh: { len: 9, thick: 2, gap: 0, dot: true, outline: true, dyn: true }, slots: 'classic', names: 'real', keys: { ...DEFAULT_KEYS },
 };
 
+// Match rules and squad sizes start at each mode's own default (every mode with limits / counts in config.js)
+const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([m, lm]) => [m, Object.fromEntries(Object.keys(lm).map((k) => [k, limitDefault(m, k)]))]));
+const countDefaults = () => Object.fromEntries(Object.values(MODES).filter((m) => m.counts).map((m) => [m.id, m.defaultCount]));
+
 function freshProfile() {
   return {
     v: 2,
@@ -40,7 +45,7 @@ function freshProfile() {
       { primary: 'ak47', secondary: 'deagle', third: 'm870', camo: 'std', grenade: 'sticky', equip: 'claymore', vest: 'heavy', belt: 'bandolier' },
       { primary: 'l96', secondary: 'usp', third: 'mp5', camo: 'std', grenade: 'smoke', equip: 'claymore', vest: 'light', belt: 'quickdraw' },
     ],
-    lobby: { mode: 'ffa', map: 'yard', difficulty: 'normal', zdiff: 'normal', power: true, skill: 0, bots: { grenades: true, streaks: true, snipers: true, vehicles: true, loot: true, tactics: true }, vehicles: false, pickups: true, limits: { ffa: { score: 20, time: 8 }, tdm: { score: -1, time: 10 }, ctf: { score: 3, time: 10 }, gungame: { time: 10 }, infection: { time: 5 }, sandbox: { time: 0 } }, counts: { ffa: 5, tdm: 5, sandbox: 5, gungame: 5, infection: 7, ctf: 4 },
+    lobby: { mode: 'ffa', map: 'yard', difficulty: 'normal', zdiff: 'normal', power: true, skill: 0, bots: { grenades: true, streaks: true, snipers: true, vehicles: true, loot: true, tactics: true }, vehicles: false, pickups: true, limits: limitDefaults(), counts: countDefaults(),
       sandbox: { teams: false, infAmmo: true, god: false, lowGrav: false, oneShot: false, headshots: false, knife: false, passive: false } },
     skin: { uniform: 'olive', pattern: 'plain', helmet: 'olive', op: 'rex' },
     streaks: { picks: ['uav', 'mortar', 'sentry'], kills: { uav: 3, cuav: 4, mortar: 5, care: 6, sentry: 7, chopper: 9, air: 11, gunship: 15 } },

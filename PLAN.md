@@ -203,3 +203,4 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
 
 ## 2026-12-10 Duet find pass (Medium and Low findings; branch duet/medium-low-1208)
 - [x] GP-3 Career medals: the medal case was emptied on every reload and profile import (the free-form merge branch fell through to a second "if" that replaced the saved counts); merge() now uses one if / else if chain. `tests/storage.mjs`.
+- [x] GP-4 Solo Match rules in Dom / KotH / S&D: no saved limits or squad size for those modes, so a pick threw a TypeError and was lost and the card highlighted the wrong default; profile limits and counts are now built from config.js for every mode, the card shows limitDefault and creates a missing entry. `tests/storage.mjs`, `tests/rev3a.mjs`.
