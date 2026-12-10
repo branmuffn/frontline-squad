@@ -10,6 +10,7 @@ failed=()
 t() { node "$@" | tail -1 || failed+=("${*#tests/}"); }
 t tests/buildlabel.mjs
 t tests/power.mjs
+t tests/persist.mjs
 t tests/touch.mjs
 t tests/menulayout.mjs
 t tests/mappreview.mjs

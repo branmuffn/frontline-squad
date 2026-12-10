@@ -3,6 +3,7 @@
 import { G, isLive } from '../core/state.js';
 import { saveProfile, applyQuality } from '../core/storage.js';
 import * as net from '../net/net.js';
+import { requestPersist } from './persist.js';
 
 let t0 = 0, msAcc = 0, msN = 0, upLast = 0, upBytes = -1, asked = false;
 export function perfFrameStart() { t0 = performance.now(); }
@@ -55,7 +56,7 @@ function backupNag(exportNow) {
 export function initPower(onQuality, exportNow) {
   const once = () => {
     window.removeEventListener('pointerdown', once);
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {}); } catch (e) { /* ignore */ }
+    requestPersist(true); // PH-8: silent here; on Firefox the ask waits for Export profile (engine/persist.js)
     setTimeout(() => batteryCheck(onQuality), 1500);
     setTimeout(() => { if (!isLive() && !asked) backupNag(exportNow); }, 4000);
   };
