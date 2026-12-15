@@ -5,8 +5,36 @@
 // Cloudflare dashboard > Realtime > TURN Server. Until both are set this answers 204 and the game stays direct-only.
 // MP-10 (Duet find pass, 2026-12): relayed traffic is billed to the owner, so only the game's own pages get logins:
 // GET only, and the request must come from the game's own site (checked below), and a login lasts 1 hour, not 6.
-// (A Vercel rate limit on /api/turn is dashboard config, not code: see PLAN.md.)
-const TTL = 3600; // a login lasts 1 hour (the game asks again for rooms opened after that)
+// Per-player limit (Brian 2026-12-15, MP-10 follow-up): at most 20 logins per visitor IP per hour, so one visitor can't
+// use up the month. Vercel functions don't share memory, so the count below is best effort (each warm copy of the
+// function counts on its own and forgets on a cold start); the firm limit is the Vercel Firewall rule in PLAN.md.
+// Login length: a login must outlast the game's 30 min reuse window plus the longest timed match (20 min), so 1 hour is
+// about as short as it can be without cutting relayed players off mid-match (tests/turnapi.mjs checks this).
+export const TTL = 3600; // a login lasts 1 hour (the game asks again for rooms opened after that)
+export const REUSE = 1800; // the game reuses a login for 30 min (the `expires` it gets back)
+export const PER_IP = 20, PER_IP_WINDOW = 3600e3, MAX_IPS = 5000;
+const seen = new Map(); // visitor key -> times (ms) of logins handed out in the last hour, oldest first
+export const resetLimiter = () => seen.clear(), limiterSize = () => seen.size;
+// Vercel sets these from the connection and does not pass on a client's own X-Forwarded-For (no spoofing): https://vercel.com/docs/headers/request-headers
+export function clientKey(req) {
+  const h = req.headers || {}, raw = String(h['x-vercel-forwarded-for'] || h['x-real-ip'] || h['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '');
+  let ip = raw.split(',')[0].trim().toLowerCase().replace(/^\[|\](:\d+)?$/g, '');
+  const v4 = ip.match(/(\d{1,3}(\.\d{1,3}){3})$/);
+  if (v4 && (!ip.includes(':') || /^::ffff:/.test(ip))) return v4[1]; // IPv4, also IPv4 written as IPv6
+  if (!ip.includes(':')) return ip || 'unknown';
+  // IPv6: one home or phone gets a whole /64, so count the first 4 groups as one visitor
+  const [a, b = ''] = ip.split('%')[0].split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
+  const groups = ip.includes('::') ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':') + '::/64';
+}
+// true when this visitor may have another login now (and counts it); else the seconds until one is free
+export function allowLogin(key, now = Date.now()) {
+  const list = (seen.get(key) || []).filter((t) => now - t < PER_IP_WINDOW);
+  if (list.length >= PER_IP) { seen.set(key, list); return Math.max(1, Math.ceil((list[0] + PER_IP_WINDOW - now) / 1000)); }
+  list.push(now); seen.delete(key); seen.set(key, list); // re-insert: Map order = least recently used first
+  if (seen.size > MAX_IPS) for (const k of seen.keys()) { seen.delete(k); if (seen.size <= MAX_IPS) break; }
+  return true;
+}
 // MP-10 cap (Brian, 2026-12-10: "cap it at the free limit ... make sure not to exceed that free limit"). Cloudflare's
 // free tier is the first 1,000 GB of relayed traffic a month, then $0.05/GB. Before a login, this asks Cloudflare how
 // much the relay sent in the last 31 days (any billing month fits inside that window, whatever day it starts) and
@@ -66,6 +94,8 @@ export default async function handler(req, res) {
   const used = await relayUsed();
   res.setHeader('X-Relay', RELAY_NOTE[used.state]);
   if (used.state === 'over' || used.state === 'error') return res.status(204).end();
+  const wait = allowLogin(clientKey(req));
+  if (wait !== true) { res.setHeader('Retry-After', String(wait)); return res.status(429).json({ error: 'too many relay logins from this address, try again later' }); }
   try {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
       method: 'POST',
@@ -82,7 +112,7 @@ export default async function handler(req, res) {
     const pick = (ok) => iceServers.map((s) => ({ ...s, urls: [].concat(s.urls).filter(ok) })).filter((s) => s.urls.length);
     let list = pick((u) => KEEP.test(u));
     if (!list.some((s) => s.urls.some((u) => /^turns?:/.test(u)))) list = pick((u) => !/:53\b/.test(u));
-    res.status(200).json({ iceServers: list, expires: Date.now() + (TTL - 1800) * 1000 }); // the game reuses it for 30 min
+    res.status(200).json({ iceServers: list, expires: Date.now() + REUSE * 1000 }); // the game reuses it for 30 min
   } catch {
     res.status(502).json({ error: 'relay service unreachable' });
   }

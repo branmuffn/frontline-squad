@@ -11,15 +11,25 @@ import { vestMul } from './gear.js';
 import { dropWeapon } from './worldprops.js';
 
 let nextId = 1;
+// Kill feed fix (Brian 2026-12-15: a bot match showed "RAVEN USP .45 HS undefined"): every unit always has a real name.
+// makeUnit spread `...o` over the default, so a caller passing name: undefined (a bot past the end of the name list, a
+// roster entry without a name) made a unit with no name. A missing or blank name now becomes a stand-in callsign.
+export const FALLBACK_NAME = 'SOLDIER';
+export const goodName = (n) => (typeof n === 'string' || typeof n === 'number') && String(n).trim() !== '' && !/^(undefined|null|nan)$/i.test(String(n).trim());
+export const nameOf = (u) => (u && goodName(u.name) ? String(u.name) : FALLBACK_NAME);
+// rename a unit only to a real name (a network roster entry without one keeps the old name)
+export function setName(u, n) { if (u && goodName(n)) u.name = String(n); return u; }
 export function makeUnit(o) {
-  return {
-    id: nextId++, name: 'UNIT', isPlayer: false, team: 0,
+  const u = {
+    id: nextId++, name: FALLBACK_NAME, isPlayer: false, team: 0,
     x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, r: PHYS.radius, h: PHYS.standH, grounded: true,
     crouch: false, crouchT: 0, yaw: 0, pitch: 0, aimPitch: 0, moveSpeed: 0,
     health: 100, maxHealth: 100, alive: false, kills: 0, deaths: 0, assists: 0, score: 0, streak: 0, bestStreak: 0,
     damagers: new Map(), protectUntil: 0, respawnAt: 0, lastHitAt: -10, lastAttacker: null, soldier: null,
     ...o,
   };
+  u.name = nameOf(u);
+  return u;
 }
 
 export const isEnemy = (a, b) => a !== b && a.team !== b.team;

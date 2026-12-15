@@ -390,5 +390,5 @@ try { boot(); } catch (err) {
     line('This browser couldn’t start 3D graphics, which the game needs.');
     line('Try: reload the page · update your browser, or use Chrome, Safari or Firefox · turn on “hardware acceleration” (or “graphics acceleration”) in the browser’s settings.').style.marginTop = '8px';
   } else line('Couldn’t start the game. Reload the page to try again.');
-  line(`(${err && err.message})`, 'small').style.cssText = 'display:block;margin-top:10px;opacity:.6';
+  line(`(${(err && err.message) || String(err)})`, 'small').style.cssText = 'display:block;margin-top:10px;opacity:.6';
 }

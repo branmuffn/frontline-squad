@@ -7,8 +7,14 @@
 //  - MP-10 cap (Brian 2026-12-10, "cap it at the free limit"): with CF_ACCOUNT_ID + CF_ANALYTICS_TOKEN set, no login
 //    once the last 31 days of relay traffic reach 800 GB, none when the usage check fails (fail closed), the check is
 //    reused for 5 minutes; without them the relay works as before
+//  - MP-10 follow-up (Brian 2026-12-15): at most 20 logins per visitor IP per hour (best effort per warm function; the
+//    firm limit is the Vercel Firewall rule), 429 with Retry-After past that, refused requests don't count, an IPv6 /64
+//    counts as one visitor, the memory stays bounded; a login outlasts the reuse window plus the longest timed match
 import handler, { fromGame, CAP_BYTES, WINDOW_DAYS, resetRelayUsage } from '../api/turn.js';
+import * as T from '../api/turn.js';
 import { trimRelay } from '../src/net/ice.js';
+import { LIMITS } from '../src/core/config.js';
+import fs from 'fs';
 const fails = [], out = {};
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
 const CF = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
@@ -16,9 +22,10 @@ const CF = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.c
 let calls = [];
 globalThis.fetch = async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); return { ok: true, status: 201, json: async () => CF }; };
 process.env.TURN_KEY_ID = 'test-key-id'; process.env.TURN_KEY_API_TOKEN = 'test-token';
+let seq = 0; // each ask comes from its own visitor unless the test names one (the per-IP limit has its own checks)
 async function ask(method, headers) {
   const res = { code: 0, body: null, head: {}, setHeader(k, v) { this.head[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
-  await handler({ method, headers: { host: 'frontlinesquad.vercel.app', ...headers } }, res);
+  await handler({ method, headers: { host: 'frontlinesquad.vercel.app', 'x-vercel-forwarded-for': `198.51.100.${(seq++ % 250) + 1}`, ...headers } }, res);
   return res;
 }
 const GAME = { 'sec-fetch-site': 'same-origin', referer: 'https://frontlinesquad.vercel.app/' }; // what the game's fetch sends
@@ -77,6 +84,45 @@ check('MP-10: fromGame checks the Origin host exactly', fromGame({ headers: { or
     check('cap: the usage check is reused for 5 minutes (one call for 3 logins)', gql.length === 1 && calls.length === 3, [gql.length, calls.length]); }
   { resetRelayUsage(); gql = []; await run('cap: a 403 page gets no usage check', () => {}, { code: 200, logins: 1, note: 'on' }); gql = []; resetRelayUsage(); const r = await ask('GET', {}); check('cap: other sites are refused before any usage check', r.code === 403 && gql.length === 0, [r.code, gql.length]); }
   delete process.env.CF_ACCOUNT_ID; delete process.env.CF_ANALYTICS_TOKEN; resetRelayUsage(); globalThis.fetch = realFetch;
+}
+{ // per-visitor limit (made-up documentation addresses only)
+  const fn = (k) => (typeof T[k] === 'function' ? T[k] : null), reset = fn('resetLimiter') || (() => {}), key = fn('clientKey'), allow = fn('allowLogin');
+  const from = (ip, extra) => ({ ...GAME, 'x-vercel-forwarded-for': ip, ...extra });
+  reset(); calls = []; const codes = [];
+  for (let i = 0; i < 20; i++) codes.push((await ask('GET', from('203.0.113.7'))).code);
+  const n20 = calls.length, r21 = await ask('GET', from('203.0.113.7'));
+  check('limit: 20 logins an hour from one address', codes.every((c) => c === 200) && n20 === 20, [codes.join(','), n20]);
+  check('limit: the 21st gets 429 with Retry-After and no new login', r21.code === 429 && calls.length === 20 && +r21.head['Retry-After'] > 0 && +r21.head['Retry-After'] <= 3600, [r21.code, calls.length, r21.head]);
+  check('limit: the refusal says why in plain words', r21.body && /too many/i.test(r21.body.error || ''), r21.body);
+  const other = await ask('GET', from('203.0.113.8'));
+  check('limit: another address still gets a login', other.code === 200, other.code);
+  check('limit: 20 per hour', T.PER_IP === 20 && T.PER_IP_WINDOW === 3600e3, [T.PER_IP, T.PER_IP_WINDOW]);
+  reset(); calls = [];
+  for (let i = 0; i < 30; i++) { await ask('GET', { 'x-vercel-forwarded-for': '203.0.113.9', origin: 'https://evil.example' }); await ask('POST', from('203.0.113.9')); }
+  const after = await ask('GET', from('203.0.113.9'));
+  check('limit: refused requests (other sites, POST) do not use up the limit', after.code === 200 && calls.length === 1, [after.code, calls.length]);
+  reset(); delete process.env.TURN_KEY_ID; for (let i = 0; i < 25; i++) await ask('GET', from('203.0.113.10')); process.env.TURN_KEY_ID = 'test-key-id';
+  const after2 = await ask('GET', from('203.0.113.10'));
+  check('limit: asks while the relay is off do not use up the limit', after2.code === 200, after2.code);
+  if (allow) {
+    reset(); const t0 = 1_800_000_000_000; let ok = 0; for (let i = 0; i < 20; i++) if (allow('a', t0 + i * 60e3) === true) ok++;
+    const wait = allow('a', t0 + 30 * 60e3), later = allow('a', t0 + 3600e3 + 1);
+    check('limit: the hour slides (free again when the oldest login is an hour old)', ok === 20 && wait === 30 * 60 && later === true, [ok, wait, later]);
+  } else check('limit: the hour slides (free again when the oldest login is an hour old)', false, 'no allowLogin');
+  if (allow) { reset(); for (let i = 0; i < 6000; i++) allow('k' + i); check('limit: memory stays bounded (oldest visitors dropped)', T.limiterSize() <= T.MAX_IPS && T.MAX_IPS <= 10000, T.limiterSize()); }
+  else check('limit: memory stays bounded (oldest visitors dropped)', false, 'no allowLogin');
+  const k = (h) => (key ? key({ headers: h }) : null);
+  check('limit: an IPv6 /64 counts as one visitor', !!key && k({ 'x-real-ip': '2001:db8:abcd:12:1::5' }) === k({ 'x-real-ip': '2001:db8:abcd:12:ffff::9' }) && k({ 'x-real-ip': '2001:db8:abcd:13::1' }) !== k({ 'x-real-ip': '2001:db8:abcd:12::1' }), k({ 'x-real-ip': '2001:db8:abcd:12:1::5' }));
+  check('limit: IPv4 written as IPv6 is the same visitor', !!key && k({ 'x-real-ip': '::ffff:203.0.113.5' }) === k({ 'x-real-ip': '203.0.113.5' }));
+  check('limit: Vercel\'s own client address header comes first', !!key && k({ 'x-vercel-forwarded-for': '203.0.113.5', 'x-forwarded-for': '192.0.2.1' }) === '203.0.113.5' && k({ 'x-forwarded-for': '203.0.113.6, 10.0.0.1' }) === '203.0.113.6');
+  reset();
+}
+{ // login length: long enough for the reuse window plus the longest timed match, no longer than needed
+  const longest = Math.max(...Object.values(LIMITS).flatMap((l) => l.time || [])) * 60, ice = fs.readFileSync(new URL('../src/net/ice.js', import.meta.url), 'utf8');
+  const still = +((ice.match(/const STILL_GOOD = (\d+) \* 60e3/) || [])[1]) * 60;
+  check('TTL: a login reused until the end of its window still lasts the longest timed match', T.TTL >= T.REUSE + longest, [T.TTL, T.REUSE, longest]);
+  check('TTL: no longer than needed (at most 15 min of slack after that)', T.TTL <= T.REUSE + longest + 15 * 60, [T.TTL, T.REUSE, longest]);
+  check('TTL: the game stops offering an old login before it ends', still > 0 && T.REUSE + still < T.TTL, [T.REUSE, still, T.TTL]);
 }
 { delete process.env.TURN_KEY_ID; calls = []; const r = await ask('GET', GAME); check('relay not set up: 204', r.code === 204 && calls.length === 0, r.code); }
 
