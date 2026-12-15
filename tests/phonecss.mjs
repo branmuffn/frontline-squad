@@ -7,6 +7,7 @@
 //  PH-11 hover looks only where there is a real hover (computers with a mouse keep them).
 //  PH-12 the Exit full screen button's font rule is valid.
 //  PF-5 phone menu screens don't blur the live 3D view behind them (computers still do).
+//  Q59 C phones: the kill feed sits top left under the health bar, not over the top-right buttons (computers unchanged).
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
 import path from 'path';
@@ -127,6 +128,14 @@ const html = read('index.html');
   check('PF-5 computers: menu screens still blur behind them', pc['backdrop-filter'] === 'blur(3px)' && pc.background === 'rgba(9, 12, 14, 0.7)', pc);
   // the main menu keeps its own see-through gradient on phones (an id rule outranks body.touch .screen)
   check('PF-5 main menu keeps its own backdrop', /linear-gradient/.test(decl('#menu').background || ''), decl('#menu').background);
+}
+
+// ---- Q59 C (Brian 2026-12-15): phones put the kill feed top left, under the health bar ----
+{
+  const kf = decl('body.touch #killfeed'), pc = decl('#killfeed');
+  check('Q59 C phones: kill feed top left under health', kf.right === 'auto' && kf.left === '104px' && /^calc\(86px/.test(kf.top || '')
+    && kf['transform-origin'] === 'top left' && kf['align-items'] === 'flex-start', kf);
+  check('Q59 C computers: kill feed still top right', pc.right === '16px' && pc['align-items'] === 'flex-end', pc);
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');

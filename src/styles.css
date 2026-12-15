@@ -675,7 +675,8 @@ body.touch .hud-ammo { right: auto; left: 50%; transform: translateX(-50%); bott
 body.touch .w-row { justify-content: center; } body.touch .w-row span { font-size: 12px; } body.touch .w-row small { font-size: 10px; }
 body.touch .a-row b { font-size: 22px; } body.touch .a-row span { font-size: 12px; } body.touch .nades { justify-content: center; min-height: 0; }
 body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); left: auto; right: calc(200px + env(safe-area-inset-right, 0px)); transform: scale(0.75); transform-origin: top right; }
-body.touch #killfeed { top: calc(52px + env(safe-area-inset-top, 0px)); right: 12px; transform: scale(0.75); transform-origin: top right; }
+/* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
+body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: 104px; transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch #death small, body.touch #killcam .kc-tag small { font-size: 0; }
 body.touch #death small::after { content: 'Tap the score at the top for the scoreboard'; font-size: 13px; }
 body.touch #killcam .kc-tag small::after { content: 'Tap to skip'; font-size: 14px; }
