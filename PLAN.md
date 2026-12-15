@@ -254,6 +254,8 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
 - [x] MP-9 follow-up (found in review, where MP-9 met MP-10): a room open longer than the 30 min reuse window kept no relay for new joiners; the relay list is now offered until its 1 h login is nearly over, and the host asks for a fresh one when someone connects. `tests/ice.mjs`.
 
 ## 2026-12-15 Duet (Brian): kill feed names and relay login limit (branch duet/killfeed-relay-1215)
+- [x] Q59 C (Brian 2026-12-15, "follow your recommendation"): on phones the kill feed covered the top-right buttons; it now sits top
+  left under the health bar (clear of every button at 915x356, 915x412, 740x360 and 667x320). Computers unchanged. `tests/phonecss.mjs`.
 - [x] KF-1 Every unit has a real name: makeUnit({ name: undefined }) let the undefined win over the default, so any unit made without a name (a bot past the callsign list, a roster entry with no name) carried "undefined"; makeUnit now always gives a name, and a joiner's roster update with no name keeps the old one (setName). `tests/names.mjs`.
 - [x] KF-2 Kill feed and death screen: Brian's phone bot match showed "RAVEN USP .45 HS undefined"; the feed, the "Eliminated by" screen and the scoreboard now print nameOf(unit), which is never empty, and "HP left" shows only when the killer's health is a number. `tests/names.mjs`.
 - [x] KF-3 Bot callsigns never run out: bots were named from the 14 callsigns by index, so a 15th bot got undefined; botNames(n) shuffles the list and adds " 2", " 3" when it runs out. `tests/names.mjs`.
