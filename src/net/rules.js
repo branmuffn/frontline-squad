@@ -16,3 +16,14 @@ export function shiftTimers(P, d) {
   if (!P || !d) return;
   for (const k of CLOCK_KEYS) { const v = P[k]; if (typeof v === 'number' && v > 0) P[k] = Math.max(0, v + d); }
 }
+
+// Kill feed on a joiner (Brian 2026-12-15): the host's 'kill' message also names both sides (kn, vn). A killer who just
+// left the room has no unit here any more: the line used to turn into a suicide ("VICTIM gun self"); now it shows the
+// killer's name. A victim the roster hasn't brought yet still gets a line. k / v are the real units (or null): only
+// those drive the death screen and kill cam. killer / victim are what the feed shows.
+export function killParties(m, find) {
+  const k = m.k ? find(m.k) : null, v = find(m.v);
+  const killer = k || (m.k ? { name: m.kn, team: -1, gone: true } : null);
+  const victim = v || (m.vn != null ? { name: m.vn, team: -1, gone: true } : null);
+  return { k, v, killer, victim, suicide: !m.k };
+}

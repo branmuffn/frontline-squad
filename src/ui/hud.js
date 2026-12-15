@@ -5,7 +5,7 @@ import { myPicks, killsFor } from '../entities/streaks.js';
 import { $, esc, fmtTime, clamp } from '../core/util.js';
 import { binding, input } from '../core/input.js';
 import { rayUnits, rayWorld } from '../world/physics.js';
-import { weaponLabel, isEnemy } from '../entities/units.js';
+import { weaponLabel, isEnemy, nameOf } from '../entities/units.js';
 import { streakState } from '../entities/streaks.js';
 import { grenades } from '../entities/grenades.js';
 import { pickups } from '../entities/pickups.js';
@@ -124,8 +124,8 @@ export function killfeed(killer, victim, weapon, headshot, suicide) {
   const el = document.createElement('div'); el.className = 'kf';
   const wl = esc(weaponLabel(weapon));
   el.innerHTML = suicide
-    ? `<span class="${col(victim)}">${esc(victim.name)}</span><em>${wl}</em><span class="muted">self</span>`
-    : `<span class="${col(killer)}">${esc(killer.name)}</span><em>${wl}${headshot ? ' <b class="hs">HS</b>' : ''}</em><span class="${col(victim)}">${esc(victim.name)}</span>`;
+    ? `<span class="${col(victim)}">${esc(nameOf(victim))}</span><em>${wl}</em><span class="muted">self</span>`
+    : `<span class="${col(killer)}">${esc(nameOf(killer))}</span><em>${wl}${headshot ? ' <b class="hs">HS</b>' : ''}</em><span class="${col(victim)}">${esc(nameOf(victim))}</span>`;
   if (killer === P || victim === P) el.classList.add('involved');
   const f = $('killfeed'); f.prepend(el);
   while (f.children.length > 6) f.lastChild.remove();
@@ -176,8 +176,8 @@ export function showDeath(killer, info, respawnAt) {
   deathInfo = { respawnAt };
   const d = $('death'); d.classList.remove('hidden');
   if (killer) {
-    $('deathTitle').innerHTML = `Eliminated by <span class="${isEnemy(G.player, killer) ? 'foe' : 'ally'}">${esc(killer.name)}</span>`;
-    $('deathSub').textContent = `${weaponLabel(info.weapon)}${info.headshot ? ' · headshot' : ''}${killer.alive ? ` · ${Math.ceil(killer.health)} HP left` : ''}`;
+    $('deathTitle').innerHTML = `Eliminated by <span class="${isEnemy(G.player, killer) ? 'foe' : 'ally'}">${esc(nameOf(killer))}</span>`;
+    $('deathSub').textContent = `${weaponLabel(info.weapon)}${info.headshot ? ' · headshot' : ''}${killer.alive && Number.isFinite(killer.health) ? ` · ${Math.ceil(killer.health)} HP left` : ''}`;
   } else { $('deathTitle').textContent = 'You died'; $('deathSub').textContent = info.weapon === 'frag' ? 'Your own grenade' : ''; }
   if (respawnAt >= 99 && G.match.mode === 'survival') $('deathTimer').textContent = 'No lives left';
 }
@@ -189,8 +189,8 @@ export function toggleBoard(open) { boardOpen = open; $('board').classList.toggl
 function drawBoard() {
   const m = G.match, P = G.player; if (!m) return;
   const net = !!(G.mp && G.mp.live), human = (u) => u.isPlayer || u.remote || u.human;
-  const ping = (u) => net ? `<td class="ping">${human(u) ? (u.ping != null ? u.ping + ' ms' : '–') : 'BOT'}</td>` : '';
-  const row = (u) => `<tr class="${u === P ? 'me' : ''}${u.alive ? '' : ' dead'}"><td>${esc(u.name)}</td><td>${u.kills}</td><td>${u.deaths}</td><td>${u.assists || 0}</td><td>${u.streak || 0}</td>${ping(u)}</tr>`;
+  const ping = (u) => net ? `<td class="ping">${human(u) ? (Number.isFinite(u.ping) ? u.ping + ' ms' : '–') : 'BOT'}</td>` : '';
+  const row = (u) => `<tr class="${u === P ? 'me' : ''}${u.alive ? '' : ' dead'}"><td>${esc(nameOf(u))}</td><td>${u.kills || 0}</td><td>${u.deaths || 0}</td><td>${u.assists || 0}</td><td>${u.streak || 0}</td>${ping(u)}</tr>`;
   const head = `<tr><th>Operator</th><th>K</th><th>D</th><th>A</th><th>Streak</th>${net ? '<th>Ping</th>' : ''}</tr>`;
   let html = `<div class="board-head"><b>${esc(MODES[m.mode].name)}</b><span>${esc(G.world.def.name)}</span><span>${m.mode === 'survival' ? `Wave ${m.wave}` : m.mode === 'zombies' ? `Round ${m.round}` : m.timed ? fmtTime(m.time) : ''}</span></div>`;
   if (m.teams) {
@@ -240,12 +240,14 @@ export function updatePlayerHud(P, o) {
   set('cook', 'color', o.cook >= 0 && o.cook < 1 ? 'var(--red)' : '');
 }
 
+// Survival break line. Joiners used to show "Next wave in -312": the host never sent nextWaveAt (it stayed 0).
+export const waveBreakText = (m, now) => { const t = Math.ceil((+m.nextWaveAt || 0) - now); return `${Number.isFinite(t) && t > 0 ? `Next wave in ${t} · ` : 'Next wave soon · '}Lives ${Number.isFinite(+m.lives) ? m.lives : 0}`; };
 export function updateHud(dt) {
   const m = G.match, P = G.player; if (!m || !P) return;
   const rt = G.realTime;
   if (m.mode === 'zombies') { if (rt > (cache.svT || 0)) { cache.svT = rt + 0.4; scoreChanged(); } }
   else if (m.mode !== 'survival') set('scT', 'text', m.timed ? fmtTime(m.time) : '∞');
-  else { set('scB', 'text', String(m.remaining ?? 0)); if (m.waveState === 'intermission') set('scSub', 'html', `Next wave in ${Math.ceil(m.nextWaveAt - G.now)} · Lives ${m.lives}`); else if (rt > (cache.svT || 0)) { cache.svT = rt + 0.5; scoreChanged(); } }
+  else { set('scB', 'text', String(m.remaining ?? 0)); if (m.waveState === 'intermission') set('scSub', 'html', waveBreakText(m, G.now)); else if (rt > (cache.svT || 0)) { cache.svT = rt + 0.5; scoreChanged(); } }
   if (m.mode !== 'survival' && m.mode !== 'zombies') { if (rt > (cache.scT2 || 0)) { cache.scT2 = rt + 0.4; scoreChanged(); } }
   // timers
   if (rt > hitUntil) $('hitmarker').className = '';

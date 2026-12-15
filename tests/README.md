@@ -112,3 +112,5 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `favicon.mjs` — node only, no browser: index.html and the built one-file game have one inline SVG tab icon that loads nothing from the network (LK-1).
 - `docsfresh.mjs` — node only, no browser: ARCHITECTURE.md, ONE_PAGER.md, README.md and overview.html match the code on the TURN relay (/api/turn), the master record (git, not the ship.sh zip) and hosting (Vercel; Netlify only as history) (LK-2).
 - `docnumbers.mjs` — node only, no browser: README.md, docs/overview.html and docs/ONE_PAGER.md give the same modes, maps, room size and test-script numbers, and they match the code (LK-3).
+- `names.mjs`: node only, no browser (a small fake page, `fakedom.mjs`): no name or number the player reads shows "undefined", "null", "NaN" or "Infinity": kill feed, death screen, bot callsigns past 14, joiner kill lines when a player just left, Domination / KotH "No limit", Gun Game tiers, Survival wave break, times and pings (KF-1 to KF-4, SW-1 to SW-5).
+- `fakedom.mjs`: not a test; a tiny stand-in for document, window and localStorage so game modules can be imported in node.

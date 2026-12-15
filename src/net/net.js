@@ -5,7 +5,7 @@
 import { G } from '../core/state.js';
 import { input } from '../core/input.js';
 import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook } from '../core/config.js';
-import { makeUnit, isEnemy, noise, damage } from '../entities/units.js';
+import { makeUnit, isEnemy, noise, damage, nameOf, setName } from '../entities/units.js';
 import { swipe, restyleSoldier, makeSoldier, setSoldierGun, startDeath, disposeSoldier, animateSoldier, setFlash } from '../entities/soldier.js';
 import { spawnPlayer, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
 import { throwGrenade } from '../entities/grenades.js';
@@ -21,7 +21,7 @@ import { awardKill } from '../game/progression.js';
 import { pickSpawn, endMatch } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
-import { succOrder, phoneBotCap, shiftTimers } from './rules.js';
+import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
@@ -480,7 +480,7 @@ S.hurt = (victim, dmg, info, attacker) => {
   if (attacker && attacker.remote && attacker.rec && attacker !== victim && info.explosive) attacker.rec.link.send({ t: 'hm', k: victim.health <= 0 ? 'kill' : 'hit' });
 };
 S.onKill = (credited, victim, info) => {
-  bcast({ t: 'kill', k: credited ? credited.id : 0, v: victim.id, w: info.weapon, h: !!info.headshot, ra: r2(victim.respawnAt || 0) });
+  bcast({ t: 'kill', k: credited ? credited.id : 0, v: victim.id, kn: credited ? (credited.isPlayer ? S.name : nameOf(credited)) : undefined, vn: victim.isPlayer ? S.name : nameOf(victim), w: info.weapon, h: !!info.headshot, ra: r2(victim.respawnAt || 0) });
 };
 S.shot = (u, wid, mx, my, mz, ex, ey, ez) => {
   if (!S.live || S.replay) return;
@@ -530,7 +530,7 @@ function hostMsg(r, m) {
       if (S.live) lateJoin(r); // a match is running: straight in
       bcast({ t: 'lobby', p: players(), cfg: S.cfg }); refreshUi(); return;
     case 'pi': r.link.send({ t: 'po', c: m.c }); return;
-    case 'po': r.rtt = r.rtt ? r.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
+    case 'po': if (!Number.isFinite(m.c)) return; r.rtt = r.rtt ? r.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
     case 'bye': dropRemote(r, 'left'); return;
     case 'ready': r.ready = !!m.on; bcast({ t: 'lobby', p: players(), cfg: S.cfg }); refreshUi(); return;
     case 'skin': r.skin = cleanSkin(m.k); return;
@@ -596,7 +596,7 @@ function clientMsg(m) {
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
     case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg; refreshUi(); return;
     case 'pi': S.link.send({ t: 'po', c: m.c }); return;
-    case 'po': S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
+    case 'po': if (!Number.isFinite(m.c)) return; S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
     case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn');
       if (S.reconnecting) { S.reconnecting = false; S.liveCtx = null; clearProxies(); S.cb.abort(S.why); refreshUi(); return; } // MP-6: closed while we were getting back in: say so, don't sit on a frozen map
       if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
@@ -677,15 +677,15 @@ function clientGive(m) {
   const H = G.match.hook; if (H && H.netGive) H.netGive(m);
 }
 function onKillEv(m) {
-  const k = m.k ? unitById(m.k) : null, v = unitById(m.v);
+  const { k, v, killer, victim, suicide } = killParties(m, unitById);
+  if (victim) hud.killfeed(suicide ? victim : killer, victim, m.w, m.h, suicide);
   if (!v) return;
-  hud.killfeed(k || v, v, m.w, m.h, !k);
   if (v === G.player) {
     const P = G.player;
     if (P.alive) { P.alive = false; P.health = 0; P.deaths++; P.streak = 0; }
     onPlayerDeath(); P.lastKiller = k; G.state = 'dead';
     P.respawnAt = m.ra < 0 ? G.now + 1.6 : m.ra; // host clock (ours is synced to it); the host sends the spawn
-    hud.showDeath(k, { weapon: m.w, headshot: m.h }, m.ra < 0 ? 99 : m.ra);
+    hud.showDeath(k || killer, { weapon: m.w, headshot: m.h }, m.ra < 0 ? 99 : m.ra); // a killer who just left still shows by name
     if (m.ra > 1e8) hud.waitRound(); // Search & Destroy: out until the next round
     onDeathCam(P, k, { weapon: m.w, headshot: m.h });
   } else if (v.proxy && v.alive) proxyDie(v, k);
@@ -734,7 +734,7 @@ export function update(dt) {
 const wOf = (u) => u.isPlayer ? u.weapons[u.slot] : u.brain ? u.brain.weapon : u.weapon || 'm4';
 function matchFields() {
   const m = G.match;
-  return { time: r2(m.time), ts: m.teamScores, pts: m.points, wave: m.wave, round: m.round || 0, rem: m.remaining || 0, lives: m.lives, ws: m.waveState, rs: m.roundState, insta: r2(m.insta || 0), dbl: r2(m.doubleUntil || 0), kt: m.killsTotal, ggw: 0, ms: m.hook && m.hook.netState ? m.hook.netState() : undefined };
+  return { time: r2(m.time), ts: m.teamScores, pts: m.points, wave: m.wave, round: m.round || 0, rem: m.remaining || 0, lives: m.lives, ws: m.waveState, nwa: r2(m.nextWaveAt || 0), rs: m.roundState, insta: r2(m.insta || 0), dbl: r2(m.doubleUntil || 0), kt: m.killsTotal, ggw: 0, ms: m.hook && m.hook.netState ? m.hook.netState() : undefined };
 }
 function hostUpdate(dt) {
   const m = G.match;
@@ -769,7 +769,7 @@ function sendRoster(force) {
   const key = G.units.map((u) => `${u.id}:${u.team}:${u.soldier ? u.soldier.style : ''}`).join(',');
   if (!force && key === S.rosterKey) return;
   S.rosterKey = key;
-  bcast({ t: 'ro', u: G.units.map((u) => ({ id: u.id, n: u.isPlayer ? S.name : u.name, tm: u.team, l: u.isPlayer ? lookFor(u.team, 0, G.match.mode, S.skin) : u.look || {}, w: wOf(u), hp: u.maxHealth, hu: u.isPlayer || u.remote ? 1 : 0, sy: u.soldier ? u.soldier.style : 'soldier' })) });
+  bcast({ t: 'ro', u: G.units.map((u) => ({ id: u.id, n: u.isPlayer ? S.name : nameOf(u), tm: u.team, l: u.isPlayer ? lookFor(u.team, 0, G.match.mode, S.skin) : u.look || {}, w: wOf(u), hp: u.maxHealth, hu: u.isPlayer || u.remote ? 1 : 0, sy: u.soldier ? u.soldier.style : 'soldier' })) });
 }
 // vehicles in the snapshot: moving / crewed / changed ones every time, parked ones on keyframes only
 function vehDelta(key) {
@@ -835,7 +835,7 @@ function syncRoster(list) {
   const seen = new Set();
   for (const o of list) {
     seen.add(o.id);
-    if (o.id === S.uid || S.proxies.has(o.id)) { const p = S.proxies.get(o.id); if (p) { p.name = o.n; p.team = o.tm; if (o.sy && p.soldier && p.soldier.style !== o.sy) restyleSoldier(p.soldier, o.sy, (o.l || {}).accent); } else if (o.id === S.uid && G.player) G.player.team = o.tm; continue; }
+    if (o.id === S.uid || S.proxies.has(o.id)) { const p = S.proxies.get(o.id); if (p) { setName(p, o.n); p.team = o.tm; if (o.sy && p.soldier && p.soldier.style !== o.sy) restyleSoldier(p.soldier, o.sy, (o.l || {}).accent); } else if (o.id === S.uid && G.player) G.player.team = o.tm; continue; }
     const l = o.l || {}, zombie = l.style === 'zombie';
     const u = makeUnit({ name: o.n, team: o.tm, maxHealth: o.hp, health: o.hp, proxy: true, hid: o.id, human: !!o.hu });
     u.look = l; u.weapon = o.w; u.buf = [];
@@ -874,7 +874,7 @@ function applyMatch(f) {
   const m = G.match; if (!m || !f) return;
   if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)));
   m.time = f.time; m.teamScores = f.ts; m.points = f.pts; m.wave = f.wave; m.round = f.round; m.remaining = f.rem; m.lives = f.lives;
-  m.waveState = f.ws; m.roundState = f.rs; m.insta = f.insta; m.doubleUntil = f.dbl; m.killsTotal = f.kt;
+  m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = f.insta; m.doubleUntil = f.dbl; m.killsTotal = f.kt;
   const key = JSON.stringify([f.ts, f.pts, f.wave, f.round, f.rem, f.lives, f.insta > G.now, f.dbl > G.now]);
   if (key !== S.mstr) { S.mstr = key; hud.scoreChanged(); }
 }

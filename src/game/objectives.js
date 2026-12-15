@@ -57,6 +57,9 @@ function radarZones(ctx, list) { for (const z of list) { ctx.strokeStyle = z.own
 
 // =========================== DOMINATION ===========================
 let dz = [], domAcc = 0;
+// Dom / KotH score line: the lobby's "No limit" is stored as Infinity, which read "First to Infinity" (Brian 2026-12-15
+// sweep; CTF and the FFA/TDM HUD already checked isFinite)
+export const limitText = (n) => (Number.isFinite(n) && n > 0 ? 'First to ' + n : 'No limit');
 export const dom = {
   setup() { disposeZones(dz); dz = objectivePoints(3).map((p, i) => makeZone(p, 'ABC'[i], 3.6)); dz.forEach(tintZone); domAcc = 0; },
   cleanup() { disposeZones(dz); },
@@ -83,7 +86,7 @@ export const dom = {
   },
   netState() { return dz.map((z) => [z.owner, Math.round(z.prog * 100)]); },
   netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); } z.prog = p / 100; }); },
-  score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${m.scoreLimit ? 'First to ' + m.scoreLimit : 'No limit'} · ` + dz.map((z) => `${z.name} ${z.owner < 0 ? '–' : mine(z.owner) ? 'ours' : 'theirs'}`).join(' · ') }; },
+  score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${limitText(m.scoreLimit)} · ` + dz.map((z) => `${z.name} ${z.owner < 0 ? '–' : mine(z.owner) ? 'ours' : 'theirs'}`).join(' · ') }; },
   radar(ctx) { radarZones(ctx, dz); },
   result: teamResult('points'),
 };
@@ -106,7 +109,7 @@ export const koth = {
   botGoal(u) { return hill ? { x: hill.x + Math.sin(u.id * 2.1) * 2, y: hill.y, z: hill.z + Math.cos(u.id * 2.1) * 2 } : null; },
   netState() { return [hillI, hill ? hill.owner : -1, Math.round(Math.max(0, hillMove - G.now))]; },
   netApply(s) { const [i, o, t] = s; if (!hills.length) return; if (!hill || i !== hillI) placeHill(i); hillMove = G.now + t; if (hill.owner !== o) { hill.owner = o; tintZone(hill); } },
-  score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${m.scoreLimit ? 'First to ' + m.scoreLimit : 'No limit'} · hill ${!hill || hill.owner < 0 ? 'open' : mine(hill.owner) ? 'ours' : 'theirs'} · moves in ${t} s` }; },
+  score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${limitText(m.scoreLimit)} · hill ${!hill || hill.owner < 0 ? 'open' : mine(hill.owner) ? 'ours' : 'theirs'} · moves in ${t} s` }; },
   radar(ctx) { if (hill) radarZones(ctx, [hill]); },
   result: teamResult('seconds on the hill'),
 };

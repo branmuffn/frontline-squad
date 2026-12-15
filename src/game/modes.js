@@ -51,13 +51,15 @@ const gungame = {
     if (c.isPlayer) { hud.center(`${c.gg + 1} / ${GG_LADDER.length}`, 0.9); play('streak', null, { important: true }); }
   },
   score() {
-    const P = G.player, lead = G.units.filter((u) => u !== P).sort((a, b) => b.gg - a.gg)[0];
-    return { an: 'Your tier', a: `${P.gg + 1}`, bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? `${lead.gg + 1}` : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
+    // a joiner's copies of other players get their tier from the host a moment after they appear: count none as tier 1
+    // (the HUD briefly read "NaN"; Brian 2026-12-15 sweep)
+    const P = G.player, tier = (u) => (u.gg || 0), lead = G.units.filter((u) => u !== P).sort((a, b) => tier(b) - tier(a))[0];
+    return { an: 'Your tier', a: `${tier(P) + 1}`, bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? `${tier(lead) + 1}` : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
   },
   result() {
-    const P = G.player, top = G.match.ggWinner || [...G.units].sort((a, b) => b.gg - a.gg || b.kills - a.kills)[0];
+    const P = G.player, tier = (u) => (u.gg || 0), top = G.match.ggWinner || [...G.units].sort((a, b) => tier(b) - tier(a) || b.kills - a.kills)[0] || P;
     if (top === P) return { result: 'victory', title: 'Victory', detail: 'You climbed the whole ladder.' };
-    return { result: 'defeat', title: 'Defeat', detail: `${top.name} reached tier ${top.gg + (top.gg >= GG_LADDER.length ? 0 : 1)} first.` };
+    return { result: 'defeat', title: 'Defeat', detail: `${top.name} reached tier ${tier(top) + (tier(top) >= GG_LADDER.length ? 0 : 1)} first.` };
   },
 };
 

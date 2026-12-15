@@ -66,7 +66,7 @@ export function startMatch(cfg) {
   const mpc = !!(G.mp && G.mp.live && G.mp.client), rt = G.mp && G.mp.live && G.mp.host ? G.mp.remoteTeams(cfg.mode) : [];
   const P = createPlayer(mpc ? G.mp.team : 0);
   G.units = [P]; G.bots = [];
-  const names = shuffle(BOT_NAMES.slice());
+  const names = botNames(40); // more than any room holds (20 units), so names[i] is always a name
   if (mpc) { /* the host runs every bot */ } else if (!m.teams && !waves) {
     const nb = Math.min(cfg.count, Math.max(0, 20 - 1 - rt.length)); // big rooms: bots make way for people (20 units max)
     for (let i = 0; i < nb; i++) addBot({ name: names[i], team: i + 1, weapon: pickWeapon(), uniform: UNIFORMS[i % UNIFORMS.length], accent: ACCENTS[i % ACCENTS.length] });
@@ -121,6 +121,13 @@ function botGuns(primary) {
   return [primary, ...pool.slice(0, SLOT_MODES[m.slots].guns - 1)];
 }
 
+// Bot callsigns, shuffled, never running out (Brian 2026-12-15, kill feed "RAVEN USP .45 HS undefined"): past the 14
+// names in BOT_NAMES the list used to give undefined. Extra bots get the names again with a number (VIPER 2, ...).
+export function botNames(n) {
+  const base = shuffle(BOT_NAMES.slice()), out = [];
+  for (let i = 0; i < n; i++) out.push(base[i % base.length] + (i >= base.length ? ' ' + (Math.floor(i / base.length) + 1) : ''));
+  return out;
+}
 function addBot(o) {
   if (!o.guns) o.guns = botGuns(o.weapon);
   const b = createBot(o);
@@ -335,7 +342,7 @@ function finishEnd(reason) {
   if (m.hook && m.hook.result) ({ result, title, detail } = m.hook.result());
   else if (m.mode === 'ffa') {
     const ranks = [...G.units].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-    const top = ranks[0], second = ranks[1];
+    const top = ranks[0] || P, second = ranks[1]; // a watching host with no one left: no crash on an empty board
     if (top === P && (!second || P.kills > second.kills || P.deaths < second.deaths)) { result = 'victory'; title = 'Victory'; detail = 'Top of the leaderboard. Excellent work, operator.'; }
     else if (top.kills === P.kills && top.deaths === P.deaths) { result = 'draw'; title = 'Draw'; detail = 'Tied for first. Run it back.'; }
     else { result = 'defeat'; title = 'Defeat'; detail = `${top.name} topped the board with ${top.kills} eliminations.`; }
