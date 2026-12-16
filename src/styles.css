@@ -685,7 +685,12 @@ body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: a
 body.touch #death small, body.touch #killcam .kc-tag small { font-size: 0; }
 body.touch #death small::after { content: 'Hold the score at the top for the scoreboard'; font-size: 13px; } /* second look, point 5: the board shows while held */
 body.touch #killcam .kc-tag small::after { content: 'Tap to skip'; font-size: 14px; }
-body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pauseControls { display: none; }
+body.touch #freeLook, body.touch #relock, body.touch #lockMsg { display: none; }
+/* Second look, point 1 (2026-12): phones get Controls in the pause menu too (it was hidden, so the touch guide was only
+   in the main menu). Settings and Controls share one row on phones, so the menu is no taller than before. Computers
+   are unchanged (the row wrapper is invisible there). */
+.pause-pair { display: contents; }
+body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* phones held upright: ask for landscape */
 #rotateMsg { display: none; }
 @media (orientation: portrait) {
