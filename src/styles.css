@@ -630,6 +630,16 @@ body.touch.t-play #touchUI { display: block; }
 .t-stick.sprint::after { content: 'SPRINT'; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--brass); text-shadow: 0 1px 2px #000; }
 .t-tip { position: absolute; left: calc(20px + env(safe-area-inset-left, 0px)); bottom: calc(166px + env(safe-area-inset-bottom, 0px)); max-width: 190px; display: none; padding: 6px 10px; background: rgba(14, 19, 21, 0.82); border-left: 3px solid var(--brass); font-size: 13px; line-height: 1.3; color: var(--ink); pointer-events: none; }
 .t-tip.show { display: block; }
+/* First-match phone guide (Brian picked A, 2026-12-16): placed by placeGuide() in touch.js on the real controls. */
+#touchGuide { position: fixed; inset: 0; z-index: 30; background: rgba(5, 8, 12, 0.62); color: var(--ink); touch-action: none; }
+#touchGuide.hidden { display: none; }
+.tg-ring { position: absolute; border: 3px dashed var(--brass); border-radius: 50%; pointer-events: none; }
+.tg-look { position: absolute; border: 2px dashed var(--brass); border-radius: 14px; opacity: 0.85; pointer-events: none; }
+.tg-tag { position: absolute; max-width: 210px; padding: 7px 11px; background: #16191d; border: 2px solid var(--brass); border-radius: 10px; font-size: 15px; line-height: 1.25; }
+.tg-tag b { display: block; color: var(--brass); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+.tg-t-look { transform: translateX(-50%); }
+.tg-ok { position: absolute; left: 50%; top: calc(18px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); min-height: 48px; }
+.tg-note { position: absolute; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font-size: 13px; opacity: 0.85; white-space: nowrap; }
 .t-btn { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--ink);
   background: rgba(14, 19, 21, 0.42); border: 2px solid rgba(235, 230, 214, 0.6); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); font-weight: 700; }
 .t-btn svg { width: 20px; height: 20px; pointer-events: none; }
