@@ -4,6 +4,7 @@
 // Buttons press the player's bound keys and the mouse handlers, so every action goes through the same code as the
 // keyboard (main.js onKeyDown / onKeyUp). Multiplayer sends state, not inputs, so touch and desktop players mix freely.
 import { G, isLive } from './state.js';
+import { saveProfile } from './storage.js';
 import { hideQuick } from '../ui/chat.js';
 import { input, binding } from './input.js';
 import { WEAPONS, AUTO_FIRE } from './config.js';
@@ -38,6 +39,7 @@ const BUTTONS = [ // [role, label, class]
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 let portraitQ = null, opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
+let guide = null, guideOn = false; // first-match phone guide (Brian picked A, 2026-12-16)
 const btn = {};
 const ptrs = new Map(); // pointerId -> { role, el, x, y, cx, cy, t0, long }
 const cls = (el, c, on) => { if (el) el.classList.toggle(c, !!on); };
@@ -65,6 +67,18 @@ export function initTouch(o) {
     + '<div class="t-hit t-board" data-t="board"></div><div class="t-hit t-weapon" data-t="weapon"></div>'
     + BUTTONS.map(([r, l]) => `<div class="t-btn t-${r}" data-t="${r}">${svg(r)}${l ? `<small>${l}</small>` : ''}</div>`).join('');
   document.body.appendChild(root);
+  // First-match phone guide (second look, Brian picked A 2026-12-16): labels on the real stick, look area and fire
+  // button over a dimmed match; "Got it" closes it for good on this device. Solo only (a multiplayer match can't wait).
+  guide = document.createElement('div');
+  guide.id = 'touchGuide'; guide.className = 'hidden'; guide.setAttribute('role', 'dialog'); guide.setAttribute('aria-label', 'How to play on a phone');
+  guide.innerHTML = '<div class="tg-ring tg-r-stick"></div><div class="tg-look"></div><div class="tg-ring tg-r-fire"></div>'
+    + '<div class="tg-tag tg-t-move"><b>Move</b>Drag the stick. Push it to the edge to sprint.</div>'
+    + '<div class="tg-tag tg-t-look"><b>Look</b>Drag anywhere here to aim.</div>'
+    + '<div class="tg-tag tg-t-fire"><b>Auto fire</b>Shoots by itself when an enemy is under the crosshair. Tap to fire too.</div>'
+    + '<button type="button" class="btn-primary tg-ok">Got it</button><div class="tg-note">Shows once. Controls stays in the pause menu.</div>';
+  document.body.appendChild(guide);
+  guide.querySelector('.tg-ok').addEventListener('click', closeGuide);
+  window.addEventListener('resize', () => guideOn && placeGuide());
   stick = root.querySelector('.t-stick'); knob = root.querySelector('.t-knob'); tip = root.querySelector('.t-tip');
   for (const [r] of BUTTONS) btn[r] = root.querySelector('.t-' + r);
   const rot = document.createElement('div');
@@ -300,6 +314,7 @@ export function touchTick() {
   if (!input.touch || !root) return;
   const live = isLive() && !G.netPaused;
   if (live !== playing) { playing = live; document.body.classList.toggle('t-play', live); if (!live) { releaseAll(); hideQuick(); } }
+  if (!live && guideOn) hideGuide(); // left the match (or paused): not marked as seen, so it shows next match
   if (!live) return;
   // PH-3 (Duet find pass, 2026-12): held upright, the "turn your phone sideways" cover hides the game, so a solo match
   // pauses behind it (bots used to keep shooting). Multiplayer has no pause; it goes on, as with the menu open.
@@ -307,8 +322,10 @@ export function touchTick() {
   const P = G.player, alive = !!(P && P.alive) && !G.spectating && (G.state === 'playing' || G.state === 'deploy');
   if (P && P !== lastP) { // a new match (or respawn): the sprint tip shows for the first few matches on this device
     lastP = P; const s = G.profile.settings;
-    if (G.state === 'deploy' && (s.touchTipN || 0) < 3) { s.touchTipN = (s.touchTipN || 0) + 1; tipUntil = G.realTime + 8; }
+    if (G.state === 'deploy' && !s.touchGuide && !(G.mp && G.mp.live)) showGuide();
+    else if (G.state === 'deploy' && (s.touchTipN || 0) < 3) { s.touchTipN = (s.touchTipN || 0) + 1; tipUntil = G.realTime + 8; }
   }
+  if (guideOn) { if (P) P.protectUntil = G.now + 1; tipUntil = 0; } // nobody can hurt you while you read
   const mp = !!(G.mp && G.mp.live); cls(root, 't-mp', mp); cls(btn.chat, 'show', mp);
   cls(tip, 'show', alive && G.realTime < tipUntil);
   const now = G.realTime, dt = Math.min(0.05, Math.max(0, now - (lastTick || now))); lastTick = now;
@@ -337,3 +354,41 @@ export function touchTick() {
   cls(btn.crouch, 'on', alive && (P.crouch || P.prone));
   const fl = btn.fire && btn.fire.querySelector('small'); if (fl) fl.textContent = G.profile.settings.autoFire ? 'Auto' : 'Fire';
 }
+
+// ---------- first-match phone guide ----------
+function showGuide() {
+  if (!guide) return;
+  releaseAll(); guideOn = true; guide.classList.remove('hidden');
+  requestAnimationFrame(placeGuide);
+}
+function hideGuide() { guideOn = false; if (guide) guide.classList.add('hidden'); }
+function closeGuide() {
+  const s = G.profile.settings; s.touchGuide = 1; saveProfile();
+  hideGuide();
+  if (G.player && G.player.alive) G.player.protectUntil = G.now + 2.2; // a fresh spawn protection after reading
+}
+// Rings and labels follow the real controls, so they line up on every phone size.
+function placeGuide() {
+  if (!guide || !stick || !btn.fire) return;
+  const W = window.innerWidth, H = window.innerHeight, r = stick.getBoundingClientRect(), f = btn.fire.getBoundingClientRect();
+  const put = (sel, st) => Object.assign(guide.querySelector(sel).style, st);
+  const ring = (sel, b, pad) => put(sel, { left: b.left - pad + 'px', top: b.top - pad + 'px', width: b.width + 2 * pad + 'px', height: b.height + 2 * pad + 'px' });
+  ring('.tg-r-stick', r, 8); ring('.tg-r-fire', f, 6);
+  const lookL = Math.max(r.right + 24, W * 0.42), lookR = Math.min(W - f.left + 24, W * 0.3);
+  put('.tg-look', { left: lookL + 'px', right: lookR + 'px', top: Math.round(H * 0.2) + 'px', bottom: (H - f.top + 16) + 'px' });
+  put('.tg-t-move', { left: r.left + 'px', bottom: (H - r.top + 16) + 'px' });
+  put('.tg-t-fire', { right: (W - f.right) + 'px', bottom: (H - f.top + 14) + 'px' });
+  put('.tg-t-look', { left: (lookL + (W - lookR - lookL) / 2) + 'px', top: Math.round(H * 0.2 + 24) + 'px', transform: '' });
+  // Small phones: the Look and Auto fire labels can collide. Then Look moves up under Got it and fits (wrapping if it
+  // must) into the gap between the Move and Auto fire labels.
+  const lk = guide.querySelector('.tg-t-look'), fr = guide.querySelector('.tg-t-fire').getBoundingClientRect();
+  const ok = guide.querySelector('.tg-ok').getBoundingClientRect(), mv = guide.querySelector('.tg-t-move').getBoundingClientRect();
+  lk.style.maxWidth = ''; lk.style.transform = '';
+  const b = lk.getBoundingClientRect();
+  if (!(b.right <= fr.left || fr.right <= b.left || b.bottom <= fr.top || fr.bottom <= b.top)) {
+    const gl = mv.right + 10, gr = fr.left - 10;
+    Object.assign(lk.style, { top: Math.round(ok.bottom + 8) + 'px', transform: 'none', maxWidth: Math.min(210, gr - gl) + 'px' });
+    lk.style.left = Math.round(gl + (gr - gl - lk.offsetWidth) / 2) + 'px';
+  }
+}
+export function guideShowing() { return guideOn; }
