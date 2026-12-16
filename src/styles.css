@@ -691,6 +691,9 @@ body.touch #freeLook, body.touch #relock, body.touch #lockMsg { display: none; }
    are unchanged (the row wrapper is invisible there). */
 .pause-pair { display: contents; }
 body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Second look, point 3: the longer multiplayer title ("Menu: the match is still running") in a smaller size */
+#pauseTitle.running { font-size: 22px; line-height: 1.15; }
+#pause .btn-ghost.confirm { border-color: var(--brass); color: #ffe2a6; } /* point 3: armed, waiting for the second tap */
 /* phones held upright: ask for landscape */
 #rotateMsg { display: none; }
 @media (orientation: portrait) {

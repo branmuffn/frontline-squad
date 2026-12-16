@@ -84,7 +84,7 @@ async function play(P, { mode, map, warm = false, watch = false } = {}) {
   if (!watch && c.state !== 'dead') { await C.evaluate(() => { const P = window.__frontline.G.player; if (P && P.alive) P.x += 1.2; }); for (let i = 0; i < 6; i++) { await step(5); await sleep(30); }
     const d = await H.evaluate(() => { const F = window.__frontline, r = F.G.units.find((u) => u.remote); return r ? r.x : null; }), cx = await C.evaluate(() => window.__frontline.G.player.x);
     moved = d !== null && Math.abs(d - cx) < 0.6; }
-  await H.evaluate(() => document.getElementById('quit').click()); // pause > End match for everyone
+  await H.evaluate(() => { const q = document.getElementById('quit'); q.click(); q.click(); }); // pause > End match for everyone (second click confirms)
   for (let i = 0; i < 8; i++) { await step(5); await sleep(40); }
   const back = (await st(H)).state === 'menu' && (await st(C)).state === 'menu' && await C.evaluate(() => !document.getElementById('mp').classList.contains('hidden'));
   return { ok: inBoth && same && sees && moved && back, detail: { h: `${h.state} ${h.mode}/${h.map}`, c: `${c.state} ${c.mode}/${c.map}${c.spec ? ' watching' : ''}`, sees, moved, back } };
@@ -167,7 +167,7 @@ if (PARTS.includes('c')) {
     await key('KeyW'); for (let i = 0; i < 4; i++) { await P.step(10); await sleep(20); } await key('KeyW', 1);
     const p1 = await P.H.evaluate(() => ({ free: window.__frontline.G.spectating.free, ...window.__frontline.G.camera.position }));
     row('c', 'watching host: arrows switch, eyes view in front of the face, free camera moves', i1 === i0 + 1 && eyes.fp && eyes.ahead > 0.2 && eyes.d < 0.6 && p1.free && Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, { i0, i1, eyes, p0, p1 });
-    await P.H.evaluate(() => document.getElementById('quit').click()); for (let i = 0; i < 8; i++) { await P.step(5); await sleep(40); }
+    await P.H.evaluate(() => { const q = document.getElementById('quit'); q.click(); q.click(); }); for (let i = 0; i < 8; i++) { await P.step(5); await sleep(40); } // the second click confirms
     await set('mpHostPlay', '1');
   }
   await P.close();

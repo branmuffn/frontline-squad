@@ -14,6 +14,7 @@ import { setScene, stinger } from '../engine/music.js';
 import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
 import { requestPersist } from '../engine/persist.js';
+import { makeConfirm, CONFIRM_MS } from './confirm.js';
 
 const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls', 'pause', 'end', 'armory', 'mp'];
 let cb = null, back = 'menu';
@@ -451,14 +452,33 @@ export function showArmory() {
 }
 
 // ---------- pause ----------
+// Second look, point 3 (2026-12): the buttons that throw a match away ask once ("Tap again to ..."); the ask runs out
+// after a few seconds (src/ui/confirm.js). The button ids stay the same.
+const pauseConfirm = makeConfirm();
+let confirmTimer = 0;
+const quitLabel = () => (G.mp ? (G.mp.host ? 'End match for everyone' : 'Leave match') : 'Quit to main menu');
+const againLabel = (id) => `${input.touch ? 'Tap' : 'Click'} again to ${id === 'restart' ? 'restart the match' : G.mp ? (G.mp.host ? 'end the match for everyone' : 'leave the match') : 'quit to the main menu'}`;
+function pauseLabels() { $('quit').textContent = quitLabel(); $('restart').textContent = 'Restart match'; for (const id of ['quit', 'restart']) $(id).classList.remove('confirm'); }
+function confirmPause(id, act) {
+  clearTimeout(confirmTimer);
+  if (pauseConfirm.tap(id)) { pauseLabels(); act(); return; }
+  pauseLabels(); $(id).textContent = againLabel(id); $(id).classList.add('confirm');
+  confirmTimer = setTimeout(() => { pauseConfirm.reset(); pauseLabels(); }, CONFIRM_MS);
+}
 export function showPause(lockError) {
   $('lockMsg').classList.toggle('hidden', !lockError);
   const P = G.player, canRedeploy = !!(P && P.alive && G.pausedFrom === 'playing' && !G.mp);
+  // point 3: in multiplayer the match keeps running behind this menu, so the title says so instead of "Paused"
+  const running = !!(G.mp && G.mp.live);
+  $('pauseTitle').textContent = running ? 'Menu: the match is still running' : 'Paused';
+  $('pauseTitle').classList.toggle('running', running);
   $('restart').classList.toggle('hidden', !!G.mp);
   $('warmEnd').classList.toggle('hidden', !(G.mp && G.mp.host && G.match && G.match.warmup));
   for (const id of ['edExport', 'edImport']) $(id).classList.toggle('hidden', !cb.editorOn());
-  $('quit').textContent = G.mp ? (G.mp.host ? 'End match for everyone' : 'Leave match') : 'Quit to main menu';
+  clearTimeout(confirmTimer); pauseConfirm.reset(); pauseLabels();
   $('redeploy').classList.toggle('hidden', !canRedeploy);
+  // point 3: "Play without mouse lock" only after a mouse-lock problem (lockMsg explains it), not on every pause
+  $('freeLook').classList.toggle('hidden', !lockError || input.freeLook);
   $('relock').classList.toggle('hidden', !input.freeLook);
   const underFire = P && G.now - P.lastHitAt < 4;
   $('redeploy').disabled = underFire;
@@ -524,9 +544,9 @@ export function initMenus(callbacks) {
   $('relock').addEventListener('click', () => { input.freeLook = false; cb.onResume(); });
   $('pauseSettings').addEventListener('click', () => { refreshSettings(); open('settings', 'pause'); });
   $('pauseControls').addEventListener('click', () => open('controls', 'pause'));
-  $('restart').addEventListener('click', () => cb.onRestart());
+  $('restart').addEventListener('click', () => confirmPause('restart', () => cb.onRestart()));
   $('redeploy').addEventListener('click', () => cb.onRedeploy());
-  $('quit').addEventListener('click', () => cb.onQuit());
+  $('quit').addEventListener('click', () => confirmPause('quit', () => cb.onQuit()));
   $('warmEnd').addEventListener('click', () => cb.onEndWarmup());
   $('openEditor').addEventListener('click', () => cb.onOpenEditor());
   $('edExport').addEventListener('click', () => cb.onEditorExport()); $('edImport').addEventListener('click', () => cb.onEditorImport());

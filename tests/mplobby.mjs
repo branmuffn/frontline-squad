@@ -125,7 +125,7 @@ async function settle(P, n = 12) { for (let i = 0; i < n; i++) { await P.step(10
     const h = await state(H), c = await state(C), e = errors.length;
     if (!(c.state === 'playing' && c.spec && c.live && h.mode === mode && c.mode === mode) || e) bad[mode] = { h, c, e: errors.slice(-1) };
     // host ends it: both back to the lobby for the next mode
-    await H.evaluate(() => document.getElementById('quit').click()); // pause menu > Quit: the host ends it, both go back to the lobby
+    await H.evaluate(() => { const q = document.getElementById('quit'); q.click(); q.click(); }); // pause menu > Quit (tapped twice: the second tap confirms): the host ends it, both go back to the lobby
     await settle(P, 4);
   }
   check('spectator in every mode', !Object.keys(bad).length, bad);

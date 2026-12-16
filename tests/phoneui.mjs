@@ -1,6 +1,7 @@
 // Phone UI (Brian, 2026-11-15): "‹ Back" at the top-left of every phone screen (B: the floating Done is hidden where it
 // did the same thing); phones start a match looking level (Android's tap mouse-moves used to pile up and aim at the
 // sky); phones see phone wording instead of key hints (Tap Streak, Use, no "press B"); computers are unchanged.
+// Second look (2026-12): Controls in the phone pause menu, the hint box on phones, Quit / Restart ask once.
 import { open } from './harness.mjs';
 const fails = [], errs = [];
 const check = (name, ok, info) => { if (!ok) fails.push(name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
@@ -85,6 +86,14 @@ const noFullscreen = () => { Element.prototype.requestFullscreen = function () {
     F.deploy({ mode: 'sandbox', map: 'yard', skill: 5, count: 0 }); window.__step(240); G.pausedFrom = G.state; G.state = 'paused'; F.ui.showArmory(); // as openArmory does
     out.armory = { back: vis(backOf('armory')), close: !vis($('armClose')), lede: $('armLede').textContent };
     backOf('armory').click(); window.__step(2); out.armory.after = G.state === 'playing' && shown() === undefined;
+    // second look, points 1 and 3 (2026-12): Controls in the phone pause menu (Back returns to the pause menu), and
+    // Quit asks once: the first tap only changes its label, the second quits
+    F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(30); F.ui.showPause(false); window.__step(1);
+    out.pause = { controls: vis($('pauseControls')), title: $('pauseTitle').textContent };
+    $('pauseControls').click(); window.__step(1); out.pause.opened = shown() === 'controls' && vis(document.querySelector('#controls .keys.touch-only'));
+    backOf('controls').click(); window.__step(1); out.pause.back = shown() === 'pause';
+    $('quit').click(); window.__step(1); out.pause.armed = $('quit').textContent; out.pause.stillIn = G.state !== 'menu' && shown() === 'pause';
+    $('quit').click(); window.__step(1); out.pause.quit = G.state === 'menu';
     return out;
   });
   for (const id of ['settings', 'streaks', 'career', 'controls', 'loadout']) {
@@ -110,6 +119,9 @@ const noFullscreen = () => { Element.prototype.requestFullscreen = function () {
   check('phone: Sandbox HUD says tap Weapons', /tap Weapons/.test(r.sandboxHud), r.sandboxHud);
   check('phone: weapon menu Back', r.armory.back && r.armory.close && r.armory.after && !/Press B/.test(r.armory.lede), r.armory);
   check('phone: first-time killstreak tip waits for the banner, then shows', r.hint.waits && r.hint.shown && r.hint.bannerDone, r.hint);
+  check('phone pause: Controls shown, opens the touch list, Back returns to the pause menu', r.pause.controls && r.pause.opened && r.pause.back, r.pause);
+  check('phone pause: solo title still Paused', r.pause.title === 'Paused', r.pause.title);
+  check('phone pause: Quit asks once (Tap again), the second tap quits', r.pause.armed === 'Tap again to quit to the main menu' && r.pause.stillIn && r.pause.quit, r.pause);
   errs.push(...errors); await browser.close();
 }
 
@@ -132,8 +144,15 @@ const noFullscreen = () => { Element.prototype.requestFullscreen = function () {
     window.__step(2); out.turned = G.player.pitch - p0;
     G.player.streak = 5; F.checkStreak(5); window.__step(3);
     out.banner = $('bannerSub').textContent; out.ready = $('streakReady').innerHTML;
+    // second look, points 1 and 3: Controls in the pause menu as before; "Play without mouse lock" only after a
+    // mouse-lock problem; Restart asks once
+    F.input.freeLook = false; F.ui.showPause(false); out.pause = { free: vis($('freeLook')), controls: vis($('pauseControls')) };
+    F.ui.showPause(true); out.pause.freeAfterError = vis($('freeLook'));
+    $('restart').click(); out.pause.armed = $('restart').textContent;
     return out;
   });
+  check('desktop pause: Controls kept; Play without mouse lock only after a lock problem', r.pause.controls && !r.pause.free && r.pause.freeAfterError, r.pause);
+  check('desktop pause: Restart asks once (Click again)', r.pause.armed === 'Click again to restart the match', r.pause.armed);
   check('desktop: no Back buttons', r.backs === 0, r.backs);
   check('desktop: map editor kept', r.editor === true);
   check('desktop: Done buttons kept', r.streaksDone && r.settingsDone, r);
