@@ -16,6 +16,12 @@ export function within(ready, ms, msg, late) {
 // be cached as "no relay" for the whole page session). 204 (relay not set up) is a real answer: not asked again.
 const KEY = 'frontline_relay_v1';
 let RELAY = [], until = 0, none = false, asking = null;
+// Second look, point 4 (2026-12): why there is no relay right now, so a join that fails can name the real cause.
+// 'unset' = this copy of the game has no relay (204, no X-Relay note); 'off' = the relay is switched off for now (204 with
+// an "off, ..." X-Relay note: its free limit was reached, or its usage check failed); 'failed' = the last ask failed
+// (busy, too many asks, down); 'slow' = still waiting for the answer. '' = not asked (offline file, tests) or relay on.
+let why = '';
+export const relayWhy = () => (relayServers().length ? '' : asking ? 'slow' : why);
 // MP-16: Firefox warns at 5+ STUN/TURN addresses and gathers more slowly, and a manual code waits at most 4.5 s for
 // gathering. The relay's list (about 6 Cloudflare addresses) is cut to one STUN (3478, for direct routes), TURN over
 // UDP 3478 and TURNS on 443 (gets through firewalls that only allow web traffic); transport.js then drops Google's
@@ -41,15 +47,30 @@ export function loadRelay(skip, cap = 2500) {
   if (skip) { none = true; return Promise.resolve(); } // offline file, tests: direct links only
   if (!asking) {
     asking = fetch('/api/turn', { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
-      .then((r) => { if (r.status === 204) { none = true; return null; } if (r.status !== 200) throw new Error('relay ' + r.status); return r.json(); })
+      .then((r) => {
+        if (r.status === 204) { none = true; const note = (r.headers && r.headers.get && r.headers.get('X-Relay')) || ''; why = /^off/.test(note) ? 'off' : 'unset'; return null; }
+        if (r.status !== 200) throw new Error('relay ' + r.status); return r.json();
+      })
       .then((j) => {
         if (!j) return;
         if (!Array.isArray(j.iceServers) || !j.iceServers.length) throw new Error('relay answer');
-        RELAY = trimRelay(j.iceServers); until = +j.expires > Date.now() ? +j.expires : Date.now() + 1800e3;
+        RELAY = trimRelay(j.iceServers); until = +j.expires > Date.now() ? +j.expires : Date.now() + 1800e3; why = '';
         try { sessionStorage.setItem(KEY, JSON.stringify({ iceServers: RELAY, expires: until })); } catch {}
       })
-      .catch(() => {}) // slow, down or broken: forget it; the next room asks again
+      .catch(() => { why = 'failed'; }) // slow, down or broken: forget it; the next room asks again
       .finally(() => { asking = null; });
   }
   return Promise.race([asking, new Promise((r) => setTimeout(r, cap))]);
+}
+
+// Second look, point 4: the message when the broker found the host but no network route opened. `relayOn` says whether
+// THIS try had a TURN relay in its list (read when the connection was made); `why` is relayWhy() at that moment. Only
+// when the try had no relay and the code knows the relay was off, failing or slow does it name that cause; otherwise
+// (relay on, or this copy has none) it gives the general advice as before.
+export const NO_ROUTE = 'Found the host, but your two networks wouldn’t link. Put both devices on the same Wi-Fi (on a phone, turn off mobile data) and try again.';
+export function noRouteMsg(relayOn, why) {
+  if (relayOn) return NO_ROUTE;
+  if (why === 'failed' || why === 'slow') return 'Found the host, but the relay wasn’t available just now, so only devices on the same Wi-Fi can link. Try again in a minute, or put both devices on the same Wi-Fi (on a phone, turn off mobile data).';
+  if (why === 'off') return 'Found the host, but the relay is switched off for now, so only devices on the same Wi-Fi can link. Put both devices on the same Wi-Fi (on a phone, turn off mobile data) and try again.';
+  return NO_ROUTE;
 }

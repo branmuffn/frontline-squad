@@ -214,7 +214,8 @@ export async function joinCode(name, code, skin, spec) {
   Object.assign(S, { role: 'client', host: false, client: true, name: clean(name), skin: cleanSkin(skin || S.skin), ready: false, spectate: !!spec, slot: undefined, lobby: [], joined: { code, skin, spec: !!spec } }); chat.reset();
   G.mp = S; awake(true);
   status('Joining room ' + code.toUpperCase() + '…');
-  const tok = S.tok, p = joinRoom(code); S.pending = p;
+  // second look, point 4: once the host answers, say so; the route can take up to 20 s to open
+  const tok = S.tok, p = joinRoom(code, (step) => { if (step === 'found' && S.tok === tok && !S.link) status('Found the room, connecting… this can take up to 20 s.'); }); S.pending = p;
   let L; try { L = await p; } catch (e) { if (p.cancel) p.cancel(); status(e.message, 'warn'); throw e; } // MP-4: destroy the PeerJS peer of a failed join
   if (S.tok !== tok) { L.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Quit, Back): don't slip back in
   attach(L);
