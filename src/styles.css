@@ -678,7 +678,7 @@ body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top,
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: 104px; transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch #death small, body.touch #killcam .kc-tag small { font-size: 0; }
-body.touch #death small::after { content: 'Tap the score at the top for the scoreboard'; font-size: 13px; }
+body.touch #death small::after { content: 'Hold the score at the top for the scoreboard'; font-size: 13px; } /* second look, point 5: the board shows while held */
 body.touch #killcam .kc-tag small::after { content: 'Tap to skip'; font-size: 14px; }
 body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pauseControls { display: none; }
 /* phones held upright: ask for landscape */
