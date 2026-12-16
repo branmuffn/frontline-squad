@@ -233,7 +233,7 @@
       <div><kbd>C</kbd> <kbd>Ctrl</kbd><span>Crouch</span></div>
       <div><kbd>Space</kbd><span>Jump (vault crates and sandbags)</span></div>
       <div><kbd>R</kbd><span>Reload</span></div>
-      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>Weapon slots. Classic: primary · sidearm · knife. Two-Gun: gun · gun · knife. Overkill: three guns, knife on 4</span></div>
+      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>Weapon slots. Standard: primary, sidearm, knife. Overkill: three guns, knife on 4</span></div>
       <div><kbd>Wheel</kbd> <kbd>Q</kbd><span>Cycle weapons · last weapon</span></div>
       <div><kbd>G</kbd><span>Frag grenade, hold to cook</span></div>
       <div><kbd>F</kbd><span>Deploy killstreak</span></div>
@@ -332,19 +332,18 @@
         <div class="mpp-pane" data-pane="chat" id="mppChat"></div>
       </div>
     </div>
-    <div class="btn-row"><button id="mpBack" class="btn-ghost" type="button">Leave</button><button id="mpLoadout" class="btn-ghost" type="button" title="Pick your guns, attachments and gear before you ready up">Loadout</button><button id="mpReady" class="btn-primary" type="button">Ready</button><button id="mpWarm" class="btn-ghost" type="button" title="Free-for-all while people gather: no score, no XP">Warm-up</button><button id="mpStart" class="btn-primary" type="button">Start match</button></div>
+    <div class="btn-row"><button id="mpBack" class="btn-ghost" type="button">Back</button><button id="mpLoadout" class="btn-ghost" type="button" title="Pick your guns, attachments and gear before you ready up">Loadout</button><button id="mpReady" class="btn-primary" type="button">Ready</button><button id="mpWarm" class="btn-ghost" type="button" title="Free-for-all while people gather: no score, no XP">Warm-up</button><button id="mpStart" class="btn-primary" type="button">Start match</button></div>
   </div>
 </section>
 
 <section id="pause" class="screen hidden">
   <div class="panel narrow">
-    <h2>Paused</h2>
+    <h2 id="pauseTitle">Paused</h2>
     <p id="lockMsg" class="warn hidden">The browser didn’t let the game capture your mouse. Click Resume to try again, or play without mouse lock and the camera will follow your cursor while it’s over the game.</p>
     <button id="resume" class="btn-primary" type="button">Resume</button>
     <button id="freeLook" class="btn-ghost" type="button">Play without mouse lock</button><button id="relock" class="btn-ghost hidden" type="button">Use mouse lock again</button>
     <button id="redeploy" class="btn-ghost" type="button" title="Respawn at a new spawn point">Redeploy</button>
-    <button id="pauseSettings" class="btn-ghost" type="button">Settings</button>
-    <button id="pauseControls" class="btn-ghost" type="button">Controls</button>
+    <div class="pause-pair"><button id="pauseSettings" class="btn-ghost" type="button">Settings</button><button id="pauseControls" class="btn-ghost" type="button">Controls</button></div>
     <button id="warmEnd" class="btn-primary hidden" type="button">End warm-up · start the match</button>
     <button id="edExport" class="btn-ghost hidden" type="button">Export map</button><button id="edImport" class="btn-ghost hidden" type="button">Import map</button>
     <button id="restart" class="btn-ghost" type="button">Restart match</button>

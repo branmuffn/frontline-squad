@@ -1,5 +1,5 @@
 import { encodeSn, encodeSt, decode } from './codec.js';
-import { within, loadRelay as askRelay, relayServers, iceList } from './ice.js';
+import { within, loadRelay as askRelay, relayServers, iceList, hasTurn, relayWhy, noRouteMsg, NO_ROUTE } from './ice.js';
 // WebRTC transport. Two ways to connect, both ending in a Link (reliable channel + unreliable "fast" channel):
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
@@ -75,10 +75,10 @@ export class Link {
   close() { try { this._close && this._close(); } catch {} try { this.pc && this.pc.close(); } catch {} this._end(); }
 }
 
-function fromPeerConn(conn) {
+function fromPeerConn(conn, noRoute = NO_ROUTE) {
   return new Promise((resolve, reject) => {
     // The broker found the other device but no network route opened between them (no relay, see the relay notes above).
-    const t = setTimeout(() => reject(new Error(NO_ROUTE)), 20000);
+    const t = setTimeout(() => reject(new Error(noRoute)), 20000);
     conn.on('open', () => {
       clearTimeout(t);
       const pc = conn.peerConnection;
@@ -94,7 +94,6 @@ function fromPeerConn(conn) {
   });
 }
 
-const NO_ROUTE = 'Found the host, but your two networks wouldn’t link. Put both devices on the same Wi-Fi (on a phone, turn off mobile data) and try again.';
 const brokerMsg = (e) => e && e.type === 'peer-unavailable' ? 'Room not found. Check the code (and that the host is still in the lobby).'
   : e && ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(e.type) ? 'Can’t reach the matchmaking server. Use manual codes below.'
   : e && e.type === 'browser-incompatible' ? 'This browser doesn’t support WebRTC.' : (e && e.message) || 'Connection failed';
@@ -120,11 +119,12 @@ export function hostRoom(onLink, onStatus, want) {
   return { get code() { return code; }, close() { dead = true; try { peer && peer.destroy(); } catch {} } };
 }
 
-// Client: connect to a room code. Resolves with a Link.
+// Client: connect to a room code. Resolves with a Link. Second look, point 4 (2026-12): onStep('found') tells the lobby
+// when the host has answered (the room exists), so the status can change during the up to 20 s wait for a route.
 // Errors carry the broker's type (err.type), so net.js can tell "that room is gone" (peer-unavailable) from "can't reach
 // the broker" (our own network). Test hook __NET_OPTS.fakeRooms: { CODE: 'gone' | 'down' } answers without a broker.
 const brokerErr = (e) => Object.assign(new Error(brokerMsg(e)), { type: e && e.type });
-export function joinRoom(code) {
+export function joinRoom(code, onStep) {
   let peer = null, cancelled = false;
   const fake = opts().fakeRooms && opts().fakeRooms[code.trim().toUpperCase()];
   if (fake) { const p = Promise.reject(brokerErr({ type: fake === 'gone' ? 'peer-unavailable' : 'network' })); p.cancel = () => {}; return p; }
@@ -133,8 +133,12 @@ export function joinRoom(code) {
     peer = new Peer(peerOpts());
     const t = setTimeout(() => reject(new Error('No answer from the host. Check the code, and that the host is still in the lobby.')), 25000);
     peer.on('open', () => {
+      // point 4: was a relay on offer for THIS try? (PeerJS reads the ICE servers when it makes the connection, just below)
+      const relayOn = hasTurn(iceServers()), why = relayWhy();
       const conn = peer.connect(PREFIX + code.trim().toUpperCase(), { serialization: 'raw', reliable: true });
-      fromPeerConn(conn).then((L) => { clearTimeout(t); L.peer = peer; resolve(L); }).catch((e) => { clearTimeout(t); reject(brokerErr(e)); });
+      const pc = conn.peerConnection; // made at once by PeerJS; its answer arrives only when the host is really there
+      if (pc && onStep) pc.addEventListener('signalingstatechange', () => { if (pc.signalingState === 'stable' && pc.remoteDescription) { try { onStep('found'); } catch {} } });
+      fromPeerConn(conn, noRouteMsg(relayOn, why)).then((L) => { clearTimeout(t); L.peer = peer; resolve(L); }).catch((e) => { clearTimeout(t); reject(brokerErr(e)); });
     });
     peer.on('error', (e) => { clearTimeout(t); reject(brokerErr(e)); });
   }));

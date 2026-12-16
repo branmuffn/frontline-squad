@@ -267,3 +267,17 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
 - [x] SW-5 A ping reply with a bad time made the round-trip time NaN (host and joiner now ignore it); the FFA end screen crashed with nobody left; the start-up error line could read "(undefined)". `tests/names.mjs` (source checks).
 - [x] MP-10 per-player limit (Brian 2026-12-15): /api/turn hands one visitor IP at most 20 relay logins an hour (an IPv6 /64 counts as one visitor); past that it answers 429 with Retry-After and the game stays direct-only for that room. Best effort: Vercel functions don't share memory, so each warm copy counts on its own and forgets on a cold start. Login length kept at 1 hour: it must outlast the 30 min reuse window plus the longest timed match (20 min); tests now lock that. `tests/turnapi.mjs`.
 - [ ] MP-10 firm per-player limit, by hand in the Vercel dashboard (free on Hobby: 1 rate limit rule per project, 1,000,000 allowed requests a month included, windows of 10 s to 10 min only, so no 1-hour window). Project > Firewall > Configure > + New Rule. Name: Relay login limit. If: Request Path, Equals, /api/turn. Then: Rate Limit, Fixed Window, Time Window 10 min, Request Limit 4, key IP, action Too Many Requests (429). Save Rule > Review Changes > Publish. 4 per 10 min is at most about 24 an hour, and the code limit above keeps it at 20. Counters are per Vercel region. Source: https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting
+
+## 2026-12-16 Duet (Brian): second look design fixes (branch duet/second-look-fixes-2026-12)
+- [x] SL-1 Phone pause menu: Controls was hidden on phones, so the touch guide was only in the main menu; it now shows (Settings
+  and Controls share one row on phones, so the menu is no taller). No first-match overlay (Brian: pause menu only). `tests/secondlook.mjs`, `tests/phoneui.mjs`.
+- [x] SL-2 Phone hint box: phones hid it, so a phone joiner never saw "Host paused" / "Host is back" or the first-time killstreak
+  tips; it now shows small at the top centre (the banner's spot) and takes turns with the banner on phones. Computers unchanged. `tests/secondlook.mjs`, `tests/phoneui.mjs`.
+- [x] SL-3 Pause menu: End match for everyone / Leave match / Quit to main menu / Restart match ask once ("Tap again to ...",
+  runs out after 4 s; same button ids); the multiplayer title reads "Menu: the match is still running"; "Play without mouse lock"
+  shows only after a mouse-lock problem. `src/ui/confirm.js`, `tests/secondlook.mjs`, `tests/phoneui.mjs`; mplobby / mpmatrix tap Quit twice.
+- [x] SL-4 Joining: the status changes to "Found the room, connecting… this can take up to 20 s." once the host answers; when the
+  route fails and this try had no relay, the message says the relay wasn't available just now (or is switched off) instead of only
+  "same Wi-Fi". The host's "Relay: on / off" lobby line (optional in the review) is not built. `tests/secondlook.mjs`.
+- [x] SL-5 Wording: phone death screen "Hold the score at the top for the scoreboard"; Controls slot line "Standard: primary, sidearm,
+  knife. Overkill: three guns, knife on 4"; the Multiplayer first screen's bottom button reads "Back" until a room is open. `tests/secondlook.mjs`.

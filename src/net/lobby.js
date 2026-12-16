@@ -32,6 +32,7 @@ const panel = () => $('mp').querySelector('.panel');
 const setState = (s) => {
   const was = panel().dataset.state; panel().dataset.state = s;
   if (s !== 'choose' && was === 'choose') panel().dataset.tab = 'match'; // a new room starts on the Match tab
+  $('mpBack').textContent = s === 'choose' ? 'Back' : 'Leave'; // second look, point 5: no "Leave" before you are in a room
   placeManual(); refreshPhone();
 };
 const opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${esc(t)}</option>`;

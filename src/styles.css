@@ -665,7 +665,12 @@ body.touch.t-play #touchUI { display: block; }
 #touchUI.t-veh .t-aim, #touchUI.t-veh .t-reload, #touchUI.t-veh .t-nade, #touchUI.t-veh .t-weapon { display: none; }
 /* smaller HUD on touch screens, kept clear of the thumbs */
 body.touch #radar { width: 84px; height: 84px; }
-body.touch #mapLabel, body.touch #hint, body.touch #vhKeys { display: none; } /* #prompt kbd shows the phone button name (Use) */
+body.touch #mapLabel, body.touch #vhKeys { display: none; } /* #prompt kbd shows the phone button name (Use) */
+/* Second look, point 2 (2026-12): the hint box ("Host paused", "Host is back", killstreak tips) used to be hidden on
+   phones. It now sits in the banner's spot at the top centre, small, clear of the thumbs and of the 2-line chat log
+   above it; hud.js makes it and the banner take turns so they never cover each other. */
+body.touch #hint { top: calc(110px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(440px, 60vw); padding: 6px 10px; font-size: 13px; line-height: 1.3; }
+body.touch #hint b { font-size: 12px; }
 body.touch .hud-tl { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
 body.touch .score { transform: translateX(-50%) scale(0.6); transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
 body.touch .hud-health { left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; width: 110px; }
@@ -678,9 +683,17 @@ body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top,
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: 104px; transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch #death small, body.touch #killcam .kc-tag small { font-size: 0; }
-body.touch #death small::after { content: 'Tap the score at the top for the scoreboard'; font-size: 13px; }
+body.touch #death small::after { content: 'Hold the score at the top for the scoreboard'; font-size: 13px; } /* second look, point 5: the board shows while held */
 body.touch #killcam .kc-tag small::after { content: 'Tap to skip'; font-size: 14px; }
-body.touch #freeLook, body.touch #relock, body.touch #lockMsg, body.touch #pauseControls { display: none; }
+body.touch #freeLook, body.touch #relock, body.touch #lockMsg { display: none; }
+/* Second look, point 1 (2026-12): phones get Controls in the pause menu too (it was hidden, so the touch guide was only
+   in the main menu). Settings and Controls share one row on phones, so the menu is no taller than before. Computers
+   are unchanged (the row wrapper is invisible there). */
+.pause-pair { display: contents; }
+body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Second look, point 3: the longer multiplayer title ("Menu: the match is still running") in a smaller size */
+#pauseTitle.running { font-size: 22px; line-height: 1.15; }
+#pause .btn-ghost.confirm { border-color: var(--brass); color: #ffe2a6; } /* point 3: armed, waiting for the second tap */
 /* phones held upright: ask for landscape */
 #rotateMsg { display: none; }
 @media (orientation: portrait) {
