@@ -48,7 +48,7 @@ export function startMatch() {
   $('hud').classList.add('active');
   $('killfeed').innerHTML = ''; $('xpfeed').innerHTML = '';
   for (const k in cache) delete cache[k];
-  bannerQ = []; bannerUntil = 0; deathInfo = null;
+  bannerQ = []; bannerUntil = 0; deathInfo = null; hintWait = null; hintUntil = 0;
   $('death').classList.add('hidden'); $('board').classList.add('hidden'); boardOpen = false;
   $('banner').classList.remove('show');
   const lim = m.mode === 'sandbox' ? (input.touch ? 'Sandbox · tap Weapons' : 'Sandbox · press B for weapons') : m.mode === 'tdm' ? (isFinite(m.scoreLimit) ? `First team to ${m.scoreLimit}` : 'No score limit') : m.mode === 'ffa' ? (isFinite(m.scoreLimit) ? `First to ${m.scoreLimit}` : 'No kill limit') : 'Three lives';
@@ -150,8 +150,17 @@ export function xpPopup(label, amount) {
   setTimeout(() => el.remove(), 2100);
 }
 
-let hintUntil = 0;
-export function hint(title, text, secs = 8) { const h = $('hint'); h.innerHTML = `<b>${esc(title)}</b>${esc(text)}`; h.classList.add('show'); hintUntil = G.realTime + secs; }
+let hintUntil = 0, hintWait = null;
+// Second look, point 2 (2026-12): phones used to hide this box, so a phone joiner never saw "Host paused" or the
+// killstreak tips. Phones now show it in the banner's spot (top centre, clear of the thumbs), so on a phone it waits
+// while a banner is up and a new banner waits while it is up: they take turns and never cover each other.
+const bannerBusy = () => G.realTime < bannerUntil || bannerQ.length > 0;
+function showHint(w) { const h = $('hint'); h.innerHTML = `<b>${esc(w.title)}</b>${esc(w.text)}`; h.classList.add('show'); hintUntil = G.realTime + w.secs; }
+export function hint(title, text, secs = 8) {
+  const w = { title, text, secs };
+  if (input.touch && bannerBusy()) { hintWait = w; return; }
+  hintWait = null; showHint(w);
+}
 // flashbang white-out: k 0..1 (how directly and how close); fades out over up to ~3.5 s
 export function flash(k) {
   const el = document.getElementById('flashbang'); if (!el || k <= 0.02) return;
@@ -253,10 +262,12 @@ export function updateHud(dt) {
   if (rt > hitUntil) $('hitmarker').className = '';
   if (rt > noticeUntil) $('notice').classList.remove('show');
   if (rt > hintUntil) $('hint').classList.remove('show');
+  if (hintWait && !bannerBusy()) { const w = hintWait; hintWait = null; showHint(w); }
   if (rt > centerUntil) $('center').classList.remove('pop');
   if (rt > bannerUntil) {
     const b = $('banner');
-    if (bannerQ.length) { const n = bannerQ.shift(); $('bannerTitle').textContent = n.title; $('bannerSub').textContent = n.sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); bannerUntil = rt + 2.6; }
+    if (bannerQ.length && input.touch && rt <= hintUntil) b.classList.remove('show'); // phones: wait for the hint (point 2)
+    else if (bannerQ.length) { const n = bannerQ.shift(); $('bannerTitle').textContent = n.title; $('bannerSub').textContent = n.sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); bannerUntil = rt + 2.6; }
     else b.classList.remove('show');
   }
   dmgFlash = Math.max(0, dmgFlash - dt * 1.6);

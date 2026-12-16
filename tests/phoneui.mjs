@@ -61,6 +61,12 @@ const noFullscreen = () => { Element.prototype.requestFullscreen = function () {
     G.player.streak = 5; F.checkStreak(5); window.__step(3);
     out.banner = $('bannerSub').textContent; out.ready = $('streakReady').innerHTML;
     out.lim = document.getElementById('score').textContent;
+    // second look, point 2 (2026-12): the first-time killstreak tip shows on phones too (the box used to be hidden),
+    // in the banner's spot, after the banner: they take turns
+    out.hint = { waits: !$('hint').classList.contains('show') };
+    window.__step(170);
+    out.hint.shown = $('hint').classList.contains('show') && getComputedStyle($('hint')).display !== 'none' && /New:/.test($('hint').textContent);
+    out.hint.bannerDone = !$('banner').classList.contains('show');
     // phone buttons (2026-11-15): Equip while carrying a claymore; Weapons only in Sandbox / Range
     const tapBtn = (cls) => { const el = document.querySelector('#touchUI .' + cls); const o = { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: 1, clientY: 1 };
       el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); };
@@ -103,6 +109,7 @@ const noFullscreen = () => { Element.prototype.requestFullscreen = function () {
   check('phone: Weapons button in Sandbox opens the weapon menu', r.weapons.shown && r.weapons.opened, r.weapons);
   check('phone: Sandbox HUD says tap Weapons', /tap Weapons/.test(r.sandboxHud), r.sandboxHud);
   check('phone: weapon menu Back', r.armory.back && r.armory.close && r.armory.after && !/Press B/.test(r.armory.lede), r.armory);
+  check('phone: first-time killstreak tip waits for the banner, then shows', r.hint.waits && r.hint.shown && r.hint.bannerDone, r.hint);
   errs.push(...errors); await browser.close();
 }
 

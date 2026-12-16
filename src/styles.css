@@ -665,7 +665,12 @@ body.touch.t-play #touchUI { display: block; }
 #touchUI.t-veh .t-aim, #touchUI.t-veh .t-reload, #touchUI.t-veh .t-nade, #touchUI.t-veh .t-weapon { display: none; }
 /* smaller HUD on touch screens, kept clear of the thumbs */
 body.touch #radar { width: 84px; height: 84px; }
-body.touch #mapLabel, body.touch #hint, body.touch #vhKeys { display: none; } /* #prompt kbd shows the phone button name (Use) */
+body.touch #mapLabel, body.touch #vhKeys { display: none; } /* #prompt kbd shows the phone button name (Use) */
+/* Second look, point 2 (2026-12): the hint box ("Host paused", "Host is back", killstreak tips) used to be hidden on
+   phones. It now sits in the banner's spot at the top centre, small, clear of the thumbs and of the 2-line chat log
+   above it; hud.js makes it and the banner take turns so they never cover each other. */
+body.touch #hint { top: calc(110px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(440px, 60vw); padding: 6px 10px; font-size: 13px; line-height: 1.3; }
+body.touch #hint b { font-size: 12px; }
 body.touch .hud-tl { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
 body.touch .score { transform: translateX(-50%) scale(0.6); transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
 body.touch .hud-health { left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; width: 110px; }
