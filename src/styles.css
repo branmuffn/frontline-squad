@@ -661,7 +661,7 @@ body.touch.t-play #touchUI { display: block; }
 .t-btn { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--ink);
   background: rgba(14, 19, 21, 0.42); border: 2px solid rgba(235, 230, 214, 0.6); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); font-weight: 700; }
 .t-btn svg { width: 20px; height: 20px; pointer-events: none; }
-.t-btn small { font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; pointer-events: none; }
+.t-btn small { font-size: 10px; /* PH-10 A-lite: was 9 px */ letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; pointer-events: none; }
 .t-btn.down { background: rgba(235, 230, 214, 0.35); transform: scale(0.94); }
 .t-btn.on { border-color: var(--brass); color: var(--brass); }
 .t-fire { width: 92px; height: 92px; right: calc(23px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); background: rgba(200, 60, 40, 0.5); border-color: rgba(255, 190, 170, 0.85); }
@@ -700,7 +700,7 @@ body.touch #mapLabel, body.touch #vhKeys { display: none; } /* #prompt kbd shows
 body.touch #hint { top: calc(110px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(440px, 60vw); padding: 6px 10px; font-size: 13px; line-height: 1.3; }
 body.touch #hint b { font-size: 12px; }
 body.touch .hud-tl { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
-body.touch .score { transform: translateX(-50%) scale(0.6); transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
+body.touch .score { transform: translateX(-50%) scale(0.67); /* PH-10 A-lite (Brian 2026-12-16): was 0.6 */ transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
 body.touch .hud-health { left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; width: 110px; }
 body.touch .hp-row b { font-size: 22px; } body.touch .hp-row span { font-size: 11px; } body.touch .hp-bar { height: 4px; }
 body.touch .hud-ammo { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); min-width: 0; text-align: center;
@@ -710,6 +710,7 @@ body.touch .a-row b { font-size: 22px; } body.touch .a-row span { font-size: 12p
 body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); left: auto; right: calc(200px + env(safe-area-inset-right, 0px)); transform: scale(0.75); transform-origin: top right; }
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: 104px; transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
+body.touch .kf .hs { font-size: 14px; } /* PH-10 A-lite: 10.5 px on screen after the 0.75 scale (was 9) */
 body.touch #death small, body.touch #killcam .kc-tag small { font-size: 0; }
 body.touch #death small::after { content: 'Hold the score at the top for the scoreboard'; font-size: 13px; } /* second look, point 5: the board shows while held */
 body.touch #killcam .kc-tag small::after { content: 'Tap to skip'; font-size: 14px; }
