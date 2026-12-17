@@ -171,11 +171,11 @@ if (PARTS.includes('c')) {
     await set('mpHostPlay', '1');
   }
   await P.close();
-  { // Brian 2026-11-19: phones can't host (real phone hosts failed); they still Join and Watch
+  { // phone hosting switched off (__NET_OPTS.phoneHost = false; on for every phone since 2026-12-16): Join and Watch stay
     const Ph = await mk('PHONE', true, false);
     await Ph.evaluate(() => { window.__NET_OPTS.phoneHost = false; document.getElementById('openMp').click(); });
     const v = await Ph.evaluate(() => { const vis = (id) => !document.getElementById(id).classList.contains('hidden') && document.getElementById(id).offsetParent !== null; return { host: vis('mpHost'), note: vis('mpPhoneHostNote'), join: vis('mpJoin'), watch: vis('mpWatch') }; });
-    row('c', 'phone: no Host button, Join + Watch stay', !v.host && v.note && v.join && v.watch, v);
+    row('c', 'phone hosting off: no Host button or note, Join + Watch stay', !v.host && !v.note && v.join && v.watch, v);
     await Ph.ctx.close();
   }
   // touch controls switched off on a phone: the phone gets the computer lobby and still hosts

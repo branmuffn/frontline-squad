@@ -88,21 +88,15 @@ function phoneHostBots(cfg) {
   cfg.count = cap; persist();
   return `Phone host: bots set to ${['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode) ? cap + ' v ' + cap : cap} to keep it smooth (change it on the Match tab).`;
 }
-// Brian (2026-11-19): hosting from a phone didn't work for him (joiners never entered the match), so phones can join,
-// watch and play but not host. The code stays (phoneHostBots, Wake Lock); tests switch it back on with __NET_OPTS.phoneHost.
-// Q14 (Brian, 2026-12-10: test phone hosting before the K11 layout): the hidden test link ?phonehost=1 shows Host on
-// phones for this tab only (remembered while the tab is open); everyone else keeps the 11-19 behaviour.
-function phoneHostTest() {
-  try {
-    if (/[?&]phonehost=1(&|$)/.test(location.search)) sessionStorage.setItem('fl_phonehost', '1');
-    return sessionStorage.getItem('fl_phonehost') === '1';
-  } catch (e) { return false; }
-}
+// History: 2026-11-19 phone hosting was switched off (joiners never entered); MP-5 pause banner and MP-2 computer-first
+// migration came after, and the hidden test link let Brian try it again on his Pixel.
+// Brian 2026-12-16: phone hosting passed on his Pixel (real phone host, a computer joined over the relay, Host paused /
+// Host is back seen), so every phone can host again, on the two-card layout (Start a room / Join a room) he picked.
+// The old test link ?phonehost=1 still works and changes nothing. __NET_OPTS.phoneHost = false turns phone hosting off.
 function phoneNoHost() {
-  const test = phoneHostTest(), off = isPhone() && !((window.__NET_OPTS || {}).phoneHost || test);
-  const note = $('mpPhoneHostNote');
-  note.textContent = off ? 'Host from a computer; phones can join.' : 'Hosting on a phone: keep this tab open. If you switch away, the match pauses for everyone.';
-  $('mpHost').classList.toggle('hidden', off); note.classList.toggle('hidden', !(off || (isPhone() && test)));
+  const off = isPhone() && (window.__NET_OPTS || {}).phoneHost === false;
+  $('mpHost').closest('.mp-card').classList.toggle('hidden', off);
+  $('mpPhoneHostNote').classList.toggle('hidden', !isPhone() || off);
   $('mp').querySelector('.mp-host-only').classList.toggle('hidden', off);
 }
 const title = (s) => String(s).toLowerCase().replace(/(^|[\s·-])(\w)/g, (m, a, c) => a + c.toUpperCase()); // HARBOUR -> Harbour
@@ -128,10 +122,12 @@ function phoneLayout() {
   tilesKey = ''; placeManual(); refreshPhone();
 }
 // the copy-paste codes: under Players in a room on a phone; where they were otherwise (the first screen needs them)
-function placeManual() {
-  const man = $('mp').querySelector('.mp-manual'), inRoom = phoneMoved && panel().dataset.state !== 'choose';
-  if (inRoom && !manualMark) { manualMark = document.createComment('mp manual'); man.before(manualMark); $('mppPlayers').append(man); }
-  else if (!inRoom && manualMark) { manualMark.replaceWith(man); manualMark = null; }
+function placeManual() { // phones: the copy-paste codes sit in the Join a room card (Brian's K11-C) or, in a room, on Players
+  const man = $('mp').querySelector('.mp-manual'), st = panel().dataset.state;
+  const dest = !phoneMoved ? null : st !== 'choose' ? $('mppPlayers') : $('mpJoin').closest('.mp-card');
+  if (!dest) { if (manualMark) { manualMark.replaceWith(man); manualMark = null; } return; }
+  if (!manualMark) { manualMark = document.createComment('mp manual'); man.before(manualMark); }
+  if (man.parentNode !== dest) dest.append(man);
 }
 function previewInto(cv, id) { // the main menu's map picture, cropped to the tile
   const src = document.querySelector(`#mapSel [data-v="${id}"] canvas`); if (!src) return;
