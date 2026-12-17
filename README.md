@@ -56,6 +56,8 @@ bash tests/quick.sh               # exits non-zero if anything fails
 2. Friends open the link (or type the code), click **Ready**, and the host clicks **Start match**.
 3. If a code can't reach the matchmaking server, use the copy-paste codes in the lobby, which work with no server at all, even on a LAN.
 
+Phones can host too. Keep the game on screen while hosting: switching to another app pauses the match for everyone until you come back.
+
 Everyone needs the same version of the game, so reload the page if you can't connect. Progress (XP, ranks, loadouts) is saved in your own browser. **Career → Export** moves it to another computer.
 
 ## How I built this

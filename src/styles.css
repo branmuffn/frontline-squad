@@ -462,6 +462,24 @@ h3 { margin-top: clamp(10px, 2.2vh, 22px); }
 .mp-top { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
 .mp-name input { width: 190px; }
 .mp-choose { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+/* Two cards on phones (Brian picked K11-C, 2026-12-16); on computers the cards melt away and the row stays as it was. */
+.mp-card { display: contents; } .mp-ctitle { display: none; }
+body.touch #mp .mp-top { flex-direction: column; align-items: stretch; gap: 10px; }
+body.touch #mp .mp-name { flex-direction: row; align-items: center; gap: 10px; display: flex; }
+body.touch #mp .mp-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+body.touch #mp [data-state=host] .mp-choose, body.touch #mp [data-state=client] .mp-choose { display: none; }
+body.touch #mp .mp-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border: 1px solid rgba(235, 230, 214, 0.16); background: rgba(255, 255, 255, 0.02); min-width: 0; }
+body.touch #mp .mp-card.hidden { display: none; }
+body.touch #mp .mp-ctitle { display: block; margin: 0; letter-spacing: 0.08em; text-transform: uppercase; }
+body.touch #mp .mp-card #mpHost { width: 100%; min-height: 44px; }
+body.touch #mp .mp-card #mpPhoneHostNote { margin: 0; line-height: 1.25; color: var(--ink-dim); }
+body.touch #mp .mp-card .mp-join input { flex: 1; min-width: 0; width: auto; }
+body.touch #mp .mp-card .mp-join button { min-height: 44px; }
+body.touch #mp .panel[data-state=choose] > .lede { max-width: none; font-size: 13px; margin-bottom: 6px; }
+body.touch #mp .mp-card { padding: 6px 10px 8px; gap: 5px; }
+body.touch #mp .mp-card #mpPhoneHostNote { font-size: 12px; }
+body.touch #mp .panel[data-state=choose] #mpBuild { margin-top: 4px; }
+body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #mp .mp-card .mp-manual summary { margin: 0; }
 .mp-join { display: flex; gap: 6px; }
 .mp-join input { width: 110px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; }
 .mp-status { min-height: 1.4em; margin: 6px 0; color: var(--ink-dim); }
