@@ -391,4 +391,3 @@ function placeGuide() {
     lk.style.left = Math.round(gl + (gr - gl - lk.offsetWidth) / 2) + 'px';
   }
 }
-export function guideShowing() { return guideOn; }

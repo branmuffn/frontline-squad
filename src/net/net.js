@@ -13,7 +13,6 @@ import { fireRocket } from '../entities/projectiles.js';
 import { damageBarrel, killBarrel, dropWeapon, drops, removeDrop } from '../entities/worldprops.js';
 import { pickups } from '../entities/pickups.js';
 import { toggleDoor } from '../world/doors.js';
-import { rayWorld } from '../world/physics.js';
 import { tracer, enemyFlash } from '../engine/fx.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
@@ -30,7 +29,6 @@ import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
 
-export const MAX_PLAYERS = 12;
 // room size: 12 normally, 16 with the host's 'Experimental' option (star topology: the host uploads to everyone)
 export function maxPlayers() { const c = S.host ? S.cfg : S.lobbyCfg; return c && c.big ? 16 : 12; }
 const humanCount = () => 1 + S.remotes.filter((r) => r.unit).length;
@@ -129,7 +127,6 @@ function dropRemote(r, why) {
 // Brian (2026-11-19): lobby shows who plays on a phone/tablet vs a computer. Touch-only screen = phone (touch laptops count as computers).
 export function myDevice() { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'phone' : 'pc'; } catch { return input.touch ? 'phone' : 'pc'; } }
 function bcast(o, except) { for (const r of S.remotes) if (r !== except && r.hello) r.link.send(o); }
-function bcastFast(o) { for (const r of S.remotes) if (r.hello) r.link.sendFast(o); }
 
 // host: remove a player from the room
 export function kick(slot) {
@@ -456,7 +453,6 @@ export function hostEnded(reason) {
 export function hostAbort(warm) { if (S.host && S.live) { bcast({ t: 'abort', w: warm ? 1 : 0 }); S.live = false; for (const r of S.remotes) if (r.unit) removeRemoteUnit(r); } }
 export function clientQuit() { if (S.client && S.live) { S.link && S.link.send({ t: 'quit' }); S.live = false; clearProxies(); } }
 S.cleanup = () => { for (const r of S.remotes) if (r.unit) removeRemoteUnit(r); clearProxies(); };
-export function afterMatch() { if (S.host) for (const r of S.remotes) if (r.unit) removeRemoteUnit(r); clearProxies(); }
 
 // ---------------- hooks called from game code (G.mp.*) ----------------
 const unitById = (id) => { if (S.host) return G.units.find((u) => u.id === id) || null; if (id === S.uid) return G.player; return S.proxies.get(id) || null; };
@@ -719,11 +715,6 @@ function replaySpawn(m, owner) {
   if (m.t === 'gr') { throwGrenade(owner, a[0], a[1], a[2], a[3], a[4], a[5], a[6], m.k || 'frag'); }
   else { fireRocket(owner, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7] ? 'gl' : 'rpg'); play(a[7] ? 'gl' : WEAPONS.rpg.sound, { x: a[0], y: a[1], z: a[2] }, { occlude: true }); }
   S.replay = false;
-}
-// end point of a shot for the mirror (projectile rifles: where the bullet would meet the world)
-export function shotEnd(wid, x, y, z, dx, dy, dz) {
-  const w = WEAPONS[wid], wh = rayWorld(x, y, z, dx, dy, dz, w.range), t = wh ? wh.t : w.range;
-  return [x + dx * t, y + dy * t, z + dz * t];
 }
 
 // ---------------- per-frame ----------------

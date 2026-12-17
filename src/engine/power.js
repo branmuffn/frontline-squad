@@ -27,7 +27,6 @@ function toast(html, buttons) {
   el.classList.remove('hidden');
   el.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { el.classList.add('hidden'); const f = buttons[+bt.dataset.i][1]; if (f) f(); }));
 }
-export function hideToast() { const el = document.getElementById('toast'); if (el) el.classList.add('hidden'); }
 
 // Chrome/Edge expose the battery state; Safari/Firefox don't, so there the preset is picked by hand.
 async function batteryCheck(onQuality) {

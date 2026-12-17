@@ -6,9 +6,9 @@ import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
-import { rand, randInt, pick, shuffle, chance } from '../core/util.js';
-import { supportHeight, blocked } from '../world/physics.js';
-import { isEnemy, kill } from '../entities/units.js';
+import { rand, pick, shuffle, chance } from '../core/util.js';
+import { supportHeight } from '../world/physics.js';
+import { kill } from '../entities/units.js';
 import { PHYS } from '../core/config.js';
 import { input } from '../core/input.js';
 import { gunModel } from '../entities/soldier.js';
@@ -201,7 +201,6 @@ const ctf = {
 };
 function flagLine() { return flags.map((f) => `${ctfName(f.team)} flag ${f.state === 'home' ? 'safe' : f.state === 'carried' ? 'taken' : 'dropped'}`).join(' · '); }
 function disposeFlags() { for (const f of flags) { disposeObject(f.mesh); disposeObject(f.ring); } flags = []; }
-export const ctfFlags = () => flags;
 
 // =========================== ZOMBIES ===========================
 // Endless rounds of melee undead. Points for hits and kills buy wall weapons and mystery box rolls; power-ups drop.

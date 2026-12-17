@@ -7,8 +7,6 @@ export const chance = (p) => Math.random() < p;
 // Frame-rate independent exponential approach
 export const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 export const angleDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-export const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
-export const dist3 = (ax, ay, az, bx, by, bz) => Math.hypot(ax - bx, ay - by, az - bz);
 export const fmtTime = (s) => {
   s = Math.max(0, Math.ceil(+s || 0)); // undefined / NaN read "NaN:NaN"
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

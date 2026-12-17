@@ -8,9 +8,9 @@ import { updateDeathCam, endDeathCam } from '../game/killcam.js';
 import { ladderBlocked } from './units.js';
 import { applyGear } from './gear.js';
 import { playerVehicle, exitVehicle } from './vehicles.js';
-import { moveBody, updateVertical, canStand, canCrouch, rayWorld, rayUnits, supportHeight, surfaceAt, stepSound, inWater, PENETRABLE } from '../world/physics.js';
+import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, stepSound, inWater } from '../world/physics.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
-import { makeUnit, damage, applyFall, isEnemy, noise, kill } from './units.js';
+import { makeUnit, damage, applyFall, isEnemy, noise } from './units.js';
 import { updateViewmodel, vmFire, vmLand, ejectShell, vmModel } from './viewmodel.js';
 import { throwGrenade, explode } from './grenades.js';
 import { fireRocket } from './projectiles.js';
@@ -523,5 +523,3 @@ export function onPlayerDeath() {
   P.deathT = 0; P.cookStart = -1; P.reloadStart = -1; P.adsT = 0;
 }
 
-export function killPlayerSelf() { if (!P.alive) return; if (G.mp && G.mp.live && G.mp.client) G.mp.send({ t: 'self', a: 999, w: 'fall' }); else kill(P, null, { weapon: 'fall' }); }
-export const getPlayer = () => P;
