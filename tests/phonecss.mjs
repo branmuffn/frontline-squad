@@ -7,6 +7,7 @@
 //  PH-11 hover looks only where there is a real hover (computers with a mouse keep them).
 //  PH-12 the Exit full screen button's font rule is valid.
 //  PF-5 phone menu screens don't blur the live 3D view behind them (computers still do).
+//  PH-10 A-lite (Brian 2026-12-16): phone score box 67%, button labels 10 px, kill feed HS tag 10.5 px on screen.
 //  Q59 C phones: the kill feed sits top left under the health bar, not over the top-right buttons (computers unchanged).
 // Computers must stay unchanged, so every phone rule must be under body.touch. node tests/phonecss.mjs
 import fs from 'fs';
@@ -136,6 +137,10 @@ const html = read('index.html');
   check('Q59 C phones: kill feed top left under health', kf.right === 'auto' && kf.left === '104px' && /^calc\(86px/.test(kf.top || '')
     && kf['transform-origin'] === 'top left' && kf['align-items'] === 'flex-start', kf);
   check('Q59 C computers: kill feed still top right', pc.right === '16px' && pc['align-items'] === 'flex-end', pc);
+}
+{ // PH-10 A-lite text sizes on phones; computers keep the full-size score box and 12 px HS tag
+  const sc = decl('body.touch .score'), bl = decl('.t-btn small'), hs = decl('body.touch .kf .hs'), pcHs = decl('.kf .hs');
+  check('PH-10 A-lite sizes', /scale\(0\.67\)/.test(sc.transform || '') && bl['font-size'] === '10px' && hs['font-size'] === '14px' && pcHs['font-size'] === '12px', { sc, bl, hs, pcHs });
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK phonecss');
