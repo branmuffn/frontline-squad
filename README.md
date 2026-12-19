@@ -1,4 +1,4 @@
-# Frontline: Solo Ops
+# Frontline Squad
 
 **A first-person shooter that runs in your browser: no install, no account, no game server.**
 Inspired by Combat Arms, with some Halo and Call of Duty mixed in.

@@ -1,4 +1,4 @@
-# Frontline: Solo Ops — one-pager (Rev 4 complete)
+# Frontline Squad — one-pager (Rev 4 complete)
 
 ![Overview](frontline_overview.png)
 

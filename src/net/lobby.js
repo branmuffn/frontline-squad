@@ -204,7 +204,7 @@ const name = () => { saved.name = $('mpName').value.trim() || saved.name; persis
 
 export function initLobby(cb) {
   show = cb.showScreen;
-  $('mpBuild').textContent = 'Version: ' + net.BUILD; $('buildTag').textContent = 'Frontline: Solo Ops · ' + net.BUILD;
+  $('mpBuild').textContent = 'Version: ' + net.BUILD; $('buildTag').textContent = 'Frontline Squad · ' + net.BUILD;
   // invite link: hosted copies open straight into the host's lobby (#join=CODE)
   $('mpCopyLink').addEventListener('click', (e) => copy(location.href.split('#')[0] + '#join=' + $('mpRoomCode').textContent.trim(), e.target));
   $('mpCopyLink').classList.toggle('hidden', !/^https?:/.test(location.protocol));

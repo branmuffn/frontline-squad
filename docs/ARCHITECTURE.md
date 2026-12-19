@@ -1,4 +1,4 @@
-# Frontline: Solo Ops — Architecture and Status
+# Frontline Squad — Architecture and Status
 
 Status as of 2026-11-04: Rounds A and B, Phases 1–7 (7a co-op, 7b versus, 7c up to 8 players with ready-up, kick, chat, skins, ping) and extras are built and tested, plus bot skill 1–10 and bot rules, joiner killstreaks, joiner kill cam with slow-mo, killable vehicle crews and vehicles in multiplayer. Decisions in `PLAN.md`; roadmap in `docs/ONE_PAGER.md`.
 

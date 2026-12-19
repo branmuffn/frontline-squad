@@ -1,6 +1,6 @@
-# Frontline: Solo Ops — continue (Rev 4 complete)
+# Frontline Squad — continue (Rev 4 complete)
 
-I'm continuing "Frontline: Solo Ops", a browser FPS (three.js r128, one offline HTML file, P2P multiplayer). Attached:
+I'm continuing "Frontline Squad", a browser FPS (three.js r128, one offline HTML file, P2P multiplayer). Attached:
 `frontline-solo-ops-vite.zip` (source + full git history + tests + docs). Read `CLAUDE.md` first (commands, rules,
 pitfalls), then `docs/ONE_PAGER.md`, `PLAN.md`, `tests/README.md`, `git log --oneline | head -30`.
 

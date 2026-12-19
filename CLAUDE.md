@@ -1,4 +1,4 @@
-# Frontline: Solo Ops — project memory for Claude Code
+# Frontline Squad — project memory for Claude Code
 
 Browser FPS (three.js r128) shipped as ONE offline HTML file; single-player fully offline; P2P multiplayer (PeerJS/WebRTC,
 host-authoritative). Read `docs/ONE_PAGER.md` (what exists), `docs/ARCHITECTURE.md` (how), `PLAN.md` (history + to-do).

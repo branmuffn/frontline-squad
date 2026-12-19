@@ -1,4 +1,4 @@
-# Frontline: Solo Ops — build plan
+# Frontline Squad — build plan
 
 Resume note: attach the project zip in a new chat; work top to bottom, checking items off as they ship.
 Always: commit after each item group, rebuild `dist-standalone/frontline_solo_ops.html`, test headless, republish, re-zip.
