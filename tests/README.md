@@ -28,6 +28,7 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 - `perf.mjs [map] [0|1]` — draw calls, triangles and frame ms in TDM with 9 bots, vehicles off/on (SwiftShader: compare runs, not absolute ms).
 - `respawnstance.mjs` — a new life starts standing: a Crouch left on (phone toggle or held key) is let go at the respawn; bots too.
 - `touchrecoil.mjs` — phones: recoil returns to where you aimed, sniper/marksman kick halved; computers unchanged.
+- `phonekeys.mjs` — phones show no keyboard hints (F for killstreaks, Press Esc...) on any screen, streak banner, pause, armory or death; computers still show F.
 - `pace.mjs` — node only, no browser: the FPS cap holds its number on 60 / 90 / 120 / 144 Hz screens, no cap draws every refresh, auto resolution lowers on a slow stretch and recovers, ignores a long pause, never flaps (PF-1, PF-2).
 - `p5.mjs <mode> <map> [secs]` — quick run of a Phase 5 mode.
 - `mp.mjs <mode> <map> [secs]` — two pages (host + joiner) connected with manual codes: sync, hit/kill claims, hurt, death/respawn, grenades, Zombies buying, FFA/TDM teams, PvP, drop handoff, end + rematch. `SHOT=1` saves /tmp/mp_lobby.png and /tmp/mp_client.png.
