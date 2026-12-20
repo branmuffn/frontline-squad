@@ -1,6 +1,7 @@
 // First-match phone guide (Brian picked A, 2026-12-16): shows once on a phone's first solo match, with its rings on the
 // real stick and fire button; you can't be hurt while it shows; "Got it" closes it for good; never in multiplayer;
-// never on computers. Run: node tests/touchguide.mjs
+// never on computers. Brian 12-20: a solo match is frozen until Got it (clock, bots, no pause menu; a tap on the
+// game doesn't start it). Run: node tests/touchguide.mjs
 import { open } from './harness.mjs';
 const fails = [];
 const check = (name, ok, info) => { if (!ok) fails.push(name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
@@ -22,10 +23,16 @@ for (const [w, h] of [[915, 412], [640, 360]]) {
     const tags = [...document.querySelectorAll('#touchGuide .tg-tag')].map((e) => e.getBoundingClientRect());
     out.noOverlap = tags.every((a, i) => tags.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
     out.protected = G.player.protectUntil > G.now;
+    const bots = () => G.units.filter((u) => u !== G.player).map((u) => [u.x.toFixed(2), u.z.toFixed(2)].join()).join('|');
+    const t0 = G.now, b0 = bots(), menu0 = () => $('pause').classList.contains('hidden');
     window.__step(240); out.stillProtected = G.player.protectUntil > G.now && G.player.alive;
+    out.held = G.state === 'paused' && G.now === t0 && bots() === b0 && menu0();
+    const cv = document.querySelector('#game canvas') || document.querySelector('canvas'); cv.dispatchEvent(new MouseEvent('click', { bubbles: true })); window.__step(10);
+    out.tapKeepsHold = G.state === 'paused' && shown() && menu0();
     out.sprintTipHidden = !document.querySelector('#touchUI .t-tip').classList.contains('show');
     document.querySelector('#touchGuide .tg-ok').click(); window.__step(2);
     out.closed = !shown(); out.saved = G.profile.settings.touchGuide === 1;
+    const t1 = G.now; window.__step(60); out.startsAfter = G.state !== 'paused' && G.now > t1;
     F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(30); out.secondMatch = shown();
     // fresh profile, but multiplayer: no guide
     G.profile.settings.touchGuide = 0;
@@ -37,6 +44,9 @@ for (const [w, h] of [[915, 412], [640, 360]]) {
   check(`${w}x${h} labels don't overlap`, r.noOverlap, r);
   check(`${w}x${h} can't be hurt while reading`, r.protected && r.stillProtected, r);
   check(`${w}x${h} sprint tip waits`, r.sprintTipHidden, r);
+  check(`${w}x${h} match frozen while the guide shows (clock, bots), no pause menu`, r.held, r);
+  check(`${w}x${h} a tap on the game doesn't start it`, r.tapKeepsHold, r);
+  check(`${w}x${h} match starts after Got it`, r.startsAfter, r);
   check(`${w}x${h} Got it closes and is remembered`, r.closed && r.saved && !r.secondMatch, r);
   if (errors.length) fails.push(`${w}x${h} page errors: ${errors.slice(0, 3).join(' | ')}`);
   await browser.close();

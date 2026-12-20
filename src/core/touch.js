@@ -39,7 +39,10 @@ const BUTTONS = [ // [role, label, class]
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 let portraitQ = null, opts = null, root = null, stick = null, knob = null, tip = null, playing = false, ctxT = 0, lastP = null, tipUntil = 0;
-let guide = null, guideOn = false; // first-match phone guide (Brian picked A, 2026-12-16)
+let guide = null, guideOn = false, guideHeld = false; // first-match phone guide (Brian picked A, 2026-12-16)
+// guideHeld: a solo match is frozen (state 'paused', no pause menu) until Got it (Brian 12-20: the game must not start
+// behind the instructions). Multiplayer can't wait, so there the guide shows over the running match as before.
+export const touchGuideHeld = () => guideHeld;
 const btn = {};
 const ptrs = new Map(); // pointerId -> { role, el, x, y, cx, cy, t0, long }
 const cls = (el, c, on) => { if (el) el.classList.toggle(c, !!on); };
@@ -312,6 +315,7 @@ function autoFire(P, alive) {
 
 export function touchTick() {
   if (!input.touch || !root) return;
+  if (guideHeld) { if (G.state !== 'paused') { guideHeld = false; hideGuide(); } return; } // match left another way (quit): drop the guide
   const live = isLive() && !G.netPaused;
   if (live !== playing) { playing = live; document.body.classList.toggle('t-play', live); if (!live) { releaseAll(); hideQuick(); } }
   if (!live && guideOn) hideGuide(); // left the match (or paused): not marked as seen, so it shows next match
@@ -322,7 +326,7 @@ export function touchTick() {
   const P = G.player, alive = !!(P && P.alive) && !G.spectating && (G.state === 'playing' || G.state === 'deploy');
   if (P && P !== lastP) { // a new match (or respawn): the sprint tip shows for the first few matches on this device
     lastP = P; const s = G.profile.settings;
-    if (G.state === 'deploy' && !s.touchGuide && !(G.mp && G.mp.live)) showGuide();
+    if (G.state === 'deploy' && !s.touchGuide && !(G.mp && G.mp.live)) { showGuide(); G.pausedFrom = G.state; G.state = 'paused'; guideHeld = true; }
     else if (G.state === 'deploy' && (s.touchTipN || 0) < 3) { s.touchTipN = (s.touchTipN || 0) + 1; tipUntil = G.realTime + 8; }
   }
   if (guideOn) { if (P) P.protectUntil = G.now + 1; tipUntil = 0; } // nobody can hurt you while you read
@@ -365,6 +369,7 @@ function hideGuide() { guideOn = false; if (guide) guide.classList.add('hidden')
 function closeGuide() {
   const s = G.profile.settings; s.touchGuide = 1; saveProfile();
   hideGuide();
+  if (guideHeld) { guideHeld = false; if (G.state === 'paused') G.state = G.pausedFrom; } // the match starts now
   if (G.player && G.player.alive) G.player.protectUntil = G.now + 2.2; // a fresh spawn protection after reading
 }
 // Rings and labels follow the real controls, so they line up on every phone size.

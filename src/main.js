@@ -4,7 +4,7 @@ import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
 import { loadProfile, saveProfile, applyQuality, detectQuality, setMapIds } from './core/storage.js';
-import { initTouch, setTouch, wantTouch, touchTick, goFullscreen } from './core/touch.js';
+import { initTouch, setTouch, wantTouch, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
 import { $ } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
 import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js';
@@ -177,6 +177,7 @@ function pause(lockError) {
   showPause(lockError);
 }
 function resume() {
+  if (touchGuideHeld()) return; // the phone guide holds a solo match until Got it
   goFullscreen(); // PH-2: phones only; Android's Back gesture leaves full screen, so Resume asks again
   if (G.netPaused) {
     if (!isLive()) { G.netPaused = false; return; }
