@@ -15,6 +15,9 @@ export function down(action) {
   if (al) for (const c of al) if (input.keys[c]) return true;
   return false;
 }
+// Let go of an action's keys (its binding and aliases). Used at a respawn so a Crouch left on (phones: a toggle held as
+// a key) doesn't carry into the next life (Brian 12-20).
+export function releaseAction(action) { for (const c of [binding(action), ...(ALIASES[action] || [])]) if (c) input.keys[c] = false; }
 export function matches(action, code) { return binding(action) === code || (ALIASES[action] || []).includes(code); }
 export const isLocked = () => document.pointerLockElement === input.canvas;
 export const lookActive = () => isLocked() || input.freeLook || input.touch;

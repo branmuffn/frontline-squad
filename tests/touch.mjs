@@ -151,6 +151,19 @@ await down(4, ...cr); await step(40); await up(4); await step(5);
 check('crouch: hold = prone', await ev(() => window.__frontline.G.player.prone === true));
 await tapAt(cr); await step(40);
 check('crouch: tap stands up from prone', await ev(() => window.__frontline.G.player.prone === false));
+// Brian 12-20: died crouched (and prone), came back crouched. A new life starts standing, and Crouch still works after.
+for (const pose of ['crouch', 'prone']) {
+  if (pose === 'crouch') { await tapAt(cr); await step(10); } else { await down(4, ...cr); await step(40); await up(4); await step(5); }
+  const before = await ev((pose) => window.__frontline.G.player[pose] === true, pose);
+  await ev(() => { const F = window.__frontline, G = F.G, P = G.player; P.protectUntil = 0; F.damage(P, 999, null, { weapon: 'm4', sx: P.x + 5, sz: P.z }); });
+  for (let i = 0; i < 40 && !(await ev(() => { const G = window.__frontline.G; return G.player.alive && G.state === 'playing'; })); i++) { await step(30); await tapAt([457, 200]); }
+  await step(20);
+  const after = await ev(() => { const P = window.__frontline.G.player; return { alive: P.alive, crouch: P.crouch, prone: P.prone, btnOn: document.querySelector('.t-crouch').classList.contains('on') }; });
+  check(`respawn after dying ${pose === 'crouch' ? 'crouched' : 'prone'}: standing, button off`, before && after.alive && !after.crouch && !after.prone && !after.btnOn, { before, after });
+}
+await tapAt(cr); await step(10);
+check('crouch: still toggles on after a respawn', await ev(() => window.__frontline.G.player.crouch === true));
+await tapAt(cr); await step(20);
 await tapAt(await center('.t-jump'), 1);
 check('jump', await ev(() => { const P = window.__frontline.G.player; return !P.grounded || P.vy > 0; }));
 await step(90);

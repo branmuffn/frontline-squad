@@ -13,6 +13,8 @@ t tests/power.mjs
 t tests/persist.mjs
 t tests/touch.mjs
 t tests/touchguide.mjs
+t tests/respawnstance.mjs
+t tests/touchrecoil.mjs
 t tests/phonehosttest.mjs
 t tests/menulayout.mjs
 t tests/mappreview.mjs

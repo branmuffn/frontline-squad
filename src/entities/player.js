@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { withAttachments, PHYS, WEAPONS, GRENADE, STAMINA, loadoutGuns, magZoom } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
-import { input, down, consumeMouse } from '../core/input.js';
+import { input, down, consumeMouse, releaseAction } from '../core/input.js';
 import { aimAssistFactor } from './aimassist.js';
 import { updateDeathCam, endDeathCam } from '../game/killcam.js';
 import { ladderBlocked } from './units.js';
@@ -61,6 +61,7 @@ export function spawnPlayer(x, y, z, yaw) {
     stamina: 1, staminaRestAt: -10, winded: false,
   });
   input.aim = false; P.zoomIdx = 0; // toggle-aim: never spawn scoped
+  releaseAction('crouch'); releaseAction('crouchAlt'); // a new life starts standing (Brian 12-20: died crouched on a phone, came back crouched)
   input.mdx = input.mdy = 0; // spawn looking level: drop any look movement left over from menus or the death cam
   P.weapons = startingWeapons();
   refillAmmo();
@@ -243,9 +244,13 @@ function fireOnce() {
   if (anyHit) G.match.stats.hits++;
   if (hitHead) G.match.stats.headHits++;
   // recoil: part permanent (you pull it down), part recovering
-  const r = w.recoil, rm = (P.adsT > 0.5 ? 0.75 : 1) * (P.prone ? 0.7 : P.crouch ? 0.85 : 1);
-  P.pitch = clamp(P.pitch + r.v * 0.35 * rm, -1.5, 1.5);
-  P.recoilP += r.v * 0.65 * rm;
+  // Phones (Brian 12-20, sniper auto-fire "hard to aim"): a thumb can't pull the gun back down while auto-fire shoots,
+  // so on touch screens all recoil returns to where you aimed by itself, and sniper / marksman kick is halved.
+  // Computers are unchanged (35% stays: you pull it down with the mouse).
+  const tch = !!input.touch, snipe = tch && /sniper|marksman/i.test(w.cls || '');
+  const r = w.recoil, rm = (P.adsT > 0.5 ? 0.75 : 1) * (P.prone ? 0.7 : P.crouch ? 0.85 : 1) * (snipe ? 0.5 : 1), keep = tch ? 0 : 0.35;
+  P.pitch = clamp(P.pitch + r.v * keep * rm, -1.5, 1.5);
+  P.recoilP += r.v * (1 - keep) * rm;
   P.recoilY += (Math.random() * 2 - 1) * r.h * rm + r.drift;
   P.bloom = Math.min(w.spread.bloomMax, P.bloom + w.spread.bloom);
   vmFire(id);
