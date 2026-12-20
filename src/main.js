@@ -49,6 +49,7 @@ import { updateVehicles, vehicleInteract, switchSeat, vehicles, damageVehicle } 
 import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
+import { initOffline } from './ui/offline.js';
 
 let wantResume = false, lastCfg = null;
 
@@ -76,6 +77,7 @@ function boot() {
   initTouch({ onPause: () => pause(false), onChat: () => { if (G.mp && G.mp.live && isLive() && !G.netPaused) chat.toggleQuick((t, team) => net.sendChat(t, team), !!(G.match && G.match.teams)); }, onCycle: () => { const P = G.player; if (G.state === 'playing' && P && P.alive && !P.vehicle) cycleWeapon(1); } });
   initChat();
   initLobby({ showScreen });
+  initOffline();
   net.init({ deploy: (cfg) => deploy(cfg), abort: (msg) => { leaveMpMatch(); openMp(msg); }, pickSpawn: (u) => pickSpawn(u) });
   initMenus({
     onDeploy: deploy, onResume: resume, onFreeLook: () => { input.freeLook = true; resume(); },

@@ -281,3 +281,10 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
   "same Wi-Fi". The host's "Relay: on / off" lobby line (optional in the review) is not built. `tests/secondlook.mjs`.
 - [x] SL-5 Wording: phone death screen "Hold the score at the top for the scoreboard"; Controls slot line "Standard: primary, sidearm,
   knife. Overkill: three guns, knife on 4"; the Multiplayer first screen's bottom button reads "Back" until a room is open. `tests/secondlook.mjs`.
+
+## 2026-12-20 Offline play (Brian: "offline versions"; Frontline solo offline: yes)
+- [x] Installable to the home screen (web/manifest.webmanifest + icons, added by src/ui/offline.js on the real site only).
+- [x] web/sw.js keeps a copy of the game: each start asks the site first (new versions show at once), else the kept
+      copy within 5 s. Multiplayer and /api/ are never touched.
+- [x] Offline strip in the menu under the logo (covers nothing; tap folds it to a thin "📴 Offline" band, remembered;
+      green for 3 s when back). Multiplayer greyed out offline; tapping it opens the strip. Test: tests/offline.mjs.
