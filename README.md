@@ -21,6 +21,7 @@ Desktop browser with a mouse and keyboard (press **Controls** in the main menu f
 - **Multiplayer for up to 12 players (16 with the host's Experimental option),** peer to peer over WebRTC. Invite links, ready-up, in-match chat and votes, host migration, spectating, and join-in-progress.
 - **Bots** with skill levels 1 to 10 that patrol, flank, take cover, throw grenades and play every objective.
 - **Everything is generated in code:** all art, audio and music. The whole game ships as **one self-contained HTML file (about 1.3 MB)** that also works offline.
+- **Play offline:** install it to your phone's home screen (browser menu › Install or Add to Home screen). With no internet, solo matches still work, a small "📴 Offline" strip shows in the menu, and Multiplayer is greyed out. The steps are also on the Controls screen.
 
 ## How it works
 
