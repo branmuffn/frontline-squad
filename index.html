@@ -55,7 +55,7 @@
       <p id="limNone" class="small-note">This mode has no score or time limit.</p>
       <span class="flabel">Health &amp; ammo pickups</span><div id="pickupSel" class="seg small"></div><p class="small-note">Dropped weapons can always be picked up, with their remaining ammo.</p>
       <span class="flabel">Power weapons</span><div id="powerSel" class="seg small"></div></div>
-    <div class="field hidden bot-pop" id="botOpts"><button id="botOptsX" class="pop-x" type="button" aria-label="Close">×</button><span class="flabel">Bot skill <b id="skillVal"></b></span><input id="skillRange" type="range" min="1" max="10" step="1" class="skill-range"><span class="flabel">Bots may</span><div id="botRuleSel" class="chips"></div></div>
+    <div class="field hidden bot-pop" id="botOpts"><button id="botOptsX" class="pop-x" type="button" aria-label="Close">×</button><span class="flabel">Bot skill <b id="skillVal"></b></span><input id="skillRange" aria-label="Bot skill, 1 to 10" type="range" min="1" max="10" step="1" class="skill-range"><span class="flabel">Bots may</span><div id="botRuleSel" class="chips"></div></div>
     <button id="deploy" class="btn-primary deploy" type="button">Deploy</button>
     <p id="bestLine" class="best"></p>
     <nav class="menu-nav">
@@ -164,7 +164,7 @@
       <div id="xhPrev"><div id="xhClone"></div></div>
       <div id="xhRows"></div><div id="xhChk" class="xchk"></div>
       <div class="xcode"><input id="xhCode" type="text" spellcheck="false" aria-label="Crosshair code"><button id="xhCopy" type="button">Copy</button><button id="xhApply" type="button">Use code</button></div>
-      <p id="xhMsg" class="lede small"></p></div>
+      <p id="xhMsg" class="lede small" role="status"></p></div>
   </div>
 </section>
 
@@ -275,11 +275,11 @@
         </div>
         <div class="mp-codebox"><span class="flabel">Room code</span><b id="mpRoomCode">·····</b><button id="mpCopyCode" class="btn-ghost" type="button">Copy</button><button id="mpCopyLink" class="btn-ghost hidden" type="button">Copy invite link</button></div>
       </div>
-      <p id="mpStatus" class="mp-status"></p><p id="mpBuild" class="build-tag"></p>
+      <p id="mpStatus" class="mp-status" role="status"></p><p id="mpBuild" class="build-tag"></p>
       <div class="mp-room">
         <div class="cols">
           <div class="mp-left"><div class="mp-plist"><span class="flabel">Players <i id="mpCount8"></i></span><ul id="mpPlayers" class="mp-players scroll-list"></ul><p id="mpNet" class="warn small hidden"></p></div>
-            <div class="mp-chat"><div id="mpChatLog" class="mp-chatlog scroll-list"></div><input id="mpChatIn" maxlength="120" placeholder="Chat… (Enter sends · /votekick NAME · /yes)" autocomplete="off" spellcheck="false"></div>
+            <div class="mp-chat"><div id="mpChatLog" class="mp-chatlog scroll-list" role="log" aria-label="Chat"></div><input id="mpChatIn" maxlength="120" placeholder="Chat… (Enter sends · /votekick NAME · /yes)" autocomplete="off" spellcheck="false"></div>
             <details class="mp-manual">
         <summary>No room code? Use copy-paste codes (also works offline on a LAN)</summary>
         <div class="cols">
@@ -339,7 +339,7 @@
 <section id="pause" class="screen hidden">
   <div class="panel narrow">
     <h2 id="pauseTitle">Paused</h2>
-    <p id="lockMsg" class="warn hidden">The browser didn’t let the game capture your mouse. Click Resume to try again, or play without mouse lock and the camera will follow your cursor while it’s over the game.</p>
+    <p id="lockMsg" class="warn hidden" role="alert">The browser didn’t let the game capture your mouse. Click Resume to try again, or play without mouse lock and the camera will follow your cursor while it’s over the game.</p>
     <button id="resume" class="btn-primary" type="button">Resume</button>
     <button id="freeLook" class="btn-ghost" type="button">Play without mouse lock</button><button id="relock" class="btn-ghost hidden" type="button">Use mouse lock again</button>
     <button id="redeploy" class="btn-ghost" type="button" title="Respawn at a new spawn point">Redeploy</button>

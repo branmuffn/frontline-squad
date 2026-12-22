@@ -108,6 +108,16 @@ await ev(HELP);
     $('deploy').click(); o.pre = !$('loadout').classList.contains('hidden') && document.querySelectorAll('#loRow button').length > 3; $('loadoutBack').click(); $('openStreaks').click(); o.st = document.querySelectorAll('.streak-card').length > 5; $('streaksDone').click(); play(); o.state = F.G.state; key('Escape', document.body); leave(); return o; }).catch((e) => ({ threw: e.message }));
   check('DR-E18 unknown gear, attachments, slot mode and lists fall back; the rest of the profile is kept; Deploy works', eq(s.gear, ['frag', 'claymore', 'standard', 'none', { m4: ['optic'] }, 'scarh']) && s.slots === 'classic' && eq(s.picks, ['uav', 'mortar', 'sentry']) && eq(s.rack, []) && s.xp === 1234 && s.kept === r.before && s.pre && s.st && s.state === 'playing' && errors.length === n, [s, errors.slice(n, n + 2)]);
 }
+{ // DR-E22: names and announcements for screen readers
+  const r = await ev(() => { const o = {}, l = (s) => [...document.querySelectorAll(s)].map((b) => b.getAttribute('aria-label') || ''), uniq = (a) => a.length > 3 && a.every(Boolean) && new Set(a).size === a.length;
+    o.skill = $('skillRange').getAttribute('aria-label'); o.live = ['mpStatus', 'xhMsg', 'mpChatLog', 'lockMsg'].map((i) => $(i).getAttribute('role'));
+    $('openStreaks').click(); o.streaks = uniq(l('#streakCards button')); $('streaksDone').click();
+    $('openSettings').click(); q('#setTabs [data-tab=keys]').click(); const b = q('#binds [data-a=forward]'); o.binds = uniq(l('#binds button')); o.fwd = [b.getAttribute('aria-label')]; b.click(); o.fwd.push(b.getAttribute('aria-label')); $('settingsDone').click();
+    window.__NET_OPTS = { nobroker: true }; F.openMp(); $('mpHost').click(); const g = $('mpChatLog'), say = (t) => { $('mpChatIn').value = t; enter($('mpChatIn')); }; say('one'); const first = g.lastElementChild; say('two'); o.log = [first.isConnected, first.textContent, g.lastElementChild.textContent];
+    for (let i = 0; i < 45; i++) say('m' + i); o.len = [g.children.length, g.lastElementChild.textContent]; $('mpBack').click(); $('mpBack').click(); F.openMp(); $('mpHost').click(); o.fresh = /m44/.test(g.textContent); $('mpBack').click(); $('mpBack').click(); return o; });
+  check('DR-E22 bot skill, killstreak and key buttons have names of their own', !!r.skill && r.streaks && r.binds && eq(r.fwd, ['Move forward: W', 'Move forward: press a key']), r);
+  check('DR-E22 status lines are announced; the lobby chat adds only the new line, keeps 40 and starts empty in a new room', eq(r.live, ['status', 'status', 'log', 'alert']) && r.log[0] && / one$/.test(r.log[1]) && / two$/.test(r.log[2]) && r.len[0] === 40 && / m44$/.test(r.len[1]) && !r.fresh, r);
+}
 { // DR-E19: an invite link in a browser with a saved name, without one, and with site data blocked
   const html = fs.readFileSync(new URL('../dist-standalone/frontline_solo_ops.html', import.meta.url), 'utf8');
   await page.addInitScript('window.__NET_OPTS = { nobroker: true };');

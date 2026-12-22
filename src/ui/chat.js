@@ -12,7 +12,8 @@ export function add(name, msg, kind = '', team = false) {
 }
 const line = (l) => l.name ? `<div class="cl ${l.kind}">${l.team ? '<i>[Team]</i> ' : ''}<b>${esc(l.name)}</b> ${esc(l.msg)}</div>` : `<div class="cl sys">${esc(l.msg)}</div>`;
 function render(fresh) {
-  const lg = el('mpChatLog'); if (lg) { lg.innerHTML = lines.slice(-40).map(line).join(''); lg.scrollTop = lg.scrollHeight; }
+  // DR-E22: only the new line is added, so a screen reader reads that one and not the whole log again
+  const lg = el('mpChatLog'); if (lg) { if (fresh) { lg.insertAdjacentHTML('beforeend', line(lines[lines.length - 1])); while (lg.children.length > 40) lg.firstElementChild.remove(); } else lg.innerHTML = ''; lg.scrollTop = lg.scrollHeight; }
   const h = el('chatlog'); if (!h) return;
   h.innerHTML = lines.slice(-6).map(line).join('');
   if (fresh) { h.classList.add('fresh'); clearTimeout(fade); fade = setTimeout(() => h.classList.remove('fresh'), 9000); }

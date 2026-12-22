@@ -259,7 +259,7 @@ export const streakHow = (s) => hud.howText(s.how);
 const refreshStreaks = keepFocus(() => {
   const st = G.profile.streaks, picks = st.picks;
   $('streakCards').innerHTML = `<p class="small-note">Pick three (${picks.length}/3). Kill counts are yours to tune; in multiplayer the host's counts apply to everyone.</p>` + [...STREAKS].sort((a, b) => (st.kills[a.id] ?? a.kills) - (st.kills[b.id] ?? b.kills)).map((s) => { const on = picks.includes(s.id), k = st.kills[s.id] ?? s.kills;
-    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" aria-pressed="${on}" data-p="${s.id}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
+    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills: ${esc(s.name)}">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills: ${esc(s.name)}">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" aria-pressed="${on}" data-p="${s.id}" aria-label="${on ? 'Equipped' : 'Equip'}: ${esc(s.name)}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
   $('streakCards').querySelectorAll('.sk-step').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.k, def = STREAKS.find((s) => s.id === id); st.kills[id] = Math.max(2, Math.min(30, (st.kills[id] ?? def.kills) + Number(b.dataset.d))); saveProfile(); refreshStreaks(); }));
   $('streakCards').querySelectorAll('.sk-pick').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.p, i = picks.indexOf(id); if (i >= 0) { if (picks.length > 1) picks.splice(i, 1); } else { if (picks.length >= 3) picks.shift(); picks.push(id); } saveProfile(); refreshStreaks(); }));
   $('streakRules').innerHTML = STREAK_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
@@ -362,9 +362,9 @@ const refreshSettings = keepFocus(() => {
   refreshXh();
   $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" aria-pressed="${s.crosshair === c}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
   $('crossSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { s.crosshair = bt.dataset.v; cb.onSetting('crosshair'); saveProfile(); refreshSettings(); }));
-  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
+  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}" aria-label="${esc(KEY_LABELS[a])}: ${esc(codeName(s.keys[a]))}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
   $('binds').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
-    bt.textContent = 'Press a key…'; bt.classList.add('listening');
+    bt.textContent = 'Press a key…'; bt.setAttribute('aria-label', KEY_LABELS[bt.dataset.a] + ': press a key'); bt.classList.add('listening');
     input.capture = (code) => {
       input.capture = null;
       if (code !== 'Escape') {
