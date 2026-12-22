@@ -444,3 +444,10 @@ Numbers as in his list of 25. Tests: `tests/choices.mjs` (one player, bots) and 
 - [x] 23A Esc goes back in the menus.
 - [x] 24B A draw plays only the draw sound.
 Kept as they are: 10, 12, 17, 22, 25. Waiting for mockups: 1 to 7 and 26.
+
+## From Brian's phone, 2026-12-22 (Infection, Search & Destroy, offline)
+- [x] Infection: the infected bots follow the bot skill (`INFECTED` in config.js: speed, sensing, sight, rest, wind-up, reach, damage, health) and survivor bots hold their own. `tests/infection.mjs`.
+- [x] Search & Destroy: one bot has the bomb job (plant or defuse) and keeps at it with an enemy in sight. `tests/sndplant.mjs`.
+- [x] A match counts as soon as it is over, also when the app is put away during the last replay. `tests/offlinefull.mjs progress`.
+- [x] The browser tab and the installed app no longer undo each other's XP and Career. `tests/storage.mjs`, `tests/offlinefull.mjs progress`.
+- [x] Offline in full: every page, mode, map, gun, killstreak, the editor, fonts and pictures work after one visit; nothing was missing from the offline copy. `tests/offlinefull.mjs pages` and `maps`.

@@ -19,6 +19,9 @@ t tests/review-session.mjs 2
 t tests/review-session.mjs 3
 t tests/review-session.mjs 4
 t tests/choices.mjs
+t tests/infection.mjs
+t tests/sndplant.mjs
+t tests/storage.mjs
 t tests/review-messages.mjs
 t tests/review-menus.mjs
 t tests/review-perf.mjs

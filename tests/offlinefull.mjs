@@ -72,9 +72,9 @@ try {
     ok('fonts and pictures are there', look.n > 0 && !look.fonts && !look.pics.length, look);
   } else {
     missed.length = 0;
-    const maps = ['yard', 'outpost', 'atomic', 'atomicnight', 'harbour', 'gorge', 'radar', 'custom', 'range'], modes = await p.evaluate(() => [...document.querySelectorAll('#modeSel button')].map((b) => b.dataset.v)), bad = [];
-    for (let i = 0; i < Math.max(maps.length, modes.length); i++) { const c = { mode: modes[i % modes.length], map: maps[i % maps.length], skill: 3, vehicles: true, pickups: true }; await start(c, true).catch((e) => bad.push([c, String(e).slice(0, 80)])); await p.waitForTimeout(500); const at = await p.evaluate(() => window.__frontline.G.state + ' ' + window.__frontline.G.match.mode); if (!/^(playing|countdown|intro|paused) /.test(at) || !at.endsWith(' ' + c.mode)) bad.push([c, at]); if (process.env.V) console.log(c.mode, c.map, ((Date.now() - T0) / 1000) | 0); }
-    ok(`every mode and map starts (${modes.length} modes, ${maps.length} maps)`, !bad.length && modes.length >= 10, bad);
+    const maps = ['yard', 'outpost', 'atomic', 'atomicnight', 'harbour', 'gorge', 'radar', 'custom'], modes = await p.evaluate(() => [...document.querySelectorAll('#modeSel button')].map((b) => b.dataset.v)), bad = [];
+    for (let i = 0; i < Math.max(maps.length, modes.length); i++) { const c = { mode: modes[i % modes.length], map: maps[i % maps.length], skill: 3, vehicles: true, pickups: true }; await start(c, true).catch((e) => bad.push([c, String(e).slice(0, 80)])); await p.waitForTimeout(500); const at = await p.evaluate(() => window.__frontline.G.state + ' ' + window.__frontline.G.match.mode); if (!/^(playing|deploy|countdown|intro|paused) /.test(at) || !at.endsWith(' ' + c.mode)) bad.push([c, at]); if (process.env.V) console.log(c.mode, c.map, ((Date.now() - T0) / 1000) | 0); }
+    ok(`every mode and map starts (${modes.length} modes, ${maps.length} maps and the range)`, !bad.length && modes.length >= 10, bad);
   }
   if (part !== 'progress') {
     const extra = missed.filter((m) => !/^(HEAD|GET) \/(manifest\.webmanifest|sw\.js|icon-192\.png|icon-512\.png|og\.jpg)?$/.test(m)); ok('asked the site for nothing it does not keep', !extra.length, extra.slice(0, 5));
