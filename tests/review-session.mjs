@@ -71,6 +71,17 @@ T1.C1 = async () => {
   check('C1: back while the match still runs: in the match, not the lobby', a2.live && a2.state === 'playing' && a2.scr === '' && !/ended while/.test(a2.status), a2);
 };
 
+// C2: ANNA, first in line, leaves (goes back to the lobby; closes the page). BEN must know he is next, and take over.
+T1.C2 = async () => {
+  const order = () => ev(B, () => (window.__frontline.net.session.succ || {}).order);
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]); const o0 = await order();
+  await ev(A, () => window.__frontline.net.clientQuit()); await sleep(80); const o1 = await order();
+  check('C2: a player who went back to the lobby is out of the take-over line', String(o0) === 'ANNA,BEN' && String(o1) === 'BEN', [o0, o1]);
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]);
+  await ev(A, () => window.__frontline.net.leave()); await sleep(80); await ev(H, () => window.__frontline.net.leave()); await sleep(80); const b = await me(B);
+  check('C2: the next player takes over when the first in line had already left', b.role === 'host' && b.live && b.state === 'playing', b);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

@@ -118,6 +118,7 @@ function dropRemote(r, why) {
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
   bcast({ t: 'lobby', p: players(), cfg: S.cfg });
+  sendSuccession(); // DR-C2: someone who left can't be the one who takes over
   refreshUi();
   // Brian (2026-11-19): everyone else left mid-match, so end it now instead of playing on alone (bots don't count)
   if (r.hello && S.host && S.live && G.match && !G.match.ended && !S.remotes.some((o) => o.hello && !o.spec)) {
@@ -322,7 +323,7 @@ export function lookFor(team, slot, mode, skin) {
 const nextCode = (c) => { c = c || 'ROOMX'; const i = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.indexOf(c[4]); return c.slice(0, 4) + (i < 0 ? 'A' : 'BCDEFGHJKLMNPQRSTUVWXYZA'[i]); };
 function sendSuccession() {
   if (!S.host || !S.live || !S.code) return;
-  const order = succOrder(S.remotes.filter((r) => r.hello && !r.spec)); // MP-2: computers first, phones only if no computer is left
+  const order = succOrder(S.remotes.filter((r) => r.hello && !r.spec && r.unit)); // MP-2: computers first, phones only if no computer is left. DR-C2: only people in the match
   bcast({ t: 'succ', code: nextCode(S.code), cur: S.code, order, cfg: S.liveCfg }); // cur: the room to try first (MP-1)
 }
 // everyone's kills/deaths, taken before a rejoin attempt clears the other players off the map (MP-1)
@@ -540,7 +541,7 @@ function hostMsg(r, m) {
       for (const o of S.remotes) if (o !== r && o.hello && (!team || (o.unit && o.unit.team === u.team))) o.link.send({ t: 'chat', n: r.name, m: msg, tm: u ? u.team : 0, tt: team ? 1 : 0 });
       return;
     }
-    case 'quit': if (u) { removeRemoteUnit(r); hud.notice(`${r.name} left the match`); } else if (r.spec) r.out = true; return;
+    case 'quit': if (u) { removeRemoteUnit(r); sendSuccession(); hud.notice(`${r.name} left the match`); } else if (r.spec) r.out = true; return;
     case 'need': resendStart(r); return;
     case 'go': r.go = true; return; // the joiner confirms it got its start
   }
