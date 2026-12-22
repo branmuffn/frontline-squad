@@ -298,8 +298,8 @@ function newChopper(owner, key) {
   streakState.choppers.push(c); return c;
 }
 function callChopper(owner) { const c = newChopper(owner); const b = G.world.bounds; c.cx = (b.minX + b.maxX) / 2; c.cz = (b.minZ + b.maxZ) / 2; c.R = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) * 0.3; c.ang = Math.atan2(owner.z - c.cz, owner.x - c.cx); }
-// PF-3: the hull, rotor, tail, gun and canopy use the vehicles' shared models (left alone); the rotor disc and shadow are its own
-const freeChopper = (c) => { disposeObject(c.m.root); disposeObject(c.m.blob); };
+// PF-3: the hull, rotor, tail, gun and canopy use the vehicles' shared models (left alone); the rotor disc is its own
+const freeChopper = (c) => { disposeObject(c.m.root); };
 function chopperDown(c, boom) {
   const i = streakState.choppers.indexOf(c); if (i >= 0) streakState.choppers.splice(i, 1);
   freeChopper(c);

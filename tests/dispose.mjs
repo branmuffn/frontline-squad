@@ -52,7 +52,7 @@ has('game/objectives.js', /function clearBomb\(\) \{ if \(bomb && bomb\.mesh\) d
 has('game/objectives.js', /function disposeZones\(list\) \{ for \(const z of list\) disposeObject\(z\.g\);/, 'zones use the same helper');
 has('entities/streaks.js', /function explodeSentry\(s\) \{ disposeObject\(s\.mesh\);/, 'a sentry is disposed when it goes');
 has('entities/streaks.js', /for \(const s of streakState\.sentries\) disposeObject\(s\.mesh\);/, 'sentries are disposed on a rematch');
-has('entities/streaks.js', /const freeChopper = \(c\) => \{ disposeObject\(c\.m\.root\); disposeObject\(c\.m\.blob\); \};/, 'a chopper frees its own parts');
+has('entities/streaks.js', /const freeChopper = \(c\) => \{ disposeObject\(c\.m\.root\); \};/, 'a chopper frees its own parts');
 check('choppers use freeChopper when downed and on a rematch', (src('entities/streaks.js').match(/freeChopper\(c\)/g) || []).length >= 2 && !/G\.scene\.remove\(c\.m\.root\)/.test(src('entities/streaks.js')), 'streaks.js');
 has('entities/gear.js', /claymores\.splice\(i, 1\); disposeObject\(c\.mesh\);\n/, 'a claymore is disposed when it goes');
 has('entities/gear.js', /for \(const c of claymores\) disposeObject\(c\.mesh\);/, 'claymores are disposed on a rematch');

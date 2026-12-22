@@ -350,8 +350,7 @@ function makeKestrelMesh() {
   const rotor = new THREE.Group(), tail = new THREE.Group(); body.add(rotor); body.add(tail);
   const blades = new THREE.Group(), disc = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 })); disc.visible = false;
   const turret = new THREE.Group(), gun = new THREE.Group(); turret.add(gun); body.add(turret); turret.visible = false;
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })); blob.position.y = 0.02;
-  G.scene.add(root); return { root, body, wheels: [], turret, gun, hull, rotor, blades, disc, tail, blob };
+  G.scene.add(root); return { root, body, wheels: [], turret, gun, hull, rotor, blades, disc, tail };
 }
 export function makeHeliMesh() {
   if (!jeepGeo) buildModels();
@@ -367,10 +366,8 @@ export function makeHeliMesh() {
   tail.add(new THREE.Mesh(heliGeo.tail, vMat));
   const GP = HELI.gunPivot, turret = new THREE.Group(); turret.position.set(GP.x, GP.y, GP.z); body.add(turret);
   const gun = new THREE.Group(); turret.add(gun); const mg = new THREE.Mesh(mgGeo, vMat); mg.scale.setScalar(0.85); gun.add(mg);
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(3, 5.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  blob.position.y = 0.02;
   G.scene.add(root);
-  return { root, body, wheels: [], turret, gun, hull, rotor, blades, disc, tail, blob };
+  return { root, body, wheels: [], turret, gun, hull, rotor, blades, disc, tail };
 }
 let heliGeo = null, glassM = null;
 const glassMat = () => glassM || (glassM = shared(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x86a8b6).convertSRGBToLinear(), transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, depthWrite: false })));
