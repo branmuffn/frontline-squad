@@ -16,11 +16,11 @@ import { keepFocus, markSel } from '../ui/focus.js';
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
 const MP_COUNTS = { ffa: [0, 1, 2, 3, 5, 7, 9], tdm: [0, 2, 3, 4, 5, 6], ctf: [0, 2, 3, 4, 5, 6], dom: [0, 2, 3, 4, 5, 6], koth: [0, 2, 3, 4, 5, 6], snd: [0, 2, 3, 4, 5], gungame: [0, 1, 2, 3, 5, 7, 9], infection: [0, 3, 5, 7, 9, 11] };
-let saved = null, show = null;
+let saved = null, show = null, known = false; // known: this device has a saved name
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function load() {
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; }
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; known = !!localStorage.getItem(KEY); } catch { saved = {}; }
   saved.name = saved.name || 'PLAYER' + Math.floor(Math.random() * 90 + 10);
   saved.cfg = Object.assign({ mode: 'survival', map: 'yard', difficulty: 'normal', count: 5, sameTeam: false }, saved.cfg || {});
   if (!(saved.cfg.skill >= 1 && saved.cfg.skill <= 10)) saved.cfg.skill = skillFor(saved.cfg.difficulty);
@@ -210,7 +210,7 @@ export function initLobby(cb) {
   $('mpCopyLink').addEventListener('click', (e) => copy(location.href.split('#')[0] + '#join=' + $('mpRoomCode').textContent.trim(), e.target));
   $('mpCopyLink').classList.toggle('hidden', !/^https?:/.test(location.protocol));
   const jm = /#join=([A-Z0-9]{5})/i.exec(location.hash);
-  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (localStorage.getItem(KEY)) $('mpJoin').click(); else status('Type your name, then press Join.', 'ok'); }, 300);
+  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (known) $('mpJoin').click(); /* DR-E19: not read here, site data may be blocked */ else status('Type your name, then press Join.', 'ok'); }, 300);
   load();
   net.setUi({
     status,

@@ -108,6 +108,20 @@ await ev(HELP);
     $('deploy').click(); o.pre = !$('loadout').classList.contains('hidden') && document.querySelectorAll('#loRow button').length > 3; $('loadoutBack').click(); $('openStreaks').click(); o.st = document.querySelectorAll('.streak-card').length > 5; $('streaksDone').click(); play(); o.state = F.G.state; key('Escape', document.body); leave(); return o; }).catch((e) => ({ threw: e.message }));
   check('DR-E18 unknown gear, attachments, slot mode and lists fall back; the rest of the profile is kept; Deploy works', eq(s.gear, ['frag', 'claymore', 'standard', 'none', { m4: ['optic'] }, 'scarh']) && s.slots === 'classic' && eq(s.picks, ['uav', 'mortar', 'sentry']) && eq(s.rack, []) && s.xp === 1234 && s.kept === r.before && s.pre && s.st && s.state === 'playing' && errors.length === n, [s, errors.slice(n, n + 2)]);
 }
+{ // DR-E19: an invite link in a browser with a saved name, without one, and with site data blocked
+  const html = fs.readFileSync(new URL('../dist-standalone/frontline_solo_ops.html', import.meta.url), 'utf8');
+  await page.addInitScript('window.__NET_OPTS = { nobroker: true };');
+  await page.route(/game\.local\/#join/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await page.route('http://game.local/empty', (r) => r.fulfill({ contentType: 'text/html', body: '<p>empty</p>' })); // leave the page first, or only the # part would change
+  for (const [who, name] of [['saved name', true], ['first visit', false], ['site data blocked', false]]) {
+    if (who === 'site data blocked') await page.addInitScript("Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });");
+    else await ev((v) => { if (v) localStorage.setItem('frontline_mp_v1', '{"name":"ANNA"}'); else localStorage.removeItem('frontline_mp_v1'); }, name);
+    const n = errors.length; await page.goto('http://game.local/empty'); await page.goto('http://game.local/#join=ABCDE'); await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 }); await page.waitForTimeout(700);
+    const r = await ev(() => [document.getElementById('mpCode').value, document.getElementById('mpStatus').textContent, document.getElementById('mp').classList.contains('hidden')]);
+    check(`DR-E19 invite link, ${who}: ${name ? 'joins by itself' : 'asks for a name'}`, r[0] === 'ABCDE' && !r[2] && (name ? r[1] !== '' && !/Type your name/.test(r[1]) : r[1] === 'Type your name, then press Join.') && (name || errors.length === n), [r, errors.slice(n)]);
+    if (name) errors.length = n; // this join has no room to find
+  }
+}
 //--next
 //--phone
 { // a phone, 915x412
