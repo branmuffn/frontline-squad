@@ -81,6 +81,37 @@ await page.evaluate(() => {
   check('DR-F8 a marker still up at a rematch is freed (and not before)', r.upKept && r.rematch[0] === 1 && r.rematch[1] === 1, r);
 }
 
+// ---- DR-F9: only live particles are sent to the graphics chip, and what it holds is always what the game has
+{
+  const r = await page.evaluate(() => {
+    const F = window.__frontline, G = F.G, R = G.renderer, gl = R.getContext(), chip = new Map(), o = { bad: 0, frames: 0, most: 0 }; let sent = 0;
+    // chip: the bytes each vertex buffer holds, followed by watching every upload
+    const bd = gl.bufferData, bs = gl.bufferSubData, sys = []; G.scene.traverse((q) => { if (q.isPoints && q.geometry.attributes.pcolor) sys.push(q); });
+    const lists = (q) => Object.values(q.geometry.attributes).map((a) => a.array), mine = new Set(sys.flatMap((q) => lists(q).map((a) => a.buffer)));
+    gl.bufferData = function (t, d) { if (d && mine.has(d.buffer)) { chip.set(d.buffer, new Uint8Array(d.buffer.slice(0))); } return bd.apply(gl, arguments); };
+    gl.bufferSubData = function (t, at, d, from, n) { if (mine.has(d.buffer)) { const p = n === undefined ? d : d.subarray(from, from + n); sent += p.byteLength; chip.get(d.buffer).set(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), at); } return bs.apply(gl, arguments); };
+    for (const q of sys) q.geometry.dispose(); // start from fresh buffers, so every upload is seen
+    const live = () => sys.map((q) => q.geometry.drawRange.count);
+    const draw = () => {
+      sent = 0; window.__real(() => R.render(G.scene, G.camera)); o.frames++;
+      for (const q of sys) { const n = q.geometry.drawRange.count; o.most = Math.max(o.most, n); for (const k in q.geometry.attributes) { const a = q.geometry.attributes[k], c = chip.get(a.array.buffer), b = new Uint8Array(a.array.buffer, 0, n * a.itemSize * 4); for (let i = 0; i < b.length; i++) if (!c || c[i] !== b[i]) { o.bad++; break; } } }
+      return sent;
+    };
+    const boom = () => { const P = G.player; P.health = 1e9; F.throwGrenade(P, P.x, P.y + 1.5, P.z, 0, 0, 0, 0.05); };
+    const quiet = () => { for (let i = 0; i < 400 && live().some(Boolean); i++) window.__step(1, 50); };
+    F.deploy({ mode: 'ffa', map: 'yard', skill: 1, count: 0 }); window.__step(80, 50); quiet();
+    draw(); window.__step(1); o.idle = draw(); window.__step(1); o.idle2 = draw();
+    const run = (every) => { boom(); let began = 0, over = 0, top = [0, 0]; for (let i = 0; i < 160; i++) { window.__step(1, 25); top = live().map((n, q) => Math.max(n, top[q])); if (i % every === 0) { const n = draw(), l = top[0] + top[1]; top = [0, 0]; began = Math.max(began, l); if (n > l * 32) over++; } } quiet(); draw(); return [began, over]; };
+    o.first = run(4); o.again = run(3); window.__pick('partSel', 0); o.reduced = run(7); window.__pick('partSel', 1); boom(); for (let i = 0; i < 6; i++) window.__step(1, 25); draw();
+    F.deploy({ mode: 'ffa', map: 'yard', skill: 1, count: 0 }); window.__step(1); o.cleared = live(); draw(); o.lastRun = run(5); // particles cut off by a new match
+    // (a point is 8 numbers of 4 bytes; every: draw only each 3rd to 7th update, like a capped frame rate)
+    gl.bufferData = bd; gl.bufferSubData = bs; return o;
+  });
+  check('DR-F9 no particles, nothing sent', r.idle === 0 && r.idle2 === 0, r);
+  check('DR-F9 every drawn particle is right on the graphics chip (start, end, again, Reduced, new match)', r.bad === 0 && r.most > 20, r);
+  check('DR-F9 never more sent than the live ones', [r.first, r.again, r.reduced, r.lastRun].every(([n, over]) => n > 20 && over === 0), r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK review-perf');
 process.exitCode = fails.length ? 1 : 0;

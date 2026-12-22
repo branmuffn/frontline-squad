@@ -61,7 +61,8 @@ class Particles {
       this.alp[i] = this.a0[i] * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9);
     }
     this.geo.setDrawRange(0, this.n);
-    for (const k of ['position', 'pcolor', 'size', 'alpha']) this.geo.attributes[k].needsUpdate = true;
+    // DR-F9: send only the live particles to the graphics chip (nothing at all when there are none), not all four full lists
+    if (this.n) for (const k of ['position', 'pcolor', 'size', 'alpha']) { const a = this.geo.attributes[k]; a.updateRange.count = this.n * a.itemSize; a.needsUpdate = true; }
   }
   clear() { this.n = 0; this.geo.setDrawRange(0, 0); }
 }
