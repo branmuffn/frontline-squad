@@ -272,6 +272,7 @@ export function refillPlayer() { const P = G.player; for (const id of P.weapons)
 export function openCrate(P) {
   const c = streakState.crates.find((q) => q.landed && q.owner === P && Math.hypot(q.x - P.x, q.z - P.z) < 2.3 && Math.abs(q.y - P.y) < 1.6);
   if (!c) return false;
+  play('pickup'); // DR-F10: it asked for a sound that doesn't exist, and a joiner had none
   if (joiner()) { G.mp.send({ t: 'open', k: c.key }); removeCrateLocal(c); return true; }
   crateReward(P); removeCrate(c); return true;
 }

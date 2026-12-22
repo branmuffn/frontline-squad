@@ -139,6 +139,20 @@ await T('DR-A16 a care package never gives a reward you already hold', () => {
   return got;
 }, (r) => r.length === 6 && !r.includes('nothing') && ['refill', 'sentry', 'air', 'uav'].every((x) => r.includes(x)));
 
+// F10: opening your own care package asked for a sound that audio.js doesn't have
+await T('DR-F10 opening a care package makes a sound', () => {
+  const F = window.__frontline, st = F.streakState, P = K.go({ mode: 'sandbox', count: 0 }), real = Math.random; let n = 0;
+  F.G.profile.settings.volume = 0.6; let pr = (window.AudioContext || window.webkitAudioContext).prototype; while (!Object.prototype.hasOwnProperty.call(pr, 'createOscillator')) pr = Object.getPrototypeOf(pr);
+  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); K.put(P, st.crates[0]);
+  const make = pr.createOscillator; pr.createOscillator = function (...a) { n++; return make.apply(this, a); }; Math.random = () => 0; try { K.key('KeyE'); } finally { Math.random = real; pr.createOscillator = make; }
+  return { opened: !st.crates.length, tones: n };
+}, (r) => r.opened && r.tones >= 2);
+{ // and every sound the code asks for by name exists
+  const src = path.join(HERE, '../src'), js = fs.readdirSync(src, { recursive: true }).filter((f) => String(f).endsWith('.js')).map((f) => fs.readFileSync(path.join(src, String(f)), 'utf8'));
+  const a = fs.readFileSync(path.join(src, 'engine/audio.js'), 'utf8'), miss = [...new Set(js.flatMap((s) => [...s.matchAll(/\bplay\('(\w+)'/g)].map((m) => m[1])))].filter((k) => !new RegExp(`^\\s+${k}: \\(`, 'm').test(a) && !new RegExp(`\\b${k}: \\(d`).test(a));
+  if (!only) check('DR-F10 no sound name without a sound', !miss.length, miss);
+}
+
 // ---- end solo
 await browser.close();
 
