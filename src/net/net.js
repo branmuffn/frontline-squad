@@ -16,7 +16,7 @@ import { toggleDoor } from '../world/doors.js';
 import { tracer, enemyFlash } from '../engine/fx.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
-import { awardKill } from '../game/progression.js';
+import { award, awardKill } from '../game/progression.js';
 import { pickSpawn, endMatch, tellPower } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
@@ -113,7 +113,7 @@ function addLink(L) {
 function dropRemote(r, why) {
   const i = S.remotes.indexOf(r); if (i < 0) return;
   S.remotes.splice(i, 1); clearInterval(r.pingT);
-  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, gg: r.unit.gg, out: !r.unit.alive && r.unit.respawnAt > 1e8 ? G.match.hook.roundNo() : 0 }; // MP-14: no score kept on a kick
+  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, assists: r.unit.assists, gg: r.unit.gg, out: !r.unit.alive && r.unit.respawnAt > 1e8 ? G.match.hook.roundNo() : 0 }; // MP-14: no score kept on a kick
   if (r.unit) removeRemoteUnit(r);
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
@@ -331,7 +331,7 @@ function sendSuccession() {
 }
 // everyone's kills/deaths, taken before a rejoin attempt clears the other players off the map (MP-1)
 function scoreSnap() {
-  const s = {}; for (const u of G.units) if (u.isPlayer || u.human) s[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team, gg: u.gg };
+  const s = {}; for (const u of G.units) if (u.isPlayer || u.human) s[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team, assists: u.assists, gg: u.gg };
   return s;
 }
 function migrate(saved) {
@@ -349,7 +349,7 @@ function migrate(saved) {
     S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
     const mine = keep.scores[me];
     S.cb.deploy(mine && mine.team < 2 ? { ...cfg, hostTeam: mine.team } : cfg); // DR-C4: the new host stays on their side (only this deploy: not in S.liveCfg)
-    const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; if (cfg.mode === 'gungame' && mine.gg) { P.gg = mine.gg; giveWeapons(G.match.hook.weapons(P)); } } // DR-C7: their Gun Game tier too
+    const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; P.assists = mine.assists || 0; if (cfg.mode === 'gungame' && mine.gg) { P.gg = mine.gg; giveWeapons(G.match.hook.weapons(P)); } } // DR-C7: their Gun Game tier too
     G.match.time = keep.time; if (keep.ts) G.match.teamScores = keep.ts; G.state = 'playing';
     chat.add('', 'You are now the host. Others are reconnecting…', 'sys');
     if (cap !== null) chat.add('', `Phone host: bots set to ${cap}${G.match.teams ? ' a side' : ''} to keep it smooth.`, 'sys');
@@ -372,7 +372,7 @@ function lateJoin(r) {
   const back = S.dropped[r.name];
   if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = back && back.team === 1 ? 1 : 0; /* DR-C8: a reconnect is no cure */ else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
   const [u] = makeRemoteUnits(mode, [r]);
-  if (back) { u.kills = back.kills; u.deaths = back.deaths; u.gg = back.gg || 0; delete S.dropped[r.name]; }
+  if (back) { u.kills = back.kills; u.deaths = back.deaths; u.assists = back.assists || 0; u.gg = back.gg || 0; delete S.dropped[r.name]; }
   if (mode === 'infection' && r.team === 1) restyleSoldier(u.soldier, 'infected', u.look.accent);
   spawnRemote(u, S.cb.pickSpawn(u), false);
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
@@ -461,7 +461,7 @@ export function hostEnded(reason) {
   if (!S.host || !S.live) return;
   if (S.lastKill) S.onKill(...S.lastKill); // DR-C6: the kill that ends the match goes out before the end, and the end carries the final kills and deaths
   const f = G.match && G.match.finalEvent;
-  bcast({ t: 'end', reason, m: matchFields(), sc: G.units.map((u) => [u.id, u.kills, u.deaths]), fk: f && f.killer && f.victim ? { k: f.killer.id, v: f.victim.id, t: r3(f.at), w: f.weapon, h: f.headshot ? 1 : 0, l: f.label || '' } : null });
+  bcast({ t: 'end', reason, m: matchFields(), sc: G.units.map((u) => [u.id, u.kills, u.deaths]), as: assistList(), fk: f && f.killer && f.victim ? { k: f.killer.id, v: f.victim.id, t: r3(f.at), w: f.weapon, h: f.headshot ? 1 : 0, l: f.label || '' } : null });
   S.live = false;
 }
 export function hostAbort(warm) { if (S.host && S.live) { bcast({ t: 'abort', w: warm ? 1 : 0 }); S.live = false; for (const r of S.remotes) if (r.unit) removeRemoteUnit(r); } }
@@ -636,7 +636,7 @@ function clientMsg(m) {
   switch (m.t) {
     case 'sn': onSnap(m); break;
     case 'ro': syncRoster(m.u); break;
-    case 'pg': for (const [id, ms] of m.p) { const u = id === S.uid ? G.player : S.proxies.get(id); if (u) u.ping = ms; } if (G.player) G.player.ping = Math.round(S.rtt * 1000); break;
+    case 'pg': for (const [id, ms] of m.p) { const u = id === S.uid ? G.player : S.proxies.get(id); if (u) u.ping = ms; } if (G.player) G.player.ping = Math.round(S.rtt * 1000); netAssists(m.as); break;
     case 'spawn': clientSpawn(m); break;
     case 'kill': onKillEv(m); break;
     case 'hurt': {
@@ -667,6 +667,7 @@ function clientMsg(m) {
     case 'end': {
       applyMatch(m.m);
       for (const [id, k, d] of m.sc || []) { const u = unitById(id); if (u) { u.kills = k; u.deaths = d; } } // DR-C6
+      netAssists(m.as);
       S.live = false;
       const f = m.fk, k = f && unitById(f.k), v = f && unitById(f.v);
       G.match.finalEvent = k && v ? { killer: k, victim: v, at: f.t, weapon: f.w, headshot: !!f.h, label: f.l || '' } : null;
@@ -678,7 +679,7 @@ function clientStart(m) {
   S.reconnecting = false; S.hostPaused = false; S.liveCtx = null; // back in a match (MP-1)
   if (S.link) S.link.send({ t: 'go' });
   if (S.live && m.uid === S.uid && m.late) return; // a re-sent start we already have
-  S.uid = m.uid; S.team = m.team; S.seq = m.seq; S.haveClock = false; S.mstr = '';
+  S.uid = m.uid; S.team = m.team; S.seq = m.seq; S.asSeen = m.late ? null : 0; S.haveClock = false; S.mstr = '';
   clearProxies();
   S.live = true;
   S.cb.deploy(m.cfg);               // startMatch sees G.mp.client: no bots, our team
@@ -760,6 +761,16 @@ function matchFields() {
   const m = G.match;
   return { time: r2(m.time), ts: m.teamScores, pts: m.points, wave: m.wave, round: m.round || 0, rem: m.remaining || 0, lives: m.lives, ws: m.waveState, nwa: r2(m.nextWaveAt || 0), rs: m.roundState, insta: r2(m.insta || 0), dbl: r2(m.doubleUntil || 0), kt: m.killsTotal, ggw: 0, ms: m.hook && m.hook.netState ? m.hook.netState() : undefined };
 }
+// DR-C10: assists are counted on the host; everyone gets the list once a second and with the end. A joiner earns its own XP
+// when its number goes up (the first list after a start only sets it).
+const assistList = () => G.units.filter((u) => u.assists).map((u) => [u.id, u.assists]);
+function netAssists(list) {
+  if (!Array.isArray(list)) return; // an older host
+  for (const [id, n] of list) { const u = unitById(id); if (u) u.assists = n; }
+  const P = G.player, n = P.assists || 0;
+  if (S.asSeen !== null) for (let i = Math.min(n - S.asSeen, 12); i > 0; i--) award('assist', 'Assist');
+  S.asSeen = n;
+}
 function hostUpdate(dt) {
   const m = G.match;
   for (const r of S.remotes) {
@@ -782,7 +793,7 @@ function hostUpdate(dt) {
   if (S.pgAcc > 1) { // pings for the scoreboard
     S.pgAcc = 0; const p = [[G.player.id, 0]]; G.player.ping = 0;
     for (const r of S.remotes) if (r.unit) { r.unit.ping = Math.round(r.rtt * 1000); p.push([r.unit.id, r.unit.ping]); }
-    bcast({ t: 'pg', p });
+    bcast({ t: 'pg', p, as: assistList() });
   }
   S.snapAcc += dt;
   // above 8 players the host sends 20 snapshots a second instead of 30 (clients interpolate 120 ms instead of 100)

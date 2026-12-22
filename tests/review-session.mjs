@@ -273,6 +273,16 @@ T3.C23 = async () => {
   check('C23: everyone is told that a power weapon is up', s[0].length === 1 && String(s[1]) === String(s[0]) && !b.some((t) => /Power/.test(t)) && gun === 1, { s, b, gun });
 };
 
+// C10: ANNA helps with a kill: everyone's board shows it and she gets the XP, once; a reconnect keeps the number without new XP.
+T3.C10 = async () => {
+  const hurt = () => ev(H, () => { const F = window.__frontline, G = F.G, u = (n) => G.units.find((q) => q.name === n); for (const q of G.units) q.protectUntil = 0; F.damage(G.player, 60, u('ANNA'), { weapon: 'm4', claim: true }); F.damage(G.player, 60, u('BEN'), { weapon: 'm4', claim: true }); });
+  const got = (p) => ev(p, () => { const G = window.__frontline.G, u = G.units.find((q) => q.name === 'ANNA') || G.player, x = G.match.xp.get('Assist'); return [u.assists, x ? x.count : 0].join(); });
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]); await hurt(); for (let i = 0; i < 6; i++) { for (const p of pages) await ev(p, () => window.__step(8, 50)); await sleep(6); }
+  const x = [await got(H), await got(A), await got(B)]; check('C10: assists show on every board, with the XP for the helper', String(x) === '1,0,1,1,1,0', x);
+  await drop(H, A); await join(H, A, 'ANNA'); for (let i = 0; i < 4; i++) { for (const p of pages) await ev(p, () => window.__step(8, 50)); await sleep(6); } const y = [await got(H), await got(A)]; check('C10: a reconnect keeps the assists, without new XP', String(y) === '1,0,1,0', y);
+  await run([H, A, B], 200); await hurt(); await ev(H, () => window.__frontline.endMatch('time')); await sleep(60); const z = await got(A); check('C10: an assist in the last second counts too', z === '2,1', z);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
