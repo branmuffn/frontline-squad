@@ -4,7 +4,9 @@
 import { G } from '../core/state.js';
 import { NET_LIMITS } from '../core/config.js';
 import { vehHitOk, driveOk, quietFor } from './guard.js';
-import { vehicles, enterVehicle, exitVehicle, switchSeat, damageVehicle, nearestVehicle, wreckVehicle, respawnVehicleNow } from '../entities/vehicles.js';
+import { vehicles, enterVehicle, exitVehicle, switchSeat, damageVehicle, nearestVehicle, enemyAboard, enemyRide, wreckVehicle, respawnVehicleNow } from '../entities/vehicles.js';
+import { play } from '../engine/audio.js';
+import * as hud from '../ui/hud.js';
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const byId = (i) => vehicles.find((v) => v.vid === i);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -66,6 +68,7 @@ export function vehHostMsg(r, m) {
     // the joiner's own position (their state may lag behind this request), sanity-checked against ours
     const px = isFinite(m.x) && Math.hypot(m.x - u.x, m.z - u.z) < 12 ? m.x : u.x, pz = isFinite(m.z) && Math.hypot(m.x - u.x, m.z - u.z) < 12 ? m.z : u.z;
     if (!v || !v.alive || u.vehicle || v.seats[m.s] || Math.hypot(px - v.x, pz - v.z) > 5.5) { r.link.send({ t: 'deny', msg: 'Seat taken' }); return; }
+    if (enemyAboard(u, v)) { r.link.send({ t: 'deny', msg: enemyRide(v) }); return; }
     if (enterVehicle(u, v, m.s)) r.link.send({ t: 'vok', i: v.vid, s: m.s });
   } else if (m.t === 'vex') { if (u.vehicle) exitVehicle(u); }
   else if (m.t === 'vsw') { if (u.vehicle && switchSeat(u, m.s)) r.link.send({ t: 'vok', i: u.vehicle.vid, s: m.s }); }
@@ -81,6 +84,7 @@ export function vehRequest() {
   const P = G.player;
   if (P.vehicle) { exitVehicle(P); G.mp.send({ t: 'vex' }); return true; }
   const v = nearestVehicle(P); if (!v) return false;
+  if (enemyAboard(P, v)) { play('deny'); hud.notice(enemyRide(v)); return false; }
   const s = v.seats.findIndex((q) => !q); if (s < 0) return false;
   G.mp.send({ t: 'ven', i: v.vid, s, x: r2(P.x), z: r2(P.z) }); return true;
 }

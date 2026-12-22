@@ -87,6 +87,15 @@ await T('15B a bot that changes gun keeps each gun\'s own cooldown', () => {
   F.setBotWeapon(G.bots[0], 'usp'); const other = b.nextShot <= G.now; F.setBotWeapon(G.bots[0], 'l96'); return { other, kept: +(b.nextShot - G.now).toFixed(1) };
 }, (r) => r.other && r.kept === 5);
 
+// 16A: you could climb into a free seat next to an enemy, and ride along unhurt
+await T('16A a free seat in an enemy\'s jeep is refused, in a teammate\'s it isn\'t; bots too', () => {
+  const F = window.__frontline, G = F.G, o = {}; G.profile.lobby.vehicles = true; const P = K.go({ mode: 'tdm', map: 'radar', count: 3 }); G.profile.lobby.vehicles = false; G.match.bots.vehicles = false;
+  const v = F.vehicles.find((q) => q.seats.length > 1), foe = G.bots.find((b) => b.team !== P.team), pal = G.bots.find((b) => b.team === P.team), by = () => { K.put(P, { x: v.x + v.spec.hw + 1, y: v.y, z: v.z }); P.vx = P.vz = P.vy = 0; K.step(2); };
+  F.enterVehicle(foe, v, 0); v.speed = 0; by(); o.prompt = K.$('prompt').textContent; K.key('KeyE'); o.foe = [!!P.vehicle, F.enterVehicle(P, v, 1), F.enterVehicle(pal, v, 1)];
+  v.seats[0] = null; foe.vehicle = null; F.enterVehicle(foe, v, 1); by(); K.key('KeyE'); o.gunner = !!P.vehicle; // an enemy on the gun, the wheel free
+  v.seats[1] = null; foe.vehicle = null; K.put(foe, { x: v.x + 30, y: 0, z: v.z }); F.enterVehicle(pal, v, 0); by(); o.palPrompt = K.$('prompt').textContent; K.key('KeyE'); o.pal = P.vehicle === v && P.seat === 1; return o;
+}, (r) => r.prompt === 'Enemies are in this jeep' && r.foe.join() === 'false,false,false' && !r.gunner && /Man the jeep gun/.test(r.palPrompt) && r.pal);
+
 // ---- more
 
 await browser.close();

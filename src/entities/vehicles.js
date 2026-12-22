@@ -143,9 +143,11 @@ export function nearestVehicle(u, range = 3.4) {
   }
   return best;
 }
+// no free ride with the enemy: a free seat next to one is refused (choice 16A). The host or the one-player game decides.
+export const enemyAboard = (u, v) => v.seats.some((s) => s && s !== u && isEnemy(s, u));
 export function enterVehicle(u, v, seat) {
   if (seat === undefined) seat = v.seats.findIndex((s) => !s);
-  if (!seatOk(v, seat) || v.seats[seat]) return false;
+  if (!seatOk(v, seat) || v.seats[seat] || (!(G.mp && G.mp.live && G.mp.client) && enemyAboard(u, v))) return false;
   v.seats[seat] = u; u.vehicle = v; u.seat = seat; u.vx = u.vz = u.vy = 0; u.prone = u.crouch = false; u.h = PHYS.standH; // DR-B25: a seated body is a full-size target
   if (u.isPlayer) { u.adsT = 0; u.cookStart = -1; /* DR-B24: keep the grenade, stop cooking it */ play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7 }); }
   placeOccupant(v, u);
@@ -181,10 +183,12 @@ function placeOccupant(v, u) {
 }
 
 // E: get in, or out. Returns true when it handled the key.
+export const enemyRide = (v) => 'Enemies are in this ' + (v.spec.name === 'Kestrel' || v.spec.name === 'ATV' ? v.spec.name : v.spec.name.toLowerCase());
 export function vehicleInteract(u) {
   if (u.isPlayer && (G.mp && G.mp.live && G.mp.client)) return G.mp.vehRequest(); // the host hands out seats
   if (u.vehicle) return exitVehicle(u);
   const v = nearestVehicle(u);
+  if (v && enemyAboard(u, v)) { if (u.isPlayer) { play('deny'); hud.notice(enemyRide(v)); } return false; }
   return v ? enterVehicle(u, v) : false;
 }
 
@@ -553,7 +557,8 @@ export function updateVehicles(dt) {
   // prompt to get in
   if (P && P.alive && !P.vehicle && G.state === 'playing') {
     const v = nearestVehicle(P);
-    if (v) { const free = v.seats.findIndex((s) => !s); hud.prompt(`<kbd>${keyName('interact')}</kbd> ${v.spec.who[free < 0 ? 2 : free]}`); }
+    if (v && enemyAboard(P, v)) hud.prompt(enemyRide(v));
+    else if (v) { const free = v.seats.findIndex((s) => !s); hud.prompt(`<kbd>${keyName('interact')}</kbd> ${v.spec.who[free < 0 ? 2 : free]}`); }
   }
   if (P && !P.vehicle) { hud.vehicleHud(null); hidePlayerBody(); }
 }
@@ -642,7 +647,7 @@ function assignCrews() {
   for (const u of G.bots) {
     const b = u.brain; if (!u.alive || u.vehicle || !b.board) continue;
     const v = b.board;
-    if (!v.alive || v.seats[b.boardSeat] || (b.target && b.state !== 'patrol')) { b.board = null; continue; }
+    if (!v.alive || v.seats[b.boardSeat] || enemyAboard(u, v) || (b.target && b.state !== 'patrol')) { b.board = null; continue; }
     if (nearestVehicle(u, 3.2) === v) { enterVehicle(u, v, b.boardSeat); b.board = null; u.vRoute = pickRoute(v); u.vWp = 0; }
   }
   for (const v of vehicles) {
@@ -654,7 +659,7 @@ function assignCrews() {
       for (const u of G.bots) {
         const b = u.brain;
         if (!u.alive || u.vehicle || b.board || b.state !== 'patrol' || b.melee || b.weapon === 'knife') continue;
-        if (v.seats[0] && isEnemy(v.seats[0], u)) continue;
+        if (enemyAboard(u, v)) continue;
         const d = Math.hypot(u.x - v.x, u.z - v.z) + Math.abs(u.y - v.y) * 3; if (d < bd) { bd = d; best = u; }
       }
       if (best) { best.brain.board = v; best.brain.boardSeat = seat; }
