@@ -231,6 +231,13 @@ T2.C11 = async () => {
   check('C11: claymores, sentries and care packages too, also for a watcher', w.every((x) => x === '1,1,1'), w);
 };
 
+// C16: BEN comes in while the host's tab is hidden: he is told why nothing moves, and when it goes on.
+T2.C16 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await hidden(H, true); await sleep(40); await join(H, B, 'BEN'); await run([A, B], 24);
+  const p = (q) => ev(q, () => !!window.__frontline.net.session.hostPaused), x = [await p(A), await p(B)]; await hidden(H, false); await sleep(40); x.push(await p(B));
+  check('C16: joining a paused match says so', String(x) === 'true,true,false', x);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

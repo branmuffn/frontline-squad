@@ -512,6 +512,7 @@ const dropMsg = (d) => ({ t: 'dr+', k: d.key, id: d.id, p: [r2(d.x), r2(d.y), r2
 function catchUp(r) {
   const H = G.match.hook, items = [...drops.filter((d) => d.key).map(dropMsg), ...claymoreMsgs(), ...streakMsgs(), ...(H && H.netItems ? H.netItems() : [])];
   for (const m of items) r.link.send(m);
+  if (document.hidden) r.link.send({ t: 'hp', on: 1 }); // DR-C16: the match is frozen (MP-5): tell the newcomer too
 }
 S.dropAdded = (d) => { if (S.host && S.live && !S.replay) { d.key = ++S.dropKey; bcast(dropMsg(d)); } };
 S.dropRemoved = (d) => { if (S.host && S.live && d.key) bcast({ t: 'dr-', k: d.key }); };
