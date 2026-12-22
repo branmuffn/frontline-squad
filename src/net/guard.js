@@ -1,7 +1,7 @@
 // Host-side checks on what joiners send (Duet find pass, 2026-12: MP-11). The host owns everything with consequences
 // (CLAUDE.md), so a joiner's message is a request: these say whether it's believable. Pure functions on plain data, so
 // node can test them (tests/guard.mjs); net.js, netveh.js and modes.js call them. `t` is the host's clock in seconds.
-import { WEAPONS, GRENADE } from '../core/config.js';
+import { WEAPONS, GRENADE, NET_LIMITS } from '../core/config.js';
 
 const weapon = (id) => (typeof id === 'string' && Object.hasOwn(WEAPONS, id) ? WEAPONS[id] : null);
 const fin = (a, n) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(Number.isFinite);
@@ -17,23 +17,23 @@ export function hitMax(wid, mode) {
 }
 
 // token bucket: `perSec` on average, at most `burst` at once. b is a little state object kept by the caller.
-export function rate(b, t, perSec, burst) {
+export function rate(b, t, perSec, burst, cost = 1) {
   b.tk = Math.min(burst, (b.tk ?? burst) + Math.max(0, t - (b.t ?? t)) * perSec); b.t = t;
-  if (b.tk < 1) return false;
-  b.tk -= 1; return true;
+  if (b.tk < cost) return false;
+  b.tk -= cost; return true;
 }
 
 // Per life: what a joiner may throw / fire. It starts with GRENADE.perLife (+1 for the Grenadier belt) and one load of
 // launcher ammo; every top-up the host sends (ammo pickup, care-package refill, wave resupply, a gun handed over) adds to
 // it. Infinite-ammo rules (Sandbox) skip the counting; the rate and distance checks still apply.
-export function newLife(u) { u.ng = { g: 0, gMax: GRENADE.perLife + 1, r: 0, loads: 1, seen: new Set(), b: {}, drop: 0 }; return u.ng; }
+export function newLife(u) { u.ng = { g: 0, gMax: GRENADE.perLife + 1, r: 0, loads: 1, seen: new Set(), b: {}, drop: 0, clay: 0 }; return u.ng; }
 const ng = (u) => u.ng || newLife(u);
 export function hostGave(u, msg) {
   const s = ng(u);
   if (msg.t === 'pk' && msg.k === 'ammo') { s.gMax += 1; s.loads++; }
   else if (msg.t === 'gift' && msg.r === 'refill') { s.gMax += 2; s.loads++; }
   else if (msg.t === 'resupply') { s.gMax += Math.min(3, +msg.g || 2); s.loads++; }
-  else if (msg.t === 'give') s.loads++;
+  else if (msg.t === 'give') { s.loads++; if (msg.id) (u.given || (u.given = new Set())).add(msg.id); } // given: kept for the whole match (DR-D6)
 }
 const NADES = ['frag', 'flash', 'smoke', 'sticky'];
 const full = (w) => w.mag + Math.ceil(w.reserve * 1.5); // a full launcher with the Bandolier belt
@@ -57,8 +57,38 @@ export function spawnOk(u, m, t, inf) {
   s.r++; return true;
 }
 
+// DR-D2: a joiner's driving data, sent with its position: [vid + 11 numbers] from the driver, [vid, gun yaw, gun pitch] from
+// the gunner. One value that isn't a real number would stay in the vehicle for the rest of the match (and engine sound
+// throws on it every frame, so the host's picture stopped). Honest values are far below the limit.
+const near = (a, max) => a.every((v) => Number.isFinite(v) && Math.abs(v) < max);
+export const driveOk = (a) => Array.isArray(a) && (a.length === 12 || a.length === 3) && near(a, 1e5);
+
+// DR-D5: 'st' (a joiner's position, 30 times a second). Text or a missing number made every distance NaN, which no
+// "too far? then refuse" check catches: that soldier couldn't be hit and could reach everything.
+export const stateOk = (m) => Number.isFinite(m.n) && near([m.x, m.y, m.z], 1e4) && near([m.yaw, m.p, m.c, m.ms, m.f], 1e6);
+
+// DR-D9: 'clay' (a joiner sets a claymore down): real numbers, at their feet, and no more than a life's worth
+export function clayOk(u, p) { const s = ng(u); if (!fin(p, 4) || Math.hypot(p[0] - u.x, p[2] - u.z) >= 4 || s.clay >= NET_LIMITS.clays) return false; s.clay++; return true; }
+
+// DR-D8: what the host passes on is built fresh from the checked fields, never the joiner's own message with its extras
+export const spawnMsg = (m) => (m.t === 'gr' ? { t: 'gr', a: m.a.slice(0, 7), k: m.k } : { t: 'rk', a: [...m.a.slice(0, 7), m.a[7] ? 1 : 0] });
+
 // 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
+
+// DR-D6: hits had a size limit but no pace. The bucket holds seconds of firing, and each hit costs what it takes the gun:
+// the time between two shots (one shared cooldown for all guns, player.js nextFire) over the most hits one shot can make:
+// its pellets, or everyone in line for the rail gun (up to 16, ballistics.js; every other bullet stops in the first body).
+// Launchers never claim a hit (the host runs their blast). `quiet`: how long the line was silent just before (below).
+export const hitCost = (wid) => { if (wid === 'roadkill') return NET_LIMITS.roadkill; const w = weapon(wid); return !w || w.projectile ? Infinity : w.rate / (w.pen === 'rail' ? 16 : w.pellets || 1); };
+export function hitPaced(u, wid, t, quiet = 0) { const s = ng(u); return rate(s.b.h || (s.b.h = {}), t, NET_LIMITS.hitAvg, NET_LIMITS.hitBurst + quiet, hitCost(wid)); }
+// A joiner's ordered messages come at least once a second (pings). After a hiccup, theirs or the host's, everything held
+// up arrives in one bunch: remember how long the silence was, for the 5 s after it. q is a little state object per link.
+export function heard(q, t) { if (t - (q.t ?? t) > 1.5) { q.gap = Math.min(60, t - q.t); q.at = t; } q.t = t; }
+export const quietFor = (q, t) => (q.gap && t - q.at < 5 ? q.gap : 0);
+// The rail gun is never in a loadout: outside the range (which has a rack) you hold one only after the host handed you one
+// from the floor, so this can't refuse an honest shot. Other guns aren't checked: the hit can arrive before the switch does.
+export const railOk = (u, wid, rack) => wid !== 'rail' || !!rack || !!(u.given && u.given.has(wid));
 
 // 'vdm' (a joiner's bullet hit on a vehicle): at most one bullet's worth (x3: tail rotor), no faster than the gun fires
 export function vehHitOk(u, a, t) {
@@ -94,4 +124,8 @@ export function dropOk(u, id, ammo, t) {
 // or 1.5 find nothing), and a name must be the table's own key (Object.hasOwn), never something inherited.
 export const isIdx = (i, list) => Number.isInteger(i) && i >= 0 && !!list && i < list.length;
 export const own = (table, k) => typeof k === 'string' && !!table && Object.hasOwn(table, k);
+// DR-D1: what the host sends a joiner is shown on the page and saved in Career, so it is made the right type once, where
+// it arrives (net.js). An honest host sends real numbers (null for a clock that isn't running), so nothing changes for it.
+export const num = (v) => (Number.isFinite(v) ? v : 0);
+export const lobbyList = (p) => (Array.isArray(p) ? p.filter((x) => x && typeof x === 'object').map((x) => ({ ...x, ping: num(x.ping) })) : []);
 export const strs = (a, n = 64) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, n) : []);

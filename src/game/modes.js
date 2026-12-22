@@ -6,7 +6,7 @@ import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES, INFECTION } from '../core/config.js';
-import { rand, pick, shuffle, chance } from '../core/util.js';
+import { rand, pick, shuffle, chance, esc } from '../core/util.js';
 import { supportHeight } from '../world/physics.js';
 import { kill } from '../entities/units.js';
 import { PHYS } from '../core/config.js';
@@ -338,7 +338,7 @@ function reviveTick(dt) {
     if (by && v.reviveT >= ZOMBIES.reviveSecs) revive(v, by);
   }
   if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.ceil(P.downed - G.now)} s` + (P.reviveT > 0 ? ` · reviving ${Math.round(P.reviveT / ZOMBIES.reviveSecs * 100)}%` : ''));
-  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / ZOMBIES.reviveSecs * 100)}%` : '')); }
+  else if (P.alive) { const d = nearDowned(P); if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${esc(d.name)}` + (d.reviveT > 0 ? ` · ${Math.round(d.reviveT / ZOMBIES.reviveSecs * 100)}%` : '')); }
 }
 function zombieName(r) { return r >= 8 && chance(0.2) ? 'BRUTE' : 'ZOMBIE'; }
 const zombies = {
@@ -399,7 +399,7 @@ const zombies = {
     const P = G.player, d = P.alive && !P.downed && nearDowned(P), hold = !!(d && input.keys[G.profile.settings.keys.interact]);
     if (hold !== !!P.revSent) { P.revSent = hold; G.mp.send({ t: 'hmsg', rev: hold ? 1 : 0 }); }
     if (P.alive && P.downed) hud.prompt(`You’re down · ${Math.max(0, Math.ceil(P.downed - G.now))} s · a teammate can revive you`);
-    else if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${d.name}`);
+    else if (d) hud.prompt(`Hold <kbd>${keyE()}</kbd> to revive ${esc(d.name)}`);
   },
   // downed players are mirrored (who, seconds left) so everyone sees the prompt
   netState() { return G.units.filter((u) => u.downed && u.alive).map((u) => [u.id, Math.max(0, Math.round(u.downed - G.now))]); },

@@ -4,7 +4,7 @@
 // drops, deaths and respawns are decided by the host.
 import { G } from '../core/state.js';
 import { input } from '../core/input.js';
-import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook } from '../core/config.js';
+import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook, NET_LIMITS } from '../core/config.js';
 import { makeUnit, isEnemy, noise, damage, nameOf, setName } from '../entities/units.js';
 import { swipe, restyleSoldier, makeSoldier, setSoldierGun, startDeath, disposeSoldier, animateSoldier, setFlash } from '../entities/soldier.js';
 import { spawnPlayer, giveWeapons, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg, clayOk } from './guard.js';
 import { placeClaymore, netClaymore, claymoreMsgs } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer, streakMsgs } from '../entities/streaks.js';
@@ -103,7 +103,7 @@ export async function hostAccept(reply) {
 }
 function addLink(L) {
   if (!S.host || S.remotes.length >= maxPlayers() - 1) { L.send({ t: 'full', why: 'Room is full.' }); setTimeout(() => L.close(), 500); return; }
-  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0 };
+  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {}, at: Date.now() };
   if (L.pc) setTimeout(() => routeOf(L.pc).then((k) => { r.route = k; refreshUi(); bcast({ t: 'lobby', p: players(), cfg: S.cfg }); }), 1500);
   S.remotes.push(r);
   L.onmsg = (m) => hostMsg(r, m);
@@ -154,6 +154,7 @@ function watchdog() {
   if (S.host) {
     for (const r of S.remotes.slice()) {
       if (awake && t - r.link.heard > SILENT()) { dropRemote(r, 'lost'); r.link.close(); continue; }
+      if (awake && !r.hello && t - r.at > NET_LIMITS.helloSecs * 1000) { dropRemote(r, 'left'); r.link.close(); continue; } // DR-D7: never said who it is: free the seat
       if (S.live && r.hello && r.ack && r.unit && !r.go && t - (r.startT || t) > 4000 && (r.resends || 0) < 4) { r.resends = (r.resends || 0) + 1; r.startT = t; resendStart(r); }
     }
   } else if (S.client && S.link) {
@@ -535,8 +536,11 @@ S.send = (o) => { if (S.link) S.link.send(o); };
 // ---------------- host: messages from a client ----------------
 function hostMsg(r, m) {
   const u = r.unit;
+  if (m.t !== 'st' && m.t !== 'sh') heard(r.line, now()); // DR-D6: the ordered channel (positions and tracers go another way)
+  if (!r.hello && !['hello', 'pi', 'po', 'bye'].includes(m.t)) return; // DR-D7: hello is the first thing the game sends; until then nobody in the room can see (or kick) this one
   switch (m.t) {
     case 'hello':
+      if (r.hello) return; // DR-D4: once per connection (a rejoin is a new one); each repeat used to add another soldier
       if (m.v !== VER) { r.link.send({ t: 'full', why: 'Version mismatch: both players need the same game file.' }); setTimeout(() => r.link.close(), 500); return; }
       if (S.kicked && S.kicked.has(clean(m.name))) { r.link.send({ t: 'full', why: 'You were removed from this room.' }); setTimeout(() => r.link.close(), 500); return; } // MP-14
       r.name = r.base = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;
@@ -570,31 +574,32 @@ function hostMsg(r, m) {
   }
   if (!S.live || !u) return;
   switch (m.t) {
-    case 'st': if (m.q === r.seq) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
+    case 'st': if (m.q === r.seq && stateOk(m)) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
     case 'hit': {
       const v = unitById(m.id), w = own(WEAPONS, m.w) ? WEAPONS[m.w] : null; // MP-12: never an inherited name
       const road = m.w === 'roadkill' && u.vehicle && u.seat === 0; // run over by a joiner's jeep
       if (!v || !v.alive || !u.alive || !(w || road) || !(m.a > 0) || m.a > 1000) break;
       if (!road && !hitOk(m.w, m.a, G.match.mode)) break; // MP-11: no more than that weapon can do in one hit
       if (Math.hypot(v.x - u.x, v.z - u.z) > (road ? 7 : (w.range || 3) + 8)) break;
+      if (!railOk(u, m.w, G.match.rules && G.match.rules.infAmmo) || !hitPaced(u, m.w, now(), quietFor(r.line, now()))) break; // DR-D6: no faster than the gun, with room for a bunch after a lag spike
       damage(v, m.a, u, { weapon: m.w, zone: m.z, headshot: m.h, melee: m.m, dist: m.d, sx: u.x, sz: u.z, claim: true });
       break;
     }
     case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
     case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
-    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
+    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m = spawnMsg(m); m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
     case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d) toggleDoor(d); break; } // MP-12: range-checked
     case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; if (c && typeof m.a === 'number' && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; } // MP-12
     case 'take': {
       const d = drops.find((x) => x.key === m.k);
       if (!d || !u.alive || Math.hypot(d.x - u.x, d.z - u.z) > 2.5) { r.link.send({ t: 'deny', msg: '' }); break; }
       if (d.power && G.match.powerTaken) G.match.powerTaken(d);
-      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 }); hostGave(u, { t: 'give' }); tookGun(u, now());
+      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 }); hostGave(u, { t: 'give', id: d.id }); tookGun(u, now());
       break;
     }
     case 'drop': { const am = dropOk(u, m.id, m.ammo, now()); if (am !== null) dropWeapon(m.id, u.x, u.y + 0.02, u.z, am); break; } // MP-11: their old gun, once
     case 'use': remoteUseStreak(u, m); break;
-    case 'clay': if (u.alive && m.p && Math.hypot(m.p[0] - u.x, m.p[2] - u.z) < 4) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
+    case 'clay': if (u.alive && clayOk(u, m.p)) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
     case 'gear': u.vest = m.v; u.belt = m.b; if (Array.isArray(m.pk)) u.picks = m.pk.filter((x) => typeof x === 'string').slice(0, 3); break;
     case 'open': remoteOpenCrate(u, m.k); break;
     case 'chd': remoteChopperDamage(u, m); break;
@@ -615,7 +620,7 @@ function clientMsg(m) {
       S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
     case 'kicked': S.live = false; leave(true); S.cb.abort('The host removed you from the room.'); refreshUi(); return; // DR-C21: also from the lobby or the end screen: back to the first screen, with the reason
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
-    case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg;
+    case 'lobby': S.lobby = lobbyList(m.p); S.lobbyCfg = m.cfg;
       { const me = (S.lobby || []).find((p) => p.slot === S.slot); if (me && me.name) S.name = me.name; } // DR-C3: the host may have renamed us (BOB2); the take-over list uses that name
       refreshUi();
       // DR-C1: a running match answers our rejoin with welcome + start before the lobby list. Welcomed, but no start: it ended while we were away
@@ -643,13 +648,14 @@ function clientMsg(m) {
     case 'kill': onKillEv(m); break;
     case 'hurt': {
       const P = G.player; if (!P.alive) break;
+      for (const k of ['a', 'hp', 'sx', 'sz']) m[k] = num(m[k]); // DR-D1
       P.health = m.hp; hud.damageFrom(m.sx, m.sz, m.a); play('hurt', null, { gain: 0.8 });
       G.shake = Math.min(0.05, (G.shake || 0) + m.a * 0.0009); P.lastHitAt = G.now;
       break;
     }
     case 'vok': vehOk(m); break;
     case 'cl': netClaymore(m, m.o ? unitById(m.o) : null); break;
-    case 'stk': G.player.streak = m.n; G.player.bestStreak = Math.max(G.player.bestStreak || 0, m.n); checkStreak(m.n); break;
+    case 'stk': m.n = num(m.n); G.player.streak = m.n; G.player.bestStreak = Math.max(G.player.bestStreak || 0, m.n); checkStreak(m.n); break;
     case 'mor': if (document.hidden) break; // DR-F3 (falls through)
     case 'sen': case 'crate': case 'chp': case 'jam': netStreak(m, m.o ? unitById(m.o) : null); break;
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
@@ -664,7 +670,7 @@ function clientMsg(m) {
     case 'deny': if (m.msg) { play('deny'); hud.notice(m.msg); } break;
     case 'hp': S.hostPaused = !!m.on; S.pauseHintT = 0; if (!m.on) hud.hint('Host is back', 'The match goes on.', 2); break; // MP-5 (clientUpdate shows the pause)
     case 'pk': if (m.k === 'ammo') { pickupAmmo(); hud.notice('Ammo resupplied'); } else hud.notice(`Medkit +${m.a} HP`); play('pickup'); break;
-    case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, m.g || 2); hud.setAmmo(P); } break; }
+    case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, Math.min(3, num(m.g) || 2)); /* DR-D10: the HUD draws one icon each; the host sends 2 or 3 */ hud.setAmmo(P); } break; }
     case 'bn': hud.banner(m.a, (m.b || '').replace('{use}', hud.keyName('interact'))); if (m.s) play(m.s, null, { important: true }); break;
     case 'pu': { const H = G.match.hook; if (H && H.netPowerup) H.netPowerup(m); break; }
     case 'end': {
@@ -700,6 +706,8 @@ function clientSpawn(m) {
   if (G.state === 'dead') { G.state = 'playing'; hud.hideDeath(); }
 }
 function clientGive(m) {
+  if (!own(WEAPONS, m.id)) return; // DR-D10: an unknown gun in your hands stopped the picture
+  if (m.drop) { const a = m.ammo || {}; m.ammo = { mag: Math.max(0, num(a.mag)), res: Math.max(0, num(a.res)) }; }
   const P = G.player;
   if (m.drop) { // weapon taken from the floor: same rules as tryPickup
     const slot = pickupSlot(m.id), old = P.weapons[slot];
@@ -897,10 +905,10 @@ function onSnap(m) {
   if (m.m) applyMatch(m.m);
   for (const a of m.u) {
     const [id, x, y, z, yaw, p, c, ms, f, hp, k, d, wi] = a;
-    if (id === S.uid) { const P = G.player; if (P.alive && f & 1) P.health = hp; P.kills = k; P.deaths = d; continue; }
+    if (id === S.uid) { const P = G.player; if (P.alive && f & 1) P.health = num(hp); P.kills = num(k); P.deaths = num(d); continue; } // DR-D1: numbers only (the score boards print them)
     const u = S.proxies.get(id); if (!u) continue;
     if (f & 128 && G.now - (u.lastSwipe || -9) > 0.3) { u.lastSwipe = G.now; if (u.soldier) swipe(u.soldier); } // zombie claw swipe
-    u.kills = k; u.deaths = d; u.health = hp; u.protectUntil = f & 16 ? G.now + 0.2 : 0; u.adsT = f & 32 ? 1 : 0; u.zoomIdx = f & 64 ? 1 : 0;
+    u.kills = num(k); u.deaths = num(d); u.health = num(hp); u.protectUntil = f & 16 ? G.now + 0.2 : 0; u.adsT = f & 32 ? 1 : 0; u.zoomIdx = f & 64 ? 1 : 0;
     u.buf.push({ n: m.n, x, y, z, yaw, p, c, ms, f, w: wi });
     if (u.buf.length > 30) u.buf.shift();
     if (!(f & 1) && u.alive) proxyDie(u, null);
@@ -914,10 +922,11 @@ function onSnap(m) {
 }
 function applyMatch(f) {
   const m = G.match; if (!m || !f) return;
-  if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)), f.ts); // f.ts: the new team scores (m.teamScores still has the old ones)
-  m.time = f.time; m.teamScores = f.ts; m.points = f.pts; m.wave = f.wave; m.round = f.round; m.remaining = f.rem; m.lives = f.lives;
-  m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = f.insta; m.doubleUntil = f.dbl; m.killsTotal = f.kt;
-  const key = JSON.stringify([f.ts, f.pts, f.wave, f.round, f.rem, f.lives, f.insta > G.now, f.dbl > G.now]);
+  const ts = Array.isArray(f.ts) ? f.ts : []; // DR-D1: numbers only (the HUD and the score boards print them)
+  if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)), [num(ts[0]), num(ts[1])]); // last one: the new team scores (m.teamScores still has the old ones)
+  m.time = num(f.time); m.teamScores = [num(ts[0]), num(ts[1])]; m.points = num(f.pts); m.wave = num(f.wave); m.round = num(f.round); m.remaining = num(f.rem); m.lives = Math.min(99, num(f.lives)); // DR-D10: the HUD draws one icon per life
+  m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = num(f.insta); m.doubleUntil = num(f.dbl); m.killsTotal = num(f.kt);
+  const key = JSON.stringify([m.teamScores, m.points, m.wave, m.round, m.remaining, m.lives, m.insta > G.now, m.doubleUntil > G.now]);
   if (key !== S.mstr) { S.mstr = key; hud.scoreChanged(); }
 }
 function proxyDie(u, killer) {

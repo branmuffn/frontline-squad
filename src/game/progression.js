@@ -59,27 +59,31 @@ export function awardKill(victim, info, victimStreak) {
   if (m.multiCount === 2) award('double', 'Double kill'); else if (m.multiCount === 3) award('triple', 'Triple kill'); else if (m.multiCount >= 4) award('multi', 'Multi kill');
 }
 
+// DR-D3: as a joiner, your kills, deaths, streak, wave and points come from the host. Something that isn't a real number
+// used to spoil the saved totals for good (the next load threw them away: back to 0). The tops are far past any real
+// match: 65535 is the most a snapshot carries (codec.js).
+const real = (v, top = 65535) => (Number.isFinite(v) && v > 0 ? Math.min(v, top) : 0);
 // Called once when a match ends normally. Returns a summary for the end screen.
 export function finishMatch(result) {
-  const m = G.match, pr = G.profile, c = pr.career, p = G.player;
+  const m = G.match, pr = G.profile, c = pr.career, p = G.player, kills = real(p.kills), points = real(m.points, 1e9), round = real(m.round);
   if (m.mode === 'sandbox' || m.mode === 'range' || m.warmup || G.spectating) return { xpBefore: pr.xp, xpAfter: pr.xp, lines: [], total: 0, newBest: false }; // count for nothing (DR-C12: nor does watching; DR-C26: nor a warm-up)
   if (m.mode !== 'survival') award('complete', 'Match completed', XP.complete, true);
   if (result === 'victory') award('win', 'Victory', XP.win, true);
   const xpBefore = pr.xp;
   pr.xp += m.xpTotal;
-  c.kills += p.kills; c.deaths += p.deaths; c.shots += m.stats.shots; c.hits += m.stats.hits; c.matches++;
+  c.kills += kills; c.deaths += real(p.deaths); c.shots += m.stats.shots; c.hits += m.stats.hits; c.matches++;
   for (const k of ['headshots', 'knifeKills', 'grenadeKills']) c[k] += m.career[k];
   c.medals = c.medals || {}; for (const k in m.career.medals) c.medals[k] = (c.medals[k] || 0) + m.career.medals[k];
   if (result === 'victory') c.wins++;
-  c.bestStreak = Math.max(c.bestStreak, p.bestStreak); c.seconds += Math.round(m.elapsed);
+  c.bestStreak = Math.max(c.bestStreak, real(p.bestStreak)); c.seconds += Math.round(m.elapsed);
   let newBest = false;
-  if (m.mode === 'ffa' && p.kills > pr.best.ffa) { pr.best.ffa = p.kills; newBest = true; }
-  if (m.mode === 'tdm' && p.kills > pr.best.tdm) { pr.best.tdm = p.kills; newBest = true; }
-  if (m.mode === 'zombies' && m.round > (pr.best.zombies || 0)) { pr.best.zombies = m.round; newBest = true; }
-  if (['gungame', 'ctf', 'infection', 'dom', 'koth', 'snd'].includes(m.mode) && p.kills > (pr.best[m.mode] || 0)) { pr.best[m.mode] = p.kills; newBest = true; }
+  if (m.mode === 'ffa' && kills > pr.best.ffa) { pr.best.ffa = kills; newBest = true; }
+  if (m.mode === 'tdm' && kills > pr.best.tdm) { pr.best.tdm = kills; newBest = true; }
+  if (m.mode === 'zombies' && round > (pr.best.zombies || 0)) { pr.best.zombies = round; newBest = true; }
+  if (['gungame', 'ctf', 'infection', 'dom', 'koth', 'snd'].includes(m.mode) && kills > (pr.best[m.mode] || 0)) { pr.best[m.mode] = kills; newBest = true; }
   if (m.mode === 'survival') {
-    if (m.points > (pr.best.survival[m.difficulty] || 0)) { pr.best.survival[m.difficulty] = m.points; newBest = true; }
-    pr.best.wave = Math.max(pr.best.wave, m.wave);
+    if (points > (pr.best.survival[m.difficulty] || 0)) { pr.best.survival[m.difficulty] = points; newBest = true; }
+    pr.best.wave = Math.max(pr.best.wave, real(m.wave));
   }
   saveProfile();
   return { xpBefore, xpAfter: pr.xp, lines: [...m.xp.values()].sort((a, b) => b.xp - a.xp), total: m.xpTotal, newBest };
