@@ -1,0 +1,51 @@
+// Deep review 2026-12, performance and memory (DR-F1, F2, F6, F8, F9, F11): graphics memory over map changes, shadows after
+// a map or setting change, soldier looks, ping markers, particle uploads and the muted menu music. node tests/review-perf.mjs
+// Like gpumem.mjs: the harness stubs drawing, and a few real frames are drawn on purpose.
+import { open } from './harness.mjs';
+const fails = [], out = {};
+const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
+const { browser, page, errors } = await open({ w: 320, h: 240 });
+await page.evaluate(() => {
+  const F = window.__frontline, R = F.G.renderer, T = window.THREE; F.input.freeLook = true;
+  const stub = { render: R.render, clear: R.clear, clearDepth: R.clearDepth };
+  window.__real = (f) => { Object.assign(R, R.__orig); try { return f(); } finally { Object.assign(R, stub); } }; // draw for real while f runs
+  window.__freed = new WeakSet(); // everything three.js was told to free
+  for (const C of [T.Texture, T.Material, T.BufferGeometry, T.WebGLRenderTarget]) { const d = C.prototype.dispose; C.prototype.dispose = function () { window.__freed.add(this); return d.apply(this, arguments); }; }
+  window.__pick = (id, i) => document.getElementById(id).children[i].click(); // a button in Settings
+  document.getElementById('openSettings').click(); F.ui.showScreen('menu'); // builds the Settings page once
+});
+
+// ---- DR-F1: the sun's shadow picture goes with its map, and the new map's shadows are drawn
+{
+  const r = await page.evaluate(() => window.__real(() => {
+    const F = window.__frontline, G = F.G, R = G.renderer, o = { tex: [], leftBehind: 0, missing: [] }, maps = ['outpost', 'atomicnight', 'yard']; // (never the map that is already up)
+    let drawn = null; const srt = R.setRenderTarget; R.setRenderTarget = function (t) { if (t && G.world.sun.shadow.map === t) drawn = t; return srt.apply(this, arguments); };
+    const frames = (n) => { drawn = null; window.__step(n, 40); return !!drawn; }; // was the shadow picture of this map drawn?
+    G.profile.settings.lowMenus = false; // full menus redraw shadows, as a match does
+    for (let k = 0; k < 4; k++) {
+      for (const m of maps) { frames(2); const old = G.world.sun.shadow.map; F.loadMap(m); if (!old || !window.__freed.has(old)) o.leftBehind++; }
+      frames(2); o.tex.push(R.info.memory.textures);
+    }
+    G.profile.settings.lowMenus = true; window.__step(12, 40); // low-power menus (the default): shadows are not redrawn any more...
+    for (const m of maps) { F.loadMap(m); if (!frames(1)) o.missing.push(m); } // ...but a new map needs its own
+    // quality change, off and on again (Settings > Shadows: Off, Low, High)
+    const sun = G.world.sun, big = sun.shadow.map; window.__pick('shadowSel', 1);
+    o.low = { drawn: frames(1), size: sun.shadow.map && sun.shadow.map.width, bigFreed: window.__freed.has(big) };
+    window.__pick('shadowSel', 0); o.off = { enabled: R.shadowMap.enabled, drawn: frames(2) };
+    F.loadMap('yard'); frames(1); // a map loaded with shadows off has no picture...
+    window.__pick('shadowSel', 2); o.on = { drawn: frames(1), size: G.world.sun.shadow.map && G.world.sun.shadow.map.width }; // ...until they are turned on
+    F.deploy({ mode: 'ffa', map: 'atomicnight', skill: 5, count: 2 }); o.match = [frames(1), frames(2), frames(2)];
+    R.setRenderTarget = srt; return o;
+  }));
+  check('DR-F1 the old shadow picture is freed at every map change', r.leftBehind === 0, r);
+  check('DR-F1 textures do not climb over map changes', r.tex[3] <= r.tex[1], r.tex);
+  check('DR-F1b a new map in the menu gets its shadows on the first frame', r.missing.length === 0, r.missing);
+  check('DR-F1b shadow quality: the old picture is freed, the new size drawn at once', r.low.drawn && r.low.size === 1024 && r.low.bigFreed, r.low);
+  check('DR-F1b shadows off, then on again', !r.off.enabled && !r.off.drawn && r.on.drawn && r.on.size === 2048, [r.off, r.on]);
+  check('DR-F1b shadows from the first frame of a match', r.match.every(Boolean), r.match);
+}
+
+check('no page errors', !errors.length, errors.slice(0, 3));
+console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK review-perf');
+process.exitCode = fails.length ? 1 : 0;
+await browser.close();

@@ -20,6 +20,7 @@ function disposeGroup(g) {
   g.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     if (o.isMesh && o.material && o.material.vertexColors) o.material.dispose(); // sky only; shared materials stay cached
+    if (o.isLight && o.shadow) o.shadow.dispose(); // DR-F1: the sun's shadow picture (2048 x 2048, 24 MB) stayed on the graphics chip at every map change
   });
 }
 

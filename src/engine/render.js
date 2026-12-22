@@ -66,7 +66,9 @@ export function render(showViewmodel) {
   r.clear();
   // shadow pacing: the sun's shadow map is redrawn every frame (Max), every 2nd frame (half rate) or not at all in
   // low-power menus (the last map stays on screen, so nothing visibly changes)
-  if (r.shadowMap.enabled) { const s = G.profile.settings; G.shadowTick = (G.shadowTick || 0) + 1; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = G.lowPowerFrame ? G.shadowTick < 3 : s.shadowRate === 'full' || G.shadowTick % 2 === 0; }
+  // DR-F1b: a sun that has no shadow picture yet (new map, new shadow size, shadows just turned on) gets it on its first
+  // frame: without one three.js reads black, which means "in shadow" everywhere (menu maps stayed sunless until a match).
+  if (r.shadowMap.enabled) { const s = G.profile.settings, sun = G.world && G.world.sun, bare = !!sun && sun.castShadow && !sun.shadow.map; G.shadowTick = (G.shadowTick || 0) + 1; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = bare || (G.lowPowerFrame ? G.shadowTick < 3 : s.shadowRate === 'full' || G.shadowTick % 2 === 0); }
   r.render(G.scene, G.camera);
   G.perf.calls = r.info.render.calls; G.perf.tris = r.info.render.triangles;
   if (showViewmodel) { r.clearDepth(); r.render(G.vmScene, G.vmCamera); }
