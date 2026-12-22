@@ -9,6 +9,7 @@
 //  - DR-D7: a connection that never says hello can't chat or vote, and doesn't keep its seat
 //  - DR-D8: the host passes on only a grenade's own numbers
 //  - DR-D9: a life's worth of claymores
+//  - DR-D10: a made-up gun or huge counts from the host don't stop a joiner's picture
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -251,6 +252,25 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
   await ev(H, () => { const o = Date.now; Date.now = () => o() + 20000; for (const r of window.__frontline.net.session.remotes) r.link.heard = Date.now(); }); await sleep(2300);
   check('DR-D7: its seat is free again after a while, the others stay', (await links()).join() === 'true', { early, now: await links() });
   await Z.close(); await close();
+}
+
+// ---- DR-D10: guns and counts from the host ----
+{
+  const { H, C, run, close } = await room({ mode: 'survival', map: 'yard' });
+  await ev(H, () => { for (const u of window.__frontline.G.units) u.health = u.maxHealth = 1e6; });
+  const me = () => ev(C, () => { const P = window.__frontline.G.player; return { guns: P.weapons.join(), ammo: P.ammo[P.weapons[P.slot]], nades: P.grenades, icons: document.getElementById('nades').querySelectorAll('.nade').length }; });
+  const a = await me();
+  await fromHost(H, { t: 'give', id: 'nope', ammo: { mag: 1, res: 1 }, drop: 1 }, { t: 'give', id: '__proto__', drop: 1 }, { t: 'resupply', g: 1e300 }, { t: 'resupply', g: 3e5 });
+  let bad = await ev(C, () => window.__step(20)); const b = await me();
+  check('DR-D10: a gun that does not exist and huge grenade counts: every frame draws', bad === 0 && b.guns === a.guns && b.nades === 3 && b.icons === 3, { bad, a, b });
+  const n = await ev(C, () => window.__frontline.G.now);
+  await fromHost(H, { t: 'sn', n, u: [], m: { time: 0, ts: [0, 0], pts: 1, wave: 1, rem: 1, lives: 3e5, ws: 'fighting' } });
+  const icons = await ev(C, () => { const bad2 = window.__step(1); return [bad2, document.getElementById('scSub').querySelectorAll('.life').length]; });
+  check('DR-D10: a huge number of lives', icons[0] === 0 && icons[1] <= 99, icons);
+  await fromHost(H, { t: 'give', id: 'ak47', ammo: { mag: 'x', res: null }, drop: 1 }, { t: 'give', id: 'l96', drop: 1 }); bad = await ev(C, () => window.__step(20));
+  await fromHost(H, { t: 'give', id: 'scarh', ammo: { mag: 11, res: 37 }, drop: 1 }); bad += await ev(C, () => window.__step(20)); const c = await me();
+  check('DR-D10: a gun with odd ammo is harmless, and a real one arrives with its ammo', bad === 0 && /scarh/.test(c.guns) && c.ammo.mag === 11 && c.ammo.res === 37, { bad, c });
+  await run(20); await close();
 }
 
 await browser.close();

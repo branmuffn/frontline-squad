@@ -639,7 +639,7 @@ function clientMsg(m) {
     case 'deny': if (m.msg) { play('deny'); hud.notice(m.msg); } break;
     case 'hp': S.hostPaused = !!m.on; S.pauseHintT = 0; if (!m.on) hud.hint('Host is back', 'The match goes on.', 2); break; // MP-5 (clientUpdate shows the pause)
     case 'pk': if (m.k === 'ammo') { pickupAmmo(); hud.notice('Ammo resupplied'); } else hud.notice(`Medkit +${m.a} HP`); play('pickup'); break;
-    case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, m.g || 2); hud.setAmmo(P); } break; }
+    case 'resupply': { const P = G.player; if (P.alive) { refillAmmo(); P.grenades = Math.max(P.grenades, Math.min(3, num(m.g) || 2)); /* DR-D10: the HUD draws one icon each; the host sends 2 or 3 */ hud.setAmmo(P); } break; }
     case 'bn': hud.banner(m.a, (m.b || '').replace('{use}', hud.keyName('interact'))); if (m.s) play(m.s, null, { important: true }); break;
     case 'pu': { const H = G.match.hook; if (H && H.netPowerup) H.netPowerup(m); break; }
     case 'end': {
@@ -670,6 +670,8 @@ function clientSpawn(m) {
   if (G.state === 'dead') { G.state = 'playing'; hud.hideDeath(); }
 }
 function clientGive(m) {
+  if (!own(WEAPONS, m.id)) return; // DR-D10: an unknown gun in your hands stopped the picture
+  if (m.drop) { const a = m.ammo || {}; m.ammo = { mag: Math.max(0, num(a.mag)), res: Math.max(0, num(a.res)) }; }
   const P = G.player;
   if (m.drop) { // weapon taken from the floor: same rules as tryPickup
     const slot = pickupSlot(m.id), old = P.weapons[slot];
@@ -872,7 +874,7 @@ function applyMatch(f) {
   const m = G.match; if (!m || !f) return;
   if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)));
   const ts = Array.isArray(f.ts) ? f.ts : []; // DR-D1: numbers only (the HUD and the score boards print them)
-  m.time = num(f.time); m.teamScores = [num(ts[0]), num(ts[1])]; m.points = num(f.pts); m.wave = num(f.wave); m.round = num(f.round); m.remaining = num(f.rem); m.lives = num(f.lives);
+  m.time = num(f.time); m.teamScores = [num(ts[0]), num(ts[1])]; m.points = num(f.pts); m.wave = num(f.wave); m.round = num(f.round); m.remaining = num(f.rem); m.lives = Math.min(99, num(f.lives)); // DR-D10: the HUD draws one icon per life
   m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = num(f.insta); m.doubleUntil = num(f.dbl); m.killsTotal = num(f.kt);
   const key = JSON.stringify([m.teamScores, m.points, m.wave, m.round, m.remaining, m.lives, m.insta > G.now, m.doubleUntil > G.now]);
   if (key !== S.mstr) { S.mstr = key; hud.scoreChanged(); }
