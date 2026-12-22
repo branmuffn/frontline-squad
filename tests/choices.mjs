@@ -47,6 +47,17 @@ await T('14B a chopper and a gunship leave between Search & Destroy rounds', () 
   return { during, over, rounds: G.match.hook.roundNo() - r0, after: air(), gone: !scene.parent, kept: st.ready.join() };
 }, (r) => r.during.join() === '1,1' && r.over.join() === '1,1' && r.rounds === 1 && r.after.join() === '0,0' && r.gone && r.kept === 'air');
 
+// 24B: a draw played the defeat tune over its own
+await T('24B a draw plays only the draw sound', () => {
+  const F = window.__frontline, G = F.G, made = [], A = window.BaseAudioContext.prototype, orig = A.createOscillator, o = {};
+  A.createOscillator = function () { const n = orig.call(this); made.push(n); return n; };
+  for (const [name, mine, theirs] of [['draw', 3, 3], ['defeat', 1, 3], ['victory', 3, 1]]) {
+    const P = K.go({ mode: 'tdm' }); K.step(60, 50); G.match.teamScores[P.team] = mine; G.match.teamScores[1 - P.team] = theirs; made.length = 0; F.endMatch('time');
+    o[name] = [K.$('endTitle').textContent, made.filter((n) => n.type === 'triangle').length, made.filter((n) => n.type === 'sawtooth').length]; // the tune (audio.js) and the brass (music.js)
+  }
+  A.createOscillator = orig; return o;
+}, (r) => r.draw[0] === 'Draw' && r.draw[1] === 0 && r.draw[2] > 0 && r.defeat[1] > 0 && r.victory[1] > 0);
+
 // ---- more
 
 await browser.close();

@@ -379,7 +379,7 @@ function finishEnd(reason) {
   const summary = finishMatch(result);
   hud.endMatch();
   stopAmbience();
-  play(result === 'victory' ? 'victory' : 'defeat', null, { important: true });
+  if (result !== 'draw') play(result === 'victory' ? 'victory' : 'defeat', null, { important: true }); // a draw has its own tune (showEnd's stinger); the defeat tune played over it
   exitLock();
   showEnd({ result, title, detail, reason, summary, mode: m.mode, standings: standings(), teamScores: m.teamScores, wave: m.wave, points: m.points, difficulty: DIFFICULTY[m.difficulty].label });
 }
