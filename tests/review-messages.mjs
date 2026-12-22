@@ -2,6 +2,7 @@
 // one side sends messages the game itself never would, straight down its link, and the other side must stay whole:
 //  - DR-D1: text sent as a number (ping, kills, points, lives) or as a name never becomes page content on a joiner
 //  - DR-D2: driving data that isn't numbers never reaches the vehicle (the host's picture stopped)
+//  - DR-D3: whatever a host claims at match end, a joiner's Career totals survive the next load
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -121,6 +122,29 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
   const c = await car();
   check('DR-D2: odd driving data is ignored: the vehicle keeps real numbers and every host frame draws', bad === 0 && c.ok && Math.hypot(c.x - b.x, c.z - b.z) < 3, { bad, c });
   await close();
+}
+
+// ---- DR-D3: a joiner's Career ----
+{
+  const KEY = 'frontline_solo_ops_v2', want = { kills: 4321, deaths: 1234, bestStreak: 17, ffa: 25, wave: 12, survival: 9000 };
+  const pick = (C) => ev(C, (k) => { const p = JSON.parse(localStorage.getItem(k)); return { kills: p.career.kills, deaths: p.career.deaths, bestStreak: p.career.bestStreak, ffa: p.best.ffa, wave: p.best.wave, survival: p.best.survival.normal }; }, KEY);
+  for (const [mode, v] of [['ffa', '"text"'], ['survival', '1e999'], ['ffa', null]]) {
+    const { H, C, run, close } = await room({ mode, map: 'yard' });
+    await ev(C, () => { const p = window.__frontline.G.profile; Object.assign(p.career, { kills: 4321, deaths: 1234, bestStreak: 17 }); p.best.ffa = 25; p.best.wave = 12; p.best.survival.normal = 9000; });
+    if (v) {
+      const s = await ev(C, () => ({ n: window.__frontline.G.now, uid: window.__frontline.net.session.uid }));
+      await fromHost(H, `{"t":"sn","n":${s.n},"u":[[${s.uid},0,0,0,0,0,0,0,9,100,${v},${v},0,0]]}`, `{"t":"stk","n":${v}}`, `{"t":"end","reason":"time","m":{"time":0,"ts":[0,0],"pts":${v},"wave":${v},"round":0,"rem":0,"lives":0}}`);
+      const got = await pick(C);
+      check(`DR-D3: ${mode}, ${v} as the counts: saved Career stays whole`, JSON.stringify(got) === JSON.stringify(want), got);
+    } else { // an honest match: 30 kills, 4 deaths, a streak of 21 counted by the host
+      await ev(H, () => { const G = window.__frontline.G, u = G.units.find((q) => q.remote); u.kills = 30; u.deaths = 4; G.mp.toRemote(u, { t: 'stk', n: 21 }); });
+      await run(40); await sleep(60); await run(10);
+      await ev(H, () => { window.__frontline.net.session.hostEnded('time'); }); await sleep(120);
+      const got = await pick(C);
+      check('DR-D3: an honest match still counts in full', JSON.stringify(got) === JSON.stringify({ ...want, kills: 4351, deaths: 1238, bestStreak: 21, ffa: 30 }), got);
+    }
+    await close();
+  }
 }
 
 await browser.close();
