@@ -94,4 +94,8 @@ export function dropOk(u, id, ammo, t) {
 // or 1.5 find nothing), and a name must be the table's own key (Object.hasOwn), never something inherited.
 export const isIdx = (i, list) => Number.isInteger(i) && i >= 0 && !!list && i < list.length;
 export const own = (table, k) => typeof k === 'string' && !!table && Object.hasOwn(table, k);
+// DR-D1: what the host sends a joiner is shown on the page and saved in Career, so it is made the right type once, where
+// it arrives (net.js). An honest host sends real numbers (null for a clock that isn't running), so nothing changes for it.
+export const num = (v) => (Number.isFinite(v) ? v : 0);
+export const lobbyList = (p) => (Array.isArray(p) ? p.filter((x) => x && typeof x === 'object').map((x) => ({ ...x, ping: num(x.ping) })) : []);
 export const strs = (a, n = 64) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, n) : []);

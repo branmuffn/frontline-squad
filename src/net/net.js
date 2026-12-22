@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -591,7 +591,7 @@ function clientMsg(m) {
       S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
     case 'kicked': status('The host removed you from the room.', 'warn'); { const was = S.live; S.live = false; leave(true); if (was) S.cb.abort('The host removed you from the room.'); else refreshUi(); } return;
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
-    case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg; refreshUi(); return;
+    case 'lobby': S.lobby = lobbyList(m.p); S.lobbyCfg = m.cfg; refreshUi(); return;
     case 'pi': S.link.send({ t: 'po', c: m.c }); return;
     case 'po': if (!Number.isFinite(m.c)) return; S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
     case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn');
@@ -614,13 +614,14 @@ function clientMsg(m) {
     case 'kill': onKillEv(m); break;
     case 'hurt': {
       const P = G.player; if (!P.alive) break;
+      for (const k of ['a', 'hp', 'sx', 'sz']) m[k] = num(m[k]); // DR-D1
       P.health = m.hp; hud.damageFrom(m.sx, m.sz, m.a); play('hurt', null, { gain: 0.8 });
       G.shake = Math.min(0.05, (G.shake || 0) + m.a * 0.0009); P.lastHitAt = G.now;
       break;
     }
     case 'vok': vehOk(m); break;
     case 'cl': netClaymore(m, m.o ? unitById(m.o) : null); break;
-    case 'stk': G.player.streak = m.n; G.player.bestStreak = Math.max(G.player.bestStreak || 0, m.n); checkStreak(m.n); break;
+    case 'stk': m.n = num(m.n); G.player.streak = m.n; G.player.bestStreak = Math.max(G.player.bestStreak || 0, m.n); checkStreak(m.n); break;
     case 'mor': case 'sen': case 'crate': case 'chp': case 'jam': netStreak(m, m.o ? unitById(m.o) : null); break;
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
     case 'hm': hud.hitMarker(m.k); play('hit', null, { important: true }); break;
@@ -847,10 +848,10 @@ function onSnap(m) {
   if (m.m) applyMatch(m.m);
   for (const a of m.u) {
     const [id, x, y, z, yaw, p, c, ms, f, hp, k, d, wi] = a;
-    if (id === S.uid) { const P = G.player; if (P.alive && f & 1) P.health = hp; P.kills = k; P.deaths = d; continue; }
+    if (id === S.uid) { const P = G.player; if (P.alive && f & 1) P.health = num(hp); P.kills = num(k); P.deaths = num(d); continue; } // DR-D1: numbers only (the score boards print them)
     const u = S.proxies.get(id); if (!u) continue;
     if (f & 128 && G.now - (u.lastSwipe || -9) > 0.3) { u.lastSwipe = G.now; if (u.soldier) swipe(u.soldier); } // zombie claw swipe
-    u.kills = k; u.deaths = d; u.health = hp; u.protectUntil = f & 16 ? G.now + 0.2 : 0; u.adsT = f & 32 ? 1 : 0; u.zoomIdx = f & 64 ? 1 : 0;
+    u.kills = num(k); u.deaths = num(d); u.health = num(hp); u.protectUntil = f & 16 ? G.now + 0.2 : 0; u.adsT = f & 32 ? 1 : 0; u.zoomIdx = f & 64 ? 1 : 0;
     u.buf.push({ n: m.n, x, y, z, yaw, p, c, ms, f, w: wi });
     if (u.buf.length > 30) u.buf.shift();
     if (!(f & 1) && u.alive) proxyDie(u, null);
@@ -865,9 +866,10 @@ function onSnap(m) {
 function applyMatch(f) {
   const m = G.match; if (!m || !f) return;
   if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)));
-  m.time = f.time; m.teamScores = f.ts; m.points = f.pts; m.wave = f.wave; m.round = f.round; m.remaining = f.rem; m.lives = f.lives;
-  m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = f.insta; m.doubleUntil = f.dbl; m.killsTotal = f.kt;
-  const key = JSON.stringify([f.ts, f.pts, f.wave, f.round, f.rem, f.lives, f.insta > G.now, f.dbl > G.now]);
+  const ts = Array.isArray(f.ts) ? f.ts : []; // DR-D1: numbers only (the HUD and the score boards print them)
+  m.time = num(f.time); m.teamScores = [num(ts[0]), num(ts[1])]; m.points = num(f.pts); m.wave = num(f.wave); m.round = num(f.round); m.remaining = num(f.rem); m.lives = num(f.lives);
+  m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = num(f.insta); m.doubleUntil = num(f.dbl); m.killsTotal = num(f.kt);
+  const key = JSON.stringify([m.teamScores, m.points, m.wave, m.round, m.remaining, m.lives, m.insta > G.now, m.doubleUntil > G.now]);
   if (key !== S.mstr) { S.mstr = key; hud.scoreChanged(); }
 }
 function proxyDie(u, killer) {
