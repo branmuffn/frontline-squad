@@ -47,9 +47,10 @@ const reloading = () => P.reloadStart >= 0;
 export function refillAmmo() {
   P.attW = {}; const att = (G.profile.loadout && G.profile.loadout.att) || {}; // attachments picked on the loadout screen
   for (const id of P.weapons) if (att[id] && att[id].length) P.attW[id] = withAttachments(id, att[id]);
-  const belt = (BELTS[P.belt] || {}).ammo || 1; // DR-B17: a refill keeps the Bandolier's extra rounds
-  for (const id of P.weapons) { const w = wOf(id); if (!w.melee) P.ammo[id] = { mag: w.mag, res: Math.round(w.reserve * belt) }; }
+  for (const id of P.weapons) if (!WEAPONS[id].melee) P.ammo[id] = fullAmmo(id);
 }
+// DR-B17: full ammo with your own belt (Bandolier) and magazine, for every refill: resupply, care package, Zombies wall guns
+export const fullAmmo = (id) => { const w = wOf(id); return { mag: w.mag, res: Math.round(w.reserve * ((BELTS[P.belt] || {}).ammo || 1)) }; };
 
 export function spawnPlayer(x, y, z, yaw) {
   endDeathCam();
