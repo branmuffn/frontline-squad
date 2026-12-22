@@ -1,0 +1,37 @@
+// The gameplay choices Brian picked on 2026-12-22 (numbers as in that list), one player and bots. The multiplayer half is
+// choices-mp.mjs. usage: node tests/choices.mjs [15B]        (one choice only)
+import { open } from './harness.mjs';
+const fail = [], only = process.argv[2];
+const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
+const { browser, page, errors } = await open({ stub: true, w: 640, h: 360 });
+const T = async (id, fn, good) => { if (only && !id.startsWith(only + ' ')) return; let r; try { r = await page.evaluate(fn); } catch (e) { check(id, false, String(e.message).split('\n')[0]); return; } check(id, !!good(r), r); };
+await page.evaluate(() => {
+  const F = window.__frontline, D = document;
+  const key = (code) => { for (const t of ['keydown', 'keyup']) (D.activeElement || window).dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true, cancelable: true })); };
+  window.K = {
+    key, $: (id) => D.getElementById(id), step: (n, ms) => window.__step(n, ms),
+    // a match that has started, bots standing still
+    go(o, frames = 68) { F.input.freeLook = true; F.deploy({ map: 'yard', skill: 1, count: 3, ...o }); window.__step(frames, 50); for (const b of F.G.bots) { b.brain.stunUntil = 1e9; b.protectUntil = 0; } F.G.player.protectUntil = 1e9; return F.G.player; },
+    pause() { F.input.freeLook = true; F.G.player.lastHitAt = -10; key('Escape'); },
+    screen: () => [...D.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(),
+  };
+});
+
+// 8A: Harbour's warehouse doors faced the map edge: a spawn inside had no way out for bots. Checked on every map.
+await T('8A bots can walk from every spawn to the middle, on every map', () => {
+  const F = window.__frontline, G = F.G, out = {};
+  for (const map of ['yard', 'harbour', 'gorge', 'radar', 'atomic', 'atomicnight', 'outpost']) {
+    F.input.freeLook = true; F.deploy({ mode: 'ffa', map, count: 0 });
+    const W = G.world, B = W.def.bounds, cx = (B.minX + B.maxX) / 2, cz = (B.minZ + B.maxZ) / 2, all = [...W.spawns.ffa, ...W.spawns.teams[0], ...W.spawns.teams[1]];
+    const y = (s) => F.physics.supportHeight(s[0], s[1], 0.2, (s[2] || 0) + 0.5), mid = all.slice().sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))[0];
+    out[map] = all.filter((s) => !F.nav.findPath(s[0], y(s), s[1], mid[0], y(mid), mid[1])).map(String);
+  }
+  return out;
+}, (r) => Object.values(r).every((l) => !l.length));
+
+// ---- more
+
+await browser.close();
+check('no page errors', !errors.length, errors.slice(0, 3));
+console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK choices');
+process.exitCode = fail.length ? 1 : 0;

@@ -4,7 +4,7 @@ import { crate, container, lampPost } from './props.js';
 
 const C = ['contOrange', 'contBlue', 'contGreen', 'contRed', 'contGray'];
 function stairs(b, x0, x1, z0, z1, h, axis = 'x') { b.ramp(x0, x1, z0, z1, axis, 0, h, 'steelRust'); }
-function warehouse(b, cx, sx) { // shell 14 x 18, doorway facing the middle, roof walk via stairs inside
+function warehouse(b, cx, sx) { // shell 14 x 18, doorway on the sx side
   const w = 14, d = 18, h = 6, t = 0.4, ix = cx + sx * (w / 2 - t / 2);
   b.solid(cx - sx * (w / 2 - t / 2), 0, 0, t, h, d, 'metalDark'); // back wall
   b.solid(cx, 0, d / 2 - t / 2, w, h, t, 'metalDark'); b.solid(cx, 0, -d / 2 + t / 2, w, h, t, 'metalDark');
@@ -59,8 +59,8 @@ export default {
     stairs(b, -24.6, -21.4, -10.5, -3.5, 2.9, 'z'); stairs(b, 1.4, 4.6, -6.5, 0.5, 2.9, 'z'); stairs(b, 15.4, 18.6, 2.5, 9.5, 2.9, 'z'); stairs(b, -10.6, -7.4, -1.5, 5.5, 2.9, 'z');
     // loose cover
     for (const [x, z] of [[-30, -20], [30, 20], [-30, 8], [30, -8], [-2, -26], [2, 20], [-14, 10], [14, -10]]) crate(b, x, z, 1.6, 1.3);
-    // warehouses at both ends
-    warehouse(b, -38, -1); warehouse(b, 38, 1);
+    // warehouses at both ends, doors towards the middle (they faced the map edge, and bots got stuck inside and behind them)
+    warehouse(b, -38, 1); warehouse(b, 38, -1);
     for (const [x, z] of [[-26, -30], [26, -30], [-26, 22], [26, 22]]) lampPost(b, x, z, 8);
     // south fence line
     b.solid(0, 0, -33.6, 92, 2.6, 0.3, 'steelRust', { pass: true });
