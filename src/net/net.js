@@ -25,9 +25,9 @@ import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
 import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs } from './guard.js';
-import { placeClaymore, netClaymore } from '../entities/gear.js';
+import { placeClaymore, netClaymore, claymoreMsgs } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
-import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
+import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer, streakMsgs } from '../entities/streaks.js';
 
 // room size: 12 normally, 16 with the host's 'Experimental' option (star topology: the host uploads to everyone)
 export function maxPlayers() { const c = S.host ? S.cfg : S.lobbyCfg; return c && c.big ? 16 : 12; }
@@ -368,7 +368,7 @@ function migrate(saved) {
 }
 function lateJoin(r) {
   const cfg = S.liveCfg, mode = cfg.mode;
-  if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); chat.add('', `${r.name} is spectating`, 'sys'); return; }
+  if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); catchUp(r); chat.add('', `${r.name} is spectating`, 'sys'); return; }
   const back = S.dropped[r.name];
   if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = back && back.team === 1 ? 1 : 0; /* DR-C8: a reconnect is no cure */ else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
   const [u] = makeRemoteUnits(mode, [r]);
@@ -377,7 +377,7 @@ function lateJoin(r) {
   spawnRemote(u, S.cb.pickSpawn(u), false);
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
   r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true });
-  sendRoster(true);
+  sendRoster(true); catchUp(r);
   if (back && back.out && back.out === G.match.hook.roundNo()) { // DR-C9: one life per round, also after a reconnect: out until the next one
     u.alive = false; u.health = 0; u.respawnAt = 1e9; u.soldier.root.visible = false;
     r.link.send({ t: 'kill', k: 0, v: u.id, w: '', ra: 1e9 });
@@ -507,7 +507,13 @@ S.spawnEv = (kind, owner, a, gk) => {
 };
 S.door = (i) => { if (S.client && S.live) S.link.send({ t: 'door', i }); };
 S.barrel = (c, dmg) => { if (S.client && S.live) S.link.send({ t: 'brl', i: (G.world.barrelCols || []).indexOf(c), a: r2(dmg) }); };
-S.dropAdded = (d) => { if (S.host && S.live && !S.replay) { d.key = ++S.dropKey; bcast({ t: 'dr+', k: d.key, id: d.id, p: [r2(d.x), r2(d.y), r2(d.z)] }); } };
+const dropMsg = (d) => ({ t: 'dr+', k: d.key, id: d.id, p: [r2(d.x), r2(d.y), r2(d.z)] });
+// DR-C11: these are announced once, when they appear. Someone who comes in mid-match gets the ones already there.
+function catchUp(r) {
+  const H = G.match.hook, items = [...drops.filter((d) => d.key).map(dropMsg), ...claymoreMsgs(), ...streakMsgs(), ...(H && H.netItems ? H.netItems() : [])];
+  for (const m of items) r.link.send(m);
+}
+S.dropAdded = (d) => { if (S.host && S.live && !S.replay) { d.key = ++S.dropKey; bcast(dropMsg(d)); } };
 S.dropRemoved = (d) => { if (S.host && S.live && d.key) bcast({ t: 'dr-', k: d.key }); };
 S.take = (d) => { S.link.send({ t: 'take', k: d.key }); };
 // pings: the host shows/relays them to the sender's team (everyone in co-op); FFA pings stay with the sender
@@ -556,7 +562,7 @@ function hostMsg(r, m) {
       return;
     }
     case 'quit': if (u) { removeRemoteUnit(r); sendSuccession(); hud.notice(`${r.name} left the match`); } else if (r.spec) r.out = true; return;
-    case 'need': resendStart(r); return;
+    case 'need': resendStart(r); if (S.live && (r.unit || (r.spec && !r.out))) catchUp(r); return;
     case 'go': r.go = true; return; // the joiner confirms it got its start
   }
   if (!S.live || !u) return;
@@ -645,7 +651,7 @@ function clientMsg(m) {
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
     case 'hm': hud.hitMarker(m.k); play('hit', null, { important: true }); break;
     case 'gr': case 'rk': replaySpawn(m, unitById(m.o)); break;
-    case 'dr+': S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; S.replay = false; break;
+    case 'dr+': S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; drops[drops.length - 1].until = Infinity; /* DR-C11: the host says when it's gone ('dr-'); a late joiner's clock still jumps to the host's */ S.replay = false; break;
     case 'dr-': { const d = drops.find((x) => x.key === m.k); if (d) removeDrop(d); break; }
     case 'give': clientGive(m); break;
     case 'mode': { const H = G.match && G.match.hook; if (H && H.netMsg) H.netMsg(m); break; }

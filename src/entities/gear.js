@@ -76,12 +76,14 @@ function clMesh(x, y, z, yaw) {
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3a28 })); led.position.set(0.08, 0.22, -0.04); g.add(led);
   g.position.set(x, y, z); g.rotation.y = yaw; G.scene.add(g); return g;
 }
+const clMsg = (c) => ({ t: 'cl', k: c.key, p: [c.x, c.y, c.z, c.yaw].map((v) => Math.round(v * 100) / 100), o: c.owner ? c.owner.id : 0 });
+export const claymoreMsgs = () => claymores.map(clMsg); // DR-C11: what's already out there, for someone who joins late
 export function placeClaymore(owner, x, y, z, yaw, key) {
   const mine = owner ? claymores.filter((c) => c.owner === owner) : [];
   if (mine.length >= 2) removeClaymore(mine[0], false);
   const c = { key: key || ++clKey, owner, x, y, z, yaw, armAt: G.now + 1.0, trip: 0, mesh: clMesh(x, y, z, yaw), ghost: !!key && !!(G.mp && G.mp.client) };
   claymores.push(c);
-  const m = host(); if (m) m.bcast({ t: 'cl', k: c.key, p: [x, y, z, yaw].map((v) => Math.round(v * 100) / 100), o: owner ? owner.id : 0 });
+  const m = host(); if (m) m.bcast(clMsg(c));
   return c;
 }
 export function removeClaymore(c, boom) {

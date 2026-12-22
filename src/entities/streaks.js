@@ -21,13 +21,16 @@ const host = () => (G.mp && G.mp.live && G.mp.host ? G.mp : null);
 const joiner = () => !!(G.mp && G.mp.live && G.mp.client);
 const r2 = (v) => Math.round(v * 100) / 100;
 let sentryKey = 0;
+const morMsg = (l) => ({ t: 'mor', s: l.map((q) => [r2(q.x), r2(q.z), r2(q.at)]) }), senMsg = (s) => ({ t: 'sen', k: s.key, p: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], o: s.owner.id, u: r2(s.until) });
+const crateMsg = (c) => ({ t: 'crate', k: c.key, p: [r2(c.x), r2(c.y), r2(c.z)], o: c.owner ? c.owner.id : 0, l: c.landed ? 1 : undefined });
+export const streakMsgs = () => [...streakState.sentries.map(senMsg), ...streakState.crates.map(crateMsg), morMsg(streakState.shells)]; // DR-C11: what's already out there, for someone who joins late (choppers send themselves)
 function addShells(list) {
   streakState.shells.push(...list);
-  const m = host(); if (m) m.bcast({ t: 'mor', s: list.map((q) => [r2(q.x), r2(q.z), r2(q.at)]) });
+  const m = host(); if (m) m.bcast(morMsg(list));
 }
 function addSentry(s) {
   s.key = ++sentryKey; streakState.sentries.push(s);
-  const m = host(); if (m) m.bcast({ t: 'sen', k: s.key, p: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], o: s.owner.id, u: r2(s.until) });
+  const m = host(); if (m) m.bcast(senMsg(s));
 }
 const strike = (x, z, owner) => Array.from({ length: 6 }, (_, i) => { const a = rand(0, 6.28), r = rand(0, 6.5); return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, at: G.now + 1.6 + i * 0.55 + rand(0, 0.25), whistled: false, owner }; });
 // joiner side: mirrored strikes and sentries (visual only; the host applies all damage)
@@ -35,7 +38,7 @@ export function netStreak(m, owner) {
   if (m.t === 'mor') for (const [x, z, at] of m.s) streakState.shells.push({ x, z, at, whistled: false, owner: null, ghost: true });
   else if (m.t === 'sen' && m.p) { const [x, y, z, yaw] = m.p, sn = makeSentry(x, y, z, yaw, owner || G.player); sn.key = m.k; sn.until = m.u; sn.ghost = true; streakState.sentries.push(sn); }
   else if (m.t === 'sen') { const i = streakState.sentries.findIndex((q) => q.key === m.k); if (i >= 0) { explodeSentry(streakState.sentries[i]); streakState.sentries.splice(i, 1); } }
-  else if (m.t === 'crate') { if (m.p) { const c = makeCrate(m.p[0], m.p[1], m.p[2], owner); c.key = m.k; c.ghost = true; } else removeCrate(streakState.crates.find((q) => q.key === m.k)); }
+  else if (m.t === 'crate') { if (m.p) { const c = makeCrate(m.p[0], m.p[1], m.p[2], owner); c.key = m.k; c.ghost = true; if (m.l) c.fy = c.y; } else removeCrate(streakState.crates.find((q) => q.key === m.k)); }
   else if (m.t === 'chp') { let c = streakState.choppers.find((q) => q.key === m.k); if (m.x) { if (c) chopperDown(c, false); } else { if (!c) { c = newChopper(owner, m.k); c.ghost = true; } [c.x, c.y, c.z, c.yaw] = m.p; } }
   else if (m.t === 'jam') { if (!G.player || G.player.team !== m.tm) { streakState.jamUntil = Math.max(streakState.jamUntil, m.u); hud.notice('Enemy counter-UAV: radar jammed'); } }
 }
@@ -246,7 +249,7 @@ function makeCrate(x, y, z, owner) {
 }
 function dropCrate(x, z, owner) {
   const y = supportHeight(x, z, 0.5, 60), c = makeCrate(x, y, z, owner);
-  const m = host(); if (m) m.bcast({ t: 'crate', k: c.key, p: [r2(x), r2(y), r2(z)], o: owner ? owner.id : 0 });
+  const m = host(); if (m) m.bcast(crateMsg(c));
 }
 function removeCrate(c) { if (!c) return; const i = streakState.crates.indexOf(c); if (i >= 0) streakState.crates.splice(i, 1); G.scene.remove(c.mesh); const m = host(); if (m && !c.ghost) m.bcast({ t: 'crate', k: c.key }); }
 const CRATE_LOOT = ['refill', 'refill', 'mortar', 'sentry', 'air', 'uav'];

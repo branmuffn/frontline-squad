@@ -1,6 +1,8 @@
 // Multiplayer sessions between honest players (deep review, 2026-12-22, area C + F3, D11, D12):
-//   node tests/review-session.mjs [ids]   part 1 (who takes over, reconnecting, the end of a match, rematches)
-//   node tests/review-session2.mjs [ids]  part 2 (what late joiners and joiners see, votes, watchers, hidden pages)
+//   node tests/review-session.mjs 1   who takes over, joining and leaving, the end of a match, rematches
+//   node tests/review-session.mjs 2   what a reconnect or a late join brings back
+//   node tests/review-session.mjs 3   what joiners see and hear, votes, watchers, hidden pages
+//   Add ids to run only those (node tests/review-session.mjs 2 C8).
 // Pages connect with manual codes; no room broker is needed (__NET_OPTS.fakeRooms answers for it). A reconnect is played
 // by closing the joiner's link the way a dropped network does and joining again with a fresh manual code.
 import { createRequire } from 'module';
@@ -15,7 +17,7 @@ window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__
 performance.now=function(){return window.__t;};window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
 const html = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
-const errors = [], fail = [], part = globalThis.__reviewPart || 1, only = process.argv.slice(2).filter((a) => /^[CDF]\d/.test(a));
+const errors = [], fail = [], part = +process.argv[2] || 1, only = process.argv.slice(2).filter((a) => /^[CDF]\d/.test(a));
 const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(info))); if (!ok) fail.push(n); };
 const T0 = Date.now(), lap = (n) => { if (process.env.LAP) console.log('      ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s ' + n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (p, f, a) => p.evaluate(f, a);
@@ -54,7 +56,7 @@ async function drop(H, C) {
 const hidden = (p, on) => ev(p, (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, on);
 const me = (p) => ev(p, () => { const F = window.__frontline, G = F.G, S = F.net.session; return { role: S.role, live: !!S.live, reconnecting: !!S.reconnecting, link: !!S.link, state: G.state, team: G.player && G.player.team, scr: [...document.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(','), status: document.getElementById('mpStatus').textContent, banner: document.getElementById('banner').textContent.trim() }; });
 const unit = (H, name) => ev(H, (n) => { const u = window.__frontline.G.units.find((q) => (q.isPlayer ? 'me' : q.name) === n); return u ? { alive: u.alive, team: u.team, kills: u.kills, deaths: u.deaths, gg: u.gg, assists: u.assists, style: u.soldier && u.soldier.style } : null; }, name);
-const T1 = {}, T2 = {};
+const T1 = {}, T2 = {}, T3 = {};
 const H = await mk('HOST'), A = await mk('ANNA'), B = await mk('BEN'), pages = [H, A, B]; lap('pages');
 
 // C1: ANNA's link drops, the match ends while she is away, and she gets back into the room: her old map must go away.
@@ -148,7 +150,7 @@ T1.C17 = async () => {
 };
 
 // C7: Gun Game. BEN is on tier 4 and reconnects: same tier, same gun. The same after a host change, for the new host and the others.
-T1.C7 = async () => {
+T2.C7 = async () => {
   await room(H, { mode: 'gungame' }, [[A, 'ANNA'], [B, 'BEN']]);
   await ev(H, () => { const G = window.__frontline.G, u = (n) => G.units.find((q) => q.name === n); Object.assign(u('ANNA'), { gg: 7, kills: 7 }); Object.assign(u('BEN'), { gg: 3, kills: 3 }); }); await run([H, A, B], 24);
   const mine = (p) => ev(p, () => { const P = window.__frontline.G.player; return { gg: P.gg, gun: P.weapons[0], kills: P.kills }; });
@@ -161,7 +163,7 @@ T1.C7 = async () => {
 };
 
 // C8: Infection. A reconnect is no cure; nobody infected any more: someone new is; no survivors left: the match ends.
-T1.C8 = async () => {
+T2.C8 = async () => {
   const sides = (o) => ev(H, (o) => { const F = window.__frontline, G = F.G; for (const u of G.units) { const t = o[u.isPlayer ? 'HOST' : u.name]; if (t && u.remote) F.net.session.toRemote(u, { t: 'mode', inf: 1 }); u.team = t; } }, o);
   await room(H, { mode: 'infection' }, [[A, 'ANNA'], [B, 'BEN']]); await sides({ HOST: 0, ANNA: 1, BEN: 0 }); await run([H, A, B], 24);
   await drop(H, A); await run([H, B], 60); await join(H, A, 'ANNA'); await run([H, A, B], 24);
@@ -186,7 +188,7 @@ T1.C8 = async () => {
 };
 
 // C9: Search & Destroy. ANNA is dead and reconnects in the same round: still out. In the next round she plays again.
-T1.C9 = async () => {
+T2.C9 = async () => {
   await room(H, { mode: 'snd', count: 2 }, [[A, 'ANNA'], [B, 'BEN']]);
   const round = () => ev(H, () => window.__frontline.G.match.hook.netState()[0]);
   await ev(H, () => { const F = window.__frontline; for (const b of F.G.bots) b.brain.stunUntil = 1e9; const u = F.G.units.find((q) => q.name === 'ANNA'); u.protectUntil = 0; F.damage(u, 999, null, { weapon: 'fall' }); }); await run([H, A, B], 12); const r0 = await round(), u0 = await unit(H, 'ANNA');
@@ -213,10 +215,26 @@ T1.C19 = async () => {
   check('C19: an old rejoin does not come back to life in another room', a.link && !a.joined && /^Connected/.test(a.status), a);
 };
 
+// C11: what already lies around must be there for someone who comes in mid-match (32 s in: their clock then jumps to the host's).
+T2.C11 = async () => {
+  await room(H, { mode: 'ffa', power: false }, [[A, 'ANNA'], [B, 'BEN']]); await ev(H, () => { for (let i = 0; i < 64; i++) window.__step(10, 50); }); await sleep(40); await run([A, B], 8);
+  await ev(H, () => { const F = window.__frontline; F.worldprops.dropWeapon('rpg', 3, 0, 3, null, true); F.worldprops.dropWeapon('ak47', 4, 0, 3); });
+  const guns = (p) => ev(p, () => window.__frontline.worldprops.drops.map((d) => d.id).join());
+  await drop(H, A); await join(H, A, 'ANNA'); await run([H, A, B], 32); const g = [await guns(H), await guns(B), await guns(A)];
+  check('C11: guns on the ground are there after a reconnect, once', g[0] === 'rpg,ak47' && g[1] === g[0] && g[2] === g[0], g);
+  await ev(H, () => { const F = window.__frontline, D = F.worldprops; D.drops.slice().forEach(D.removeDrop); }); await run([H, A], 8); check('C11: and gone when the host says so', (await guns(A)) === '', await guns(A));
+  // a claymore, a sentry and a falling care package; a watcher gets them too
+  const set = (p) => ev(p, () => { const F = window.__frontline, s = F.streakState; return [F.claymores.length, s.sentries.length, s.crates.length].join(); });
+  await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'BEN'), l = u.rec.link; F.placeClaymore(F.G.player, 5, 0, 5, 0); u.sready = ['sentry', 'care']; l.onmsg({ t: 'use', id: 'sentry', x: u.x + 1, z: u.z, yaw: 0 }); l.onmsg({ t: 'use', id: 'care', x: 2, z: 2 }); }); await run([H, B], 12);
+  await drop(H, A); await join(H, A, 'ANNA'); await run([H, A, B], 16); const w = [await set(H), await set(B), await set(A)];
+  await ev(A, () => window.__frontline.net.leave()); await sleep(40); await join(H, A, 'ANNA', true); await run([H, A, B], 16); w.push(await set(A));
+  check('C11: claymores, sentries and care packages too, also for a watcher', w.every((x) => x === '1,1,1'), w);
+};
+
 //--- end of checks
-const list = part === 2 ? T2 : T1;
+const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
 check('no page errors', !errors.length, errors.slice(0, 4));
-console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-session' + (part === 2 ? '2' : ''));
+console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-session ' + part);
 process.exitCode = fail.length ? 1 : 0;
 await browser.close();

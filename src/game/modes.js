@@ -282,13 +282,14 @@ function zGive(id) {
 function spend(n) { const m = G.match; if (m.points < n) { play('deny'); hud.notice('Not enough points'); return false; } m.points -= n; hud.scoreChanged(); return true; }
 function addPoints(n) { const m = G.match; m.points += Math.round(n * (m.mode === 'zombies' ? zd().pts : 1)) * (G.now < m.doubleUntil ? 2 : 1); hud.scoreChanged(); }
 let puKey = 0;
+const puMsg = (p) => ({ t: 'pu', a: '+', k: p.key, id: p.id, x: p.x, y: p.y, z: p.z });
 function spawnPowerup(x, y, z, forced, key) {
   const [id, name, col] = forced || pick(POWERUPS);
   const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), std(col, { e: col, ei: 1.4, m: 0.3 }));
   mesh.position.set(x, y + 0.8, z); G.scene.add(mesh);
   const p = { id, name, x, y, z, mesh, until: G.now + 25, key: key || ++puKey };
   powerups.push(p);
-  if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '+', k: p.key, id, x, y, z });
+  if (G.mp && G.mp.live && G.mp.host) G.mp.bcast(puMsg(p));
 }
 function dropPowerup(i) { const p = powerups[i]; disposeObject(p.mesh); powerups.splice(i, 1); if (G.mp && G.mp.live && G.mp.host) G.mp.bcast({ t: 'pu', a: '-', k: p.key }); }
 const coop = (u) => u && (u.isPlayer || u.remote);
@@ -379,6 +380,7 @@ const zombies = {
   },
   // multiplayer client: the host's answers
   netGive(m) { zGive(m.id); play('pickup'); hud.notice(m.box ? `The box gave you ${WEAPONS[m.id].name}` : m.owned ? `${WEAPONS[m.id].name} ammo` : `Bought ${WEAPONS[m.id].name}`); },
+  netItems: () => powerups.map(puMsg), // DR-C11: what already lies around, for someone who joins late
   netPowerup(m) {
     if (m.a === '+') spawnPowerup(m.x, m.y, m.z, POWERUPS.find((p) => p[0] === m.id), m.k);
     else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { disposeObject(powerups[i].mesh); powerups.splice(i, 1); } }
