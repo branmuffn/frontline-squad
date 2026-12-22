@@ -420,13 +420,13 @@ function runOver(v, driver) {
   if (Math.abs(v.speed) < 2) return;
   for (const u of G.units) {
     if (!u.alive || u.vehicle === v) continue;
-    if (u.y > v.y + JEEP.y1 || u.y + u.h < v.y) continue;
+    if (u.y > v.y + v.spec.y1 || u.y + u.h < v.y) continue;
     const [lx, lz] = local(v, u.x, u.z);
-    if (Math.abs(lx) > JEEP.hw + u.r || Math.abs(lz) > JEEP.hd + u.r) continue;
+    if (Math.abs(lx) > v.spec.hw + u.r || Math.abs(lz) > v.spec.hd + u.r) continue; // DR-B19: its own size, not the jeep's
     const sp = Math.abs(v.speed);
     if (sp > 5.5 && (!driver || isEnemy(driver, u) || !driver.team && driver !== u)) { damage(u, 40 + sp * 9, driver, { weapon: 'roadkill', sx: v.x, sz: v.z }); v.speed *= 0.85; }
     // shove them aside
-    const side = lx >= 0 ? 1 : -1, [px, pz] = world(v, side * (JEEP.hw + u.r + 0.05), lz);
+    const side = lx >= 0 ? 1 : -1, [px, pz] = world(v, side * (v.spec.hw + u.r + 0.05), lz);
     if (!blocked(px, pz, u.r, u.y, u.h)) { u.x = px; u.z = pz; }
   }
 }

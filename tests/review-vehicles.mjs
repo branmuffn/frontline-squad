@@ -125,6 +125,13 @@ await page.evaluate(() => {
   check('F5 throb fades further out', r[30].throb < 0.02 && r[80].throb < 0.004, r);
 }
 
+{ // B19: an ATV hits what is in front of it, not someone 1.3 m to the side; the jeep still does
+  const r = await page.evaluate(() => { const out = {}, F = window.__frontline, G = F.G;
+    for (const [type, off] of [['atv', 0.3], ['atv', 1.3], ['jeep', 1.3]]) { const { v, c } = ride(type, { count: 1 }), b = G.bots[0]; b.dummy = true; park(v, c.x, c.z + 5); put(b, c.x + off, 0, c.z); b.health = 100; key('KeyW'); v.speed = 15; let gap = 9; for (let i = 0; i < 35 && b.alive && b.health === 100; i++) { gap = Math.min(gap, Math.abs(b.x - v.x) - v.spec.hw - b.r); __step(1); } key('KeyW', true); out[type + off] = { hit: b.health < 100, gap: r2(gap) }; } return out; });
+  check('B19 ATV: run over in front, missed beside', r['atv0.3'].hit && !r['atv1.3'].hit && r['atv1.3'].gap > 0.2, r);
+  check('B19 jeep: 1.3 m to the side is still a hit', r['jeep1.3'].hit, r['jeep1.3']);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
