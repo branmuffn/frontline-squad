@@ -11,7 +11,7 @@ import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 import { goFullscreen } from '../core/touch.js';
 import { copyText } from '../ui/clip.js';
-import { keepFocus } from '../ui/focus.js';
+import { keepFocus, markSel } from '../ui/focus.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
@@ -146,8 +146,8 @@ function refreshPhone() {
     $('mpMapTiles').innerHTML = maps.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}><canvas width="192" height="104"></canvas><span>${esc(MAPS[v].name)}</span></button>`).join('');
     $('mpMapTiles').querySelectorAll('button').forEach((b) => previewInto(b.querySelector('canvas'), b.dataset.v));
   }
-  $('mpModeChips').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === mode));
-  $('mpMapTiles').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === map));
+  $('mpModeChips').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === mode));
+  $('mpMapTiles').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === map));
   $('mpMapLine').classList.toggle('hidden', mode === 'range'); // the range is its own map
   refreshTabs();
 }

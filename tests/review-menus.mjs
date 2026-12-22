@@ -10,6 +10,9 @@ const HELP = () => {
   window.key = (code, el, more) => { const o = { code, key: code.replace(/^(Key|Digit)/, ''), bubbles: true, cancelable: true, ...more }, e = new KeyboardEvent('keydown', o); el.dispatchEvent(e); el.dispatchEvent(new KeyboardEvent('keyup', o)); return e.defaultPrevented; };
   window.blocked = (codes, el) => codes.filter((c) => key(c, el));
   window.play = (cfg, n = 300) => { F.input.freeLook = true; F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 1, ...cfg }); F.G.player.protectUntil = 1e9; window.__step(n); };
+  // chosen or not: every choice button must say the same to a screen reader as its look (class sel / on) says
+  window.unsaid = (box) => { const all = [...document.querySelectorAll(box + ' button')], st = (b) => b.getAttribute('aria-pressed') || b.getAttribute('aria-selected'), look = (b) => b.classList.contains('sel') || b.classList.contains('on');
+    return all.length && all.some(look) && all.every((b) => st(b) === String(look(b))) ? [] : [box]; };
   window.leave = () => { if (F.G.state === 'paused') { $('quit').click(); $('quit').click(); } };
 };
 const { page, errors, browser } = await open({ stub: true, w: 1280, h: 720 });
@@ -71,6 +74,15 @@ await ev(HELP);
   const p = await ev(() => { const o = []; tapOn($('openSettings')); o.push(at()); const b = q('#qualSel [data-v=max]'); tapOn(b); o.push(at()); tapOn($('resetSettings')); tapOn($('settingsDone')); o.push(at()); return o; });
   check('DR-E7 mouse and touch: no button is ever given the focus (so no ring can appear), titles have no ring', eq(p, ['title:settings', '!', 'title:menu']) && /h1:focus, h2:focus \{ outline: none; \}/.test(css), p);
 }
+{ // DR-E8: screen readers hear which option is chosen
+  const r = await ev(() => { const o = [], c = (...b) => { for (const x of b) o.push(...unsaid(x)); };
+    q('#modeSel [data-v=tdm]').click(); q('#mapSel button:nth-child(2)').click(); c('#modeSel', '#mapSel', '#diffSel', '#countSel'); q('#modeSel [data-v=ffa]').click(); q('#mapSel button').click();
+    $('openSettings').click(); q('#fpsSel [data-v="30"]').click(); q('#crossSel button:nth-child(3)').click(); c('#touchSel', '#qualSel', '#fpsSel', '#pixSel', '#shadowSel', '#scaleSel', '#partSel', '#crossSel', '#setSlotSel', '#namesSel', '#setTabs'); $('resetSettings').click(); $('settingsDone').click();
+    $('openLoadout').click(); c('#presetTabs', '#slotSel'); for (const b of [...document.querySelectorAll('#loTabs button')].map((x) => x.dataset.t)) { q(`#loTabs [data-t=${b}]`).click(); if (b !== 'att') c('#loRow'); } c('#loTabs'); $('loadoutDone').click();
+    $('openStreaks').click(); o.push(...[...document.querySelectorAll('.sk-pick')].filter((b) => b.getAttribute('aria-pressed') !== String(b.textContent === 'Equipped')).map(() => 'streaks')); $('streaksDone').click();
+    play({ mode: 'range', count: 0 }); key('KeyB', document.body); q('#armPrimary button').click(); c('#armPrimary'); q('#armPrimary button').click(); key('Escape', document.body); key('Escape', document.body); leave(); return o; });
+  check('DR-E8 every chosen option also says so to a screen reader', eq(r, []), r);
+}
 //--next
 //--phone
 { // a phone, 915x412
@@ -84,6 +96,10 @@ await ev(HELP);
   { // DR-E13
     const r = await pev(() => { $('openSettings').click(); q('#touchSel [data-v=off]').click(); const off = F.input.touch; $('resetSettings').click(); const r = [off, F.G.profile.settings.touch, F.input.touch, document.body.classList.contains('touch')]; $('settingsDone').click(); return r; });
     check('DR-E13 phone: Reset brings the touch controls back at once', eq(r, [false, 'auto', true, true]), r);
+  }
+  { // DR-E8: the phone lobby's mode chips and map tiles
+    const r = await pev(() => { window.__NET_OPTS = { nobroker: true }; F.openMp(); $('mpHost').click(); $('mpMode').value = 'tdm'; $('mpMode').dispatchEvent(new Event('change')); const o = [...unsaid('#mpModeChips'), ...unsaid('#mpMapTiles')]; $('mpBack').click(); $('mpBack').click(); return o; });
+    check('DR-E8 phone lobby: mode and map say which is chosen', eq(r, []), r);
   }
   //--next phone
   check('no page errors (phone)', P.errors.length === 0, P.errors.slice(0, 3)); await P.browser.close();

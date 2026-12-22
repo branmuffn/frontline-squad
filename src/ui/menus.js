@@ -15,7 +15,7 @@ import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
 import { requestPersist } from '../engine/persist.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
-import { initFocus, leaveScreen, enterScreen, keepFocus } from './focus.js';
+import { initFocus, leaveScreen, enterScreen, keepFocus, markSel } from './focus.js';
 
 const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls', 'pause', 'end', 'armory', 'mp'];
 let cb = null, back = 'menu';
@@ -57,9 +57,9 @@ function drawPreview(canvas, def) {
 
 // ---------- main menu ----------
 function seg(container, items, current, onPick) {
-  container.innerHTML = items.map((it) => `<button type="button" data-v="${esc(it.v)}" class="${String(it.v) === String(current) ? 'sel' : ''}">${it.html}</button>`).join('');
+  container.innerHTML = items.map((it) => `<button type="button" data-v="${esc(it.v)}" class="${String(it.v) === String(current) ? 'sel' : ''}" aria-pressed="${String(it.v) === String(current)}">${it.html}</button>`).join('');
   container.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
-    container.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt));
+    container.querySelectorAll('button').forEach((q) => markSel(q, q === bt));
     onPick(bt.dataset.v);
   }));
 }
@@ -79,10 +79,10 @@ function refreshMenu() {
     mapSel.innerHTML = MAP_LIST.map((d) => `<button type="button" data-v="${d.id}"><canvas width="160" height="160"></canvas><span><b>${d.name}</b><small>${esc(d.blurb)}</small></span></button>`).join('');
     mapSel.querySelectorAll('button').forEach((bt, i) => {
       drawPreview(bt.querySelector('canvas'), MAP_LIST[i]);
-      bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt)); cb.onMapPreview(L.map); });
+      bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => markSel(q, q === bt)); cb.onMapPreview(L.map); });
     });
   }
-  mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q.dataset.v === L.map));
+  mapSel.querySelectorAll('button').forEach((q) => markSel(q, q.dataset.v === L.map));
   refreshCounts(); refreshBest(); refreshSandbox(); refreshVehicles();
 }
 // Vehicles: On/Off (default Off), only for maps with vehicle spots and modes that use them
@@ -212,7 +212,7 @@ const refreshLoadout = keepFocus(() => {
   if (!tabs.some((t) => t[0] === loTab)) loTab = 'g0';
   $('loTabs').innerHTML = tabs.map(([i, l, v]) => `<button type="button" role="tab" aria-selected="${i === loTab}" class="${i === loTab ? 'sel' : ''}" data-t="${i}"><b>${l}</b><small>${esc(v)}</small></button>`).join('');
   $('loTabs').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { loTab = bt.dataset.t; refreshLoadout(); }));
-  const pick = (cards, onPick) => { $('loRow').innerHTML = cards.join(''); $('loRow').querySelectorAll('button:not([disabled])').forEach((bt) => bt.addEventListener('click', () => { onPick(bt.dataset.v); saveProfile(); refreshLoadout(); })); };
+  const pick = (cards, onPick) => { $('loRow').innerHTML = cards.join(''); $('loRow').querySelectorAll('button').forEach((bt) => markSel(bt, bt.classList.contains('sel'))); $('loRow').querySelectorAll('button:not([disabled])').forEach((bt) => bt.addEventListener('click', () => { onPick(bt.dataset.v); saveProfile(); refreshLoadout(); })); };
   const gearCard = (k, d, sel, ico) => `<button type="button" class="lo-card ${sel ? 'sel' : ''}" data-v="${k}">${icon(ico || k)}<b>${esc(d.name)}</b><small>${esc(hud.phoneText(d.desc))}</small></button>`;
   $('loOpExtra').classList.toggle('hidden', loTab !== 'op');
   // Gun stats W1 (Brian, 2026-11-15): gun tiles show picture, name and type; the picked gun's 5 stats sit once in a bar above them.
@@ -259,7 +259,7 @@ export const streakHow = (s) => hud.howText(s.how);
 const refreshStreaks = keepFocus(() => {
   const st = G.profile.streaks, picks = st.picks;
   $('streakCards').innerHTML = `<p class="small-note">Pick three (${picks.length}/3). Kill counts are yours to tune; in multiplayer the host's counts apply to everyone.</p>` + [...STREAKS].sort((a, b) => (st.kills[a.id] ?? a.kills) - (st.kills[b.id] ?? b.kills)).map((s) => { const on = picks.includes(s.id), k = st.kills[s.id] ?? s.kills;
-    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" data-p="${s.id}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
+    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" aria-pressed="${on}" data-p="${s.id}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
   $('streakCards').querySelectorAll('.sk-step').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.k, def = STREAKS.find((s) => s.id === id); st.kills[id] = Math.max(2, Math.min(30, (st.kills[id] ?? def.kills) + Number(b.dataset.d))); saveProfile(); refreshStreaks(); }));
   $('streakCards').querySelectorAll('.sk-pick').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.p, i = picks.indexOf(id); if (i >= 0) { if (picks.length > 1) picks.splice(i, 1); } else { if (picks.length >= 3) picks.shift(); picks.push(id); } saveProfile(); refreshStreaks(); }));
   $('streakRules').innerHTML = STREAK_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
@@ -359,7 +359,7 @@ const refreshSettings = keepFocus(() => {
   seg($('scaleSel'), [{ v: 0.6, html: 'Low' }, { v: 0.8, html: 'Med' }, { v: 1, html: 'Full' }], s.renderScale, (v) => gfx('renderScale', Number(v)));
   seg($('fpsSel'), [{ v: 0, html: 'Display' }, { v: 30, html: '30' }, { v: 60, html: '60' }, { v: 120, html: '120' }, { v: 144, html: '144' }], s.fpsCap || 0, (v) => gfx('fpsCap', Number(v)));
   refreshXh();
-  $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
+  $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" aria-pressed="${s.crosshair === c}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
   $('crossSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { s.crosshair = bt.dataset.v; cb.onSetting('crosshair'); saveProfile(); refreshSettings(); }));
   $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
   $('binds').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
@@ -442,7 +442,7 @@ export const showArmory = keepFocus(() => {
     ? (isRange ? 'Tick as many guns as you like: you carry all of them here. Tap your gun at the bottom of the screen to switch.' : 'Sandbox only. Pick anything; it stays with you when you respawn.')
     : isRange ? 'Tick as many guns as you like: you carry all of them here. Switch with 1–9 or Q (or the mouse wheel, if it’s on in Settings). B or Esc closes.' : 'Sandbox only. Pick anything; it stays with you when you respawn. Press B or Esc to close.';
   if (isRange) {
-    const rk = G.profile.rangeRack || [], rb = (id) => `<button type="button" data-r="${id}" class="${rk.includes(id) ? 'sel' : ''}"><b>${rk.includes(id) ? (rk.indexOf(id) + 1) + ' · ' : ''}${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
+    const rk = G.profile.rangeRack || [], rb = (id) => `<button type="button" data-r="${id}" class="${rk.includes(id) ? 'sel' : ''}" aria-pressed="${rk.includes(id)}"><b>${rk.includes(id) ? (rk.indexOf(id) + 1) + ' · ' : ''}${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
     $('armPrimary').innerHTML = ALL_PRIMARIES.map(rb).join(''); $('armSecondary').innerHTML = SECONDARIES.map(rb).join('');
     $('armExtras').innerHTML = '<button type="button" data-r="all"><b>ALL GUNS</b><small>Carry every gun</small></button><button type="button" data-r="none"><b>CLEAR</b><small>Back to your loadout</small></button><button type="button" data-a="refill"><b>REFILL AMMO</b><small>Full ammo and three grenades</small></button><button type="button" data-a="close"><b>DONE</b><small>Back to the range</small></button>'
       + `<button type="button" data-a="drill:flick"><b>FLICK DRILL</b><small>30 s · best ${G.profile.best.flick || 0} hits</small></button><button type="button" data-a="drill:track"><b>TRACKING DRILL</b><small>30 s · best ${G.profile.best.track || 0} damage</small></button>`;
@@ -451,7 +451,7 @@ export const showArmory = keepFocus(() => {
     showScreen('armory'); return;
   }
   $('armExtrasH').textContent = 'Killstreaks and supplies';
-  const btn = (id) => `<button type="button" data-w="${id}" class="${cur.includes(id) ? 'sel' : ''}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
+  const btn = (id) => `<button type="button" data-w="${id}" class="${cur.includes(id) ? 'sel' : ''}" aria-pressed="${cur.includes(id)}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
   $('armPrimary').innerHTML = ALL_PRIMARIES.map(btn).join('');
   $('armSecondary').innerHTML = SECONDARIES.map(btn).join('');
   $('armExtras').innerHTML = STREAKS.map((s) => `<button type="button" data-a="${s.id}"><b>${s.name}</b><small>${esc(s.desc)}</small></button>`).join('')

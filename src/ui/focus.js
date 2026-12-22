@@ -33,3 +33,5 @@ export const keepFocus = (rebuild) => (...args) => {
   if (sel && !a.isConnected) go(document.querySelector(sel));
   return r;
 };
+// DR-E8: a chosen button (class "sel") also says so to screen readers
+export const markSel = (b, on) => { b.classList.toggle('sel', !!on); b.setAttribute('aria-pressed', String(!!on)); };
