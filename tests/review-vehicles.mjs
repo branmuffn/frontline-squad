@@ -88,6 +88,13 @@ await page.evaluate(() => {
   check('B4 both Gorge ATVs keep moving (18 s)', Object.values(r).every((o) => o.riding && o.still < 10 && o.dist > 45), r);
 }
 
+{ // B5: stepping out 1 m up costs nothing, wherever you got in; a real 10 m drop still hurts
+  const r = await page.evaluate(() => { const F = window.__frontline, out = {};
+    for (const up of [1, 10]) { const P = go({ map: 'gorge' }, {}, { vehicles: true }), v = V('heli'), j = F.vehicles[2], x = j.x, z = j.z; park(j, x + 500, z); put(P, v.x + 2.2, v.y, v.z); __step(2); const top = r2(v.y); tap('KeyE'); __step(2); const inV = P.vehicle === v; park(v, x, z, up); v.rotorSpeed = 30; tap('KeyE'); __step(120); out[up] = { top, inV, hp: r2(P.health), alive: P.alive }; } return out; });
+  check('B5 out of a helicopter 1 m up: no damage', r[1].inV && r[1].top > 5 && r[1].hp === 100, r[1]);
+  check('B5 out of it 10 m up: still a hard fall', r[10].inV && r[10].hp < 60, r[10]);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
