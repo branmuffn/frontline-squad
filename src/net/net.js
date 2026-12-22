@@ -368,7 +368,7 @@ function migrate(saved) {
 }
 function lateJoin(r) {
   const cfg = S.liveCfg, mode = cfg.mode;
-  if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); catchUp(r); chat.add('', `${r.name} is spectating`, 'sys'); return; }
+  if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); catchUp(r); sendSuccession(); /* DR-C20: a late watcher follows a host change too */ chat.add('', `${r.name} is spectating`, 'sys'); return; }
   const back = S.dropped[r.name];
   if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = back && back.team === 1 ? 1 : 0; /* DR-C8: a reconnect is no cure */ else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
   const [u] = makeRemoteUnits(mode, [r]);

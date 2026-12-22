@@ -238,6 +238,13 @@ T2.C16 = async () => {
   check('C16: joining a paused match says so', String(x) === 'true,true,false', x);
 };
 
+// C20: BEN presses Watch after the start. When the host leaves he must know where everyone goes, as watchers from the start do.
+T1.C20 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await join(H, B, 'BEN', true); await run([H, A, B], 12);
+  const o = await ev(B, () => window.__frontline.net.session.succ); await ev(H, () => window.__frontline.net.leave()); await sleep(80); await run([B], 8); const b = await me(B), a = await me(A);
+  check('C20: a late watcher follows the players to the new host', o && String(o.order) === 'ANNA' && a.role === 'host' && b.reconnecting && /ANNA is taking over/.test(b.banner), { o, b });
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
