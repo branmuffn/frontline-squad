@@ -200,8 +200,8 @@ function refreshLoadout() {
   $('slotDesc').textContent = hud.phoneText(SLOT_MODES[mode].desc);
   const okBtn = $('slotSel').querySelector('[data-v="overkill"]');
   if (okBtn) okBtn.title = overkillLocked(sandbox) ? `Overkill unlocks at ${RANKS[SLOT_MODES.overkill.rank].name} (always open in Sandbox).` : '';
+  // DR-A18: shown, not saved. Looking at Standard used to write its M4 and USP over the guns picked for Overkill.
   const guns = loadoutGuns(lo, mode), keys = ['primary', 'secondary', 'third'];
-  guns.forEach((g, i) => { lo[keys[i]] = g; });
   const nGuns = SLOT_MODES[mode].guns, camo = CAMOS.find((c) => c.id === lo.camo) || CAMOS[0], op = OPERATORS.find((o) => o.id === pr.skin.op) || OPERATORS[0];
   const labels = mode === 'classic' ? ['Primary', 'Sidearm'] : ['Weapon 1', 'Weapon 2', 'Weapon 3'];
   const tabs = [...labels.slice(0, nGuns).map((l, i) => ['g' + i, l, WEAPONS[guns[i]].name]), ['nade', 'Grenade', NADES[lo.grenade].name], ['equip', 'Equipment', EQUIPMENT[lo.equip].name],
@@ -222,6 +222,7 @@ function refreshLoadout() {
     $('loDetail').textContent = cw.desc;
     $('loStats').innerHTML = `<div class="ls-name"><b>${cw.name}</b><small>${cw.cls}</small></div>${statBars(cw)}<p class="ls-desc">${esc(cw.desc)}</p>`;
     pick(pool.map((id) => { const w = WEAPONS[id]; return `<button type="button" class="lo-card ${guns[i] === id ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><img alt="" src="${gunThumb(id)}"><b>${w.name}</b><small>${w.cls}</small></button>`; }), (id) => {
+      if (mode !== 'classic') guns.forEach((g, j) => { lo[keys[j]] = g; }); // a pick keeps the other slots as shown
       const other = guns.indexOf(id); if (other >= 0 && other !== i) lo[keys[other]] = guns[i]; lo[keys[i]] = id;
     });
   } else if (loTab === 'att') {

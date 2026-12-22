@@ -191,6 +191,18 @@ await T('DR-A19 a match you quit adds nothing to Career, a finished one adds eve
   return { quit: b.map((v, i) => v - a[i]).join(), ended: c.map((v, i) => v - b[i]).join() };
 }, (r) => r.quit === '0,0,0,0,0,0' && r.ended === '3,1,1,1,1,1');
 
+// A18: just looking at Standard overwrote the guns saved for Overkill
+await T('DR-A18 looking at another weapon set keeps the guns you saved', () => {
+  const F = window.__frontline, pr = F.G.profile, lo = pr.loadout, keep = { ...lo }, o = {}, tap = (q) => document.querySelector(q).click(), saved = () => [lo.primary, lo.secondary, lo.third].join(' ');
+  if (F.G.state !== 'menu') { if (F.G.state === 'ended') K.$('endMenu').click(); else K.quit(); } F.ui.showScreen('menu');
+  const xp = pr.xp; pr.xp = 1e6; pr.settings.slots = 'overkill'; Object.assign(lo, { primary: 'deagle', secondary: 'barrett', third: 'm249' });
+  K.$('openLoadout').click(); tap('#slotSel [data-v="classic"]'); o.shown = K.$('loSummary').textContent.split(' · ').slice(0, 2).length; tap('#slotSel [data-v="overkill"]'); o.looked = saved();
+  // a pick in Standard changes that slot only; a pick in Overkill of a gun you carry swaps the two
+  tap('#slotSel [data-v="classic"]'); tap('#loTabs [data-t="g0"]'); tap('#loRow [data-v="ak47"]'); o.pick = saved();
+  tap('#slotSel [data-v="overkill"]'); tap('#loRow [data-v="m249"]'); o.swap = saved();
+  K.$('loadoutDone').click(); pr.xp = xp; pr.settings.slots = 'classic'; Object.assign(lo, keep); return o;
+}, (r) => r.looked === 'deagle barrett m249' && r.pick === 'ak47 barrett m249' && r.swap === 'm249 barrett ak47');
+
 // ---- end solo
 await browser.close();
 
