@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -547,7 +547,7 @@ function hostMsg(r, m) {
   }
   if (!S.live || !u) return;
   switch (m.t) {
-    case 'st': if (m.q === r.seq) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
+    case 'st': if (m.q === r.seq && stateOk(m)) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
     case 'hit': {
       const v = unitById(m.id), w = own(WEAPONS, m.w) ? WEAPONS[m.w] : null; // MP-12: never an inherited name
       const road = m.w === 'roadkill' && u.vehicle && u.seat === 0; // run over by a joiner's jeep

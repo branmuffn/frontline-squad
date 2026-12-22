@@ -114,6 +114,9 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   const d = [3, 10.5, 0, -20, 1, 0, 0, 12, 0.2, 0, 0, 0];
   check('DR-D2 driving: a driver\'s 12 numbers and a gunner\'s 3 pass', N.driveOk(d) && N.driveOk([3, 0.5, -0.1]));
   check('DR-D2 driving: text, missing, endless or huge numbers, a wrong length refused', [undefined, 'x', [], d.slice(0, 7), [...d, 1], ['x', 0, null], ...['x', null, NaN, Infinity, 1e300, {}].map((v) => d.map((n, i) => (i === 5 ? v : n)))].every((a) => !N.driveOk(a)));
+  const st = { t: 'st', q: 1, n: 30.5, x: 1, y: 0, z: -3, yaw: 2, p: 0.1, c: 0, ms: 6, f: 8, w: 0 };
+  check('DR-D5 position: a real one passes', N.stateOk(st));
+  check('DR-D5 position: text, missing, endless or huge numbers refused', ['n', 'x', 'y', 'z', 'yaw', 'p', 'c', 'ms', 'f'].every((k) => ['a', null, undefined, NaN, Infinity, {}].every((v) => !N.stateOk({ ...st, [k]: v }))) && !N.stateOk({ ...st, x: 1e300 }));
 }
 
 console.log(JSON.stringify(out, null, 1));

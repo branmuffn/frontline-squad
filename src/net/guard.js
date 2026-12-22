@@ -63,6 +63,10 @@ export function spawnOk(u, m, t, inf) {
 const near = (a, max) => a.every((v) => Number.isFinite(v) && Math.abs(v) < max);
 export const driveOk = (a) => Array.isArray(a) && (a.length === 12 || a.length === 3) && near(a, 1e5);
 
+// DR-D5: 'st' (a joiner's position, 30 times a second). Text or a missing number made every distance NaN, which no
+// "too far? then refuse" check catches: that soldier couldn't be hit and could reach everything.
+export const stateOk = (m) => Number.isFinite(m.n) && near([m.x, m.y, m.z], 1e4) && near([m.yaw, m.p, m.c, m.ms, m.f], 1e6);
+
 // 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
 
