@@ -466,7 +466,7 @@ export function updatePlayer(dt) {
   P.adsT = clamp(P.adsT + (canAds ? 1 : -1) * dt / (w.adsTime || 0.15), 0, 1);
   updateReload();
   if (P.cookStart >= 0 && (P.nade || 'frag') === 'frag' && G.now - P.cookStart >= GRENADE.fuse) { // DR-B2: only a frag goes off in the hand
-    P.cookStart = -1; P.grenades--;
+    P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; // DR-B26: as in grenadeRelease
     explode(P.x, P.y + 1.2, P.z, P, 'frag');
   }
   if (P.throwStart >= 0 && G.now - P.throwStart > 0.45) P.throwStart = -1;

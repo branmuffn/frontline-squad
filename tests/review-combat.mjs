@@ -43,6 +43,11 @@ await page.evaluate(() => {
   check('B2 no countdown for smoke and sticky', !r.smoke.count && !r.sticky.count && r.flash.count === '0.0', [r.smoke.count, r.sticky.count, r.flash.count]);
 }
 
+{ // B26: infinite ammo covers a frag cooked too long
+  const r = await page.evaluate(() => { const P = go({}, {}, {}, { god: true }), n = P.grenades; for (let i = 0; i < 3; i++) { key('KeyG'); __step(200); key('KeyG', true); __step(40); } return { before: n, after: P.grenades }; });
+  check('B26 infinite ammo: three overcooked frags cost none', r.after === r.before, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
