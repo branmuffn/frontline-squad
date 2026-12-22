@@ -11,6 +11,7 @@ import { play } from '../engine/audio.js';
 import { tracer, enemyFlash, impact } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
+import { smokes } from './gear.js';
 
 export const streakState = { ready: [], uavUntil: 0, jamUntil: 0, shells: [], sentries: [], crates: [], choppers: [], gunships: [] };
 // kill counts: the match's (host's in multiplayer) or your own; picks: yours (bots and unknown joiners use the defaults)
@@ -69,6 +70,15 @@ export function remoteStreak(u, n) {
   G.mp.toRemote(u, { t: 'stk', n });
 }
 
+// a new Search & Destroy round (DR-A11): shells in the air, sentries and smoke go; earned rewards, crates and aircraft stay.
+// own = a joiner clearing only what the host doesn't send it (the host removes its sentries by message)
+export function clearPlaced(own) {
+  streakState.shells.length = 0;
+  for (const s of smokes) disposeObject(s.grp); smokes.length = 0;
+  if (own) return;
+  const m = host(); for (const s of streakState.sentries) { disposeObject(s.mesh); if (m) m.bcast({ t: 'sen', k: s.key }); }
+  streakState.sentries.length = 0;
+}
 export function resetStreaks() {
   streakState.ready.length = 0; streakState.uavUntil = 0; streakState.jamUntil = 0; streakState.shells.length = 0;
   for (const c of streakState.crates) G.scene.remove(c.mesh); streakState.crates.length = 0;
@@ -101,6 +111,7 @@ function earn(s) {
 
 export function grantStreak(id) {
   if (id === 'uav') { streakState.uavUntil = G.now + streakDef('uav').duration; hud.banner('RECON UAV', 'Enemy positions on your radar'); play('radio'); }
+  else if (id === 'cuav') { jam(G.player, streakDef(id).duration); hud.banner(streakDef(id).name, 'Enemy radar jammed'); play('radio'); } // DR-A12: starts by itself; it waited for F, and F did nothing
   else if (!streakState.ready.includes(id)) streakState.ready.push(id);
   hud.setStreaks(G.player ? G.player.streak : 0, streakState.ready);
 }
@@ -254,8 +265,9 @@ function dropCrate(x, z, owner) {
 function removeCrate(c) { if (!c) return; const i = streakState.crates.indexOf(c); if (i >= 0) streakState.crates.splice(i, 1); G.scene.remove(c.mesh); const m = host(); if (m && !c.ghost) m.bcast({ t: 'crate', k: c.key }); }
 const CRATE_LOOT = ['refill', 'refill', 'mortar', 'sentry', 'air', 'uav'];
 function crateReward(u) { // what the crate gives its owner
-  const r = CRATE_LOOT[(Math.random() * CRATE_LOOT.length) | 0];
-  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } play('pickupAmmo'); }
+  const held = (u === G.player ? streakState.ready : u.sready) || [], pool = CRATE_LOOT.filter((q) => !held.includes(q)); // DR-A16: never one you already hold (you can only hold one of each, so you got nothing)
+  const r = pool[(Math.random() * pool.length) | 0];
+  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } }
   else if (u.remote) { if (r !== 'refill' && r !== 'uav') { u.sready = u.sready || []; u.sready.push(r); } G.mp.toRemote(u, { t: 'gift', r }); }
 }
 export function refillPlayer() { const P = G.player; for (const id of P.weapons) { const w = WEAPONS[id]; if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; } P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
@@ -263,6 +275,7 @@ export function refillPlayer() { const P = G.player; for (const id of P.weapons)
 export function openCrate(P) {
   const c = streakState.crates.find((q) => q.landed && q.owner === P && Math.hypot(q.x - P.x, q.z - P.z) < 2.3 && Math.abs(q.y - P.y) < 1.6);
   if (!c) return false;
+  play('pickup'); // DR-F10: it asked for a sound that doesn't exist, and a joiner had none
   if (joiner()) { G.mp.send({ t: 'open', k: c.key }); removeCrateLocal(c); return true; }
   crateReward(P); removeCrate(c); return true;
 }

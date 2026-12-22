@@ -366,6 +366,8 @@ export const LIMITS = {
   dom: { score: [100, 150, 250, 0], time: [5, 10, 15, 20, 0] }, koth: { score: [60, 120, 180, 0], time: [5, 10, 15, 0] }, snd: { score: [2, 3, 4, 6] },
   gungame: { time: [5, 10, 15, 0] }, infection: { time: [3, 5, 8, 10] }, sandbox: { time: [0, 5, 10, 15] },
 };
+// label of the score limit in Match rules and the multiplayer lobby (DR-A13: every mode but two said "Kills to win")
+export const scoreLimitLabel = (mode) => ({ tdm: 'Team score to win', ctf: 'Captures to win', dom: 'Points to win', koth: 'Hill seconds to win', snd: 'Rounds to win' }[mode] || 'Kills to win');
 export const limitDefault = (mode, k) => k === 'score' ? (mode === 'tdm' ? -1 : MODES[mode].scoreLimit || 0) : Math.round((MODES[mode].time || 0) / 60);
 export const MODES = {
   ffa: {
@@ -464,7 +466,7 @@ export const STREAKS = [
     how: 'Press {streak} to set a turret down just in front of you. It shoots any enemy it can see for 35 seconds.' },
   { kills: 4, id: 'cuav', name: 'COUNTER-UAV', desc: 'Jams enemy radar', duration: 25, auto: true,
     how: 'Starts on its own. For 25 seconds enemy players only see static on their radar.' },
-  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press E: a random reward (refill, armour, or another killstreak).' },
+  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press {use}: a random reward (ammo and health, or another killstreak).' },
   { kills: 9, id: 'chopper', name: 'ATTACK CHOPPER', desc: 'Gunship helicopter circles and hunts', duration: 40, how: 'Press {streak}. A helicopter circles the map for 40 seconds and shoots enemies it sees. It can be shot down.' },
   { kills: 11, id: 'air', name: 'AIRSTRIKE', desc: 'Bombs in a line where you look', how: 'Look along the line you want hit and press {streak}. Jets drop six bombs along it.' },
   { kills: 15, id: 'gunship', name: 'GUNSHIP', desc: 'Heavy cannon from above', duration: 30, how: 'Press {streak}. For 30 seconds a gunship fires heavy rounds at enemies out in the open.' },

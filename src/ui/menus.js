@@ -1,7 +1,7 @@
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import { MapBuilder } from '../world/builder.js';
 import { G } from '../core/state.js';
-import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
+import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, scoreLimitLabel, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
 import { $, esc, clamp } from '../core/util.js';
 import { saveProfile, resetSettings, KEY_LABELS, DEFAULT_KEYS, exportProfile, importProfile, applyQuality, detectQuality } from '../core/storage.js';
 import { input } from '../core/input.js';
@@ -79,6 +79,7 @@ function refreshMenu() {
       bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt)); cb.onMapPreview(L.map); });
     });
   }
+  else drawPreview(mapSel.querySelector('[data-v="custom"] canvas'), MAP_LIST.find((d) => d.id === 'custom')); // DR-A21: your map may have changed in the editor
   mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q.dataset.v === L.map));
   refreshCounts(); refreshBest(); refreshSandbox(); refreshVehicles();
 }
@@ -113,7 +114,7 @@ function refreshMatchOpts() {
     $(k + 'LimRow').classList.toggle('hidden', !LM[k]);
     if (LM[k]) seg($(k + 'LimSel'), LM[k].map((v) => ({ v, html: limText(k, v) })), LM[k].includes(cur[k]) ? cur[k] : limitDefault(L.mode, k), (v) => { (L.limits[L.mode] ||= {})[k] = Number(v); saveProfile(); });
   }
-  $('scoreLimLabel').textContent = L.mode === 'ctf' ? 'Captures to win' : L.mode === 'tdm' ? 'Team score to win' : 'Kills to win';
+  $('scoreLimLabel').textContent = scoreLimitLabel(L.mode);
   $('limNone').classList.toggle('hidden', !!(LM.score || LM.time));
   seg($('powerSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.power === false ? 'off' : 'on', (v) => { L.power = v === 'on'; saveProfile(); });
   seg($('pickupSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.pickups ? 'on' : 'off', (v) => { L.pickups = v === 'on'; saveProfile(); });
@@ -141,6 +142,7 @@ function refreshBest() {
   if (L.mode === 'sandbox') t = 'Nothing in Sandbox counts toward XP or career stats.';
   else if (L.mode === 'survival') t = `Best on ${DIFFICULTY[skillBand(L.skill)].label.toLowerCase()}: ${(pr.best.survival[skillBand(L.skill)] || 0).toLocaleString()} points · furthest wave ${pr.best.wave}`;
   else if (L.mode === 'zombies') t = `Furthest round: ${pr.best.zombies || 0}`;
+  else if (L.mode === 'range') t = `Best drills: ${pr.best.flick || 0} flick hits · ${pr.best.track || 0} tracking damage`; // DR-A14: no kills are kept there
   else t = `Most kills in a ${MODES[L.mode].name.toLowerCase()} match: ${pr.best[L.mode] || 0}`;
   $('bestLine').textContent = t;
 }
@@ -199,8 +201,8 @@ function refreshLoadout() {
   $('slotDesc').textContent = hud.phoneText(SLOT_MODES[mode].desc);
   const okBtn = $('slotSel').querySelector('[data-v="overkill"]');
   if (okBtn) okBtn.title = overkillLocked(sandbox) ? `Overkill unlocks at ${RANKS[SLOT_MODES.overkill.rank].name} (always open in Sandbox).` : '';
+  // DR-A18: shown, not saved. Looking at Standard used to write its M4 and USP over the guns picked for Overkill.
   const guns = loadoutGuns(lo, mode), keys = ['primary', 'secondary', 'third'];
-  guns.forEach((g, i) => { lo[keys[i]] = g; });
   const nGuns = SLOT_MODES[mode].guns, camo = CAMOS.find((c) => c.id === lo.camo) || CAMOS[0], op = OPERATORS.find((o) => o.id === pr.skin.op) || OPERATORS[0];
   const labels = mode === 'classic' ? ['Primary', 'Sidearm'] : ['Weapon 1', 'Weapon 2', 'Weapon 3'];
   const tabs = [...labels.slice(0, nGuns).map((l, i) => ['g' + i, l, WEAPONS[guns[i]].name]), ['nade', 'Grenade', NADES[lo.grenade].name], ['equip', 'Equipment', EQUIPMENT[lo.equip].name],
@@ -221,6 +223,7 @@ function refreshLoadout() {
     $('loDetail').textContent = cw.desc;
     $('loStats').innerHTML = `<div class="ls-name"><b>${cw.name}</b><small>${cw.cls}</small></div>${statBars(cw)}<p class="ls-desc">${esc(cw.desc)}</p>`;
     pick(pool.map((id) => { const w = WEAPONS[id]; return `<button type="button" class="lo-card ${guns[i] === id ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><img alt="" src="${gunThumb(id)}"><b>${w.name}</b><small>${w.cls}</small></button>`; }), (id) => {
+      if (mode !== 'classic') guns.forEach((g, j) => { lo[keys[j]] = g; }); // a pick keeps the other slots as shown
       const other = guns.indexOf(id); if (other >= 0 && other !== i) lo[keys[other]] = guns[i]; lo[keys[i]] = id;
     });
   } else if (loTab === 'att') {

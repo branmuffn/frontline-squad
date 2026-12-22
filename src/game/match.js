@@ -17,14 +17,14 @@ import { clearRockets } from '../entities/projectiles.js';
 import { clearBullets } from '../entities/ballistics.js';
 import { resetWorldProps, clearDrops } from '../entities/worldprops.js';
 import { resetPickups } from '../entities/pickups.js';
-import { resetStreaks } from '../entities/streaks.js';
+import { resetStreaks, clearPlaced } from '../entities/streaks.js';
 import { clearFx } from '../engine/fx.js';
 import { play, startAmbience, stopAmbience } from '../engine/audio.js';
 import { resetMatchXp, award, finishMatch } from './progression.js';
 import * as hud from '../ui/hud.js';
 import { showEnd } from '../ui/menus.js';
 import { onDeathCam, resetKillcam, startFinale } from './killcam.js';
-import { resetGear } from '../entities/gear.js';
+import { resetGear, claymores, removeClaymore } from '../entities/gear.js';
 import { resetVehicles, vehicles } from '../entities/vehicles.js';
 function resetVehiclesHard() { const keep = G.profile.lobby.vehicles; G.profile.lobby.vehicles = false; resetVehicles(); G.profile.lobby.vehicles = keep; }
 import { HOOKS } from './modes.js';
@@ -84,11 +84,17 @@ export function startMatch(cfg) {
   m.powerSpots = []; m.powerI = 0;
   if (m.powerOn) for (const p of objectivePoints(2)) m.powerSpots.push({ x: p.x, y: p.y, z: p.z, next: 25, drop: null });
   m.powerTaken = (d) => { const s = m.powerSpots.find((q) => q.drop === d); if (s) { s.drop = null; s.next = G.now + 45; } };
+  // DR-A11: what was set down or thrown in one round doesn't stand in the next (sides swap: your old sentry stood in the
+  // enemy spawn). Removing them tells joiners; their own smoke, grenades and shells they clear themselves (snd.netApply).
+  m.clearRound = (own) => { if (!own) while (claymores.length) removeClaymore(claymores[0], false); clearPlaced(own); clearGrenades(); };
   m.resetRound = () => {
+    m.clearRound();
     for (const u of G.units) {
+      const streak = u.alive ? u.streak : 0; // a new round isn't a new life: whoever survived keeps their kill count (DR-A11)
       if (u.isPlayer) { if (G.state === 'dead') u.respawnAt = G.now; else { const s = pickSpawn(u); spawnPlayer(s.x, s.y, s.z, s.yaw); hookSpawn(u); } }
       else if (u.remote) G.mp.spawnRemote(u, pickSpawn(u));
       else if (u.brain) { const s = pickSpawn(u); resetBotForSpawn(u, s.x, s.y, s.z, s.yaw); hookSpawn(u); }
+      u.streak = streak;
     }
   };
   if (m.hook && m.hook.setup) m.hook.setup(m, cfg);
@@ -150,6 +156,7 @@ export function cleanupMatch() {
   for (const b of G.bots) disposeBot(b);
   G.bots = []; G.units = G.player ? [] : [];
   clearGrenades(); clearRockets(); clearBullets(); clearDrops();
+  resetStreaks(); resetGear(); // DR-A20: sentries, choppers, mines and smoke hung frozen behind the menu, on any map you picked next
 }
 
 // Choose the safest spawn: far from enemies, out of their sight, near friends in team modes.
@@ -192,8 +199,10 @@ export function pickSpawn(u, opts = {}) {
   return best;
 }
 
-// a delayed end must not end the next match (Esc -> Restart within the delay)
-const endLater = (m, reason, ms) => setTimeout(() => { if (G.match === m) endMatch(reason); }, ms);
+// A delayed end, on the match clock (updateMatch checks it). DR-A9: it was a wall-clock timer, so pausing after your last
+// death ended the match behind the Pause menu, and at 60 fps you came back to life for one frame first. It lives on the
+// match, so it can't end the next one either (Esc -> Restart within the delay).
+function endLater(m, reason, ms) { const at = G.now + ms / 1000; if (!m.endAt || at < m.endAt) { m.endAt = at; m.endWhy = reason; } }
 export function onKill(credited, victim, info) {
   const m = G.match; if (!m || m.ended) return;
   m.killsTotal++;
@@ -205,7 +214,7 @@ export function onKill(credited, victim, info) {
     G.state = 'dead';
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, -1); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
     }
     victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     hud.showDeath(credited, info, victim.respawnAt);
@@ -297,6 +306,7 @@ export function updateMatch(dt) {
   m.elapsed += dt; // DR-D11: before the joiners' way out: their Time played counts too
   // the host runs the rules (also while a joiner reconnects after a drop, MP-1: it must not end rounds on its own)
   if (G.mp && G.mp.client && (G.mp.live || G.mp.reconnecting)) { if (m.hook && m.hook.clientUpdate) m.hook.clientUpdate(dt); return; }
+  if (m.endAt && G.now >= m.endAt) { endMatch(m.endWhy); return; } // before anyone respawns
   if (m.timed) {
     m.time -= dt;
     if (m.time <= 0) { m.time = 0; endMatch('time'); return; }

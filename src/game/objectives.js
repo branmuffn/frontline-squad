@@ -101,7 +101,7 @@ export const koth = {
   update(dt) {
     const m = G.match; if (!hill) return;
     if (isClient()) return;
-    if (G.now > hillMove) { placeHill(hillI + 1); hud.banner('The hill moved', 'Follow the beam', 'wave'); G.mp && G.mp.bcast && G.mp.bcast({ t: 'bn', a: 'The hill moved', b: 'Follow the beam' }); }
+    if (G.now > hillMove) { placeHill(hillI + 1); hud.banner('The hill moved', 'Follow the beam', 'wave'); } // 'wave' also sends it to joiners (DR-A25: it went twice)
     const [a, b] = presence(hill), lead = a > 0 && b === 0 ? 0 : b > 0 && a === 0 ? 1 : -1;
     if (hill.owner !== lead) { hill.owner = lead; tintZone(hill); }
     if (lead >= 0) { hillAcc += dt; if (hillAcc >= 1) { hillAcc -= 1; m.teamScores[lead]++; hud.scoreChanged(); } }
@@ -131,10 +131,14 @@ function newRound(first) {
   const m = G.match; clearBomb();
   sd.round++; sd.att = first ? 0 : 1 - sd.att; sd.state = 'live'; sd.until = G.now + SND.round; sd.site = Math.random() < 0.5 ? 0 : 1; sd.prog = 0;
   for (const u of G.units) { u.plantT = 0; u.respawnAt = G.now; if (u.alive && !first) u.alive = u.alive; }
-  if (!first) m.resetRound();
-  const me = G.player.team === sd.att;
-  hud.banner(`Round ${sd.round}`, me ? `Attack: plant the bomb at A or B (hold ${keyE()})` : 'Defend A and B: stop the plant, or defuse', 'wave'); play('wave', null, { important: true });
+  if (!first) { m.resetRound(); roundBanner(); } else sd.say = true;
   hud.scoreChanged();
+}
+// DR-A10: round 1 is set up before the HUD starts, which empties the banner queue, so its message waits for the first live
+// frame. It isn't shared: a joiner may be on the other side, and says its own (netApply).
+function roundBanner() {
+  sd.say = false; const me = G.player.team === sd.att;
+  hud.banner(`Round ${sd.round}`, me ? `Attack: plant the bomb at A or B (hold ${keyE()})` : 'Defend A and B: stop the plant, or defuse'); play('wave', null, { important: true });
 }
 // GP-2 (Duet find pass, 2026-12): the plant/defuse hints were written during updateMatch and wiped later in the same
 // frame by the weapon-pickup prompt (worldprops), so nobody saw them, and on phones the Use button (shown only while a
@@ -155,9 +159,9 @@ function showSitePrompt() { sdPrompt = sitePrompt(); if (sdPrompt) hud.prompt(sd
 function endRound(winner, why) {
   const m = G.match; if (sd.state === 'over') return;
   sd.state = 'over'; sd.next = G.now + SND.gap; m.teamScores[winner]++;
-  const msg = `${teamName(winner)} won the round`;
-  hud.banner(msg, why, mine(winner) ? 'streak' : 'wave'); play(mine(winner) ? 'streak' : 'deny', null, { important: true });
-  if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: `${TEAMS[winner].name} won the round`, b: why });
+  const msg = `${teamName(winner)} won the round`; // DR-A25: not shared, "Your team" is only true on this side
+  hud.banner(msg, why); play(mine(winner) ? 'streak' : 'deny', null, { important: true });
+  if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: `${TEAMS[winner].name} won the round`, b: why, s: 'wave' });
   hud.scoreChanged();
 }
 export const snd = {
@@ -165,6 +169,7 @@ export const snd = {
   cleanup() { disposeZones(sites); clearBomb(); sdPrompt = ''; },
   holdRespawn() { return true; }, // one life per round
   roundNo() { return sd ? sd.round : 0; },
+  ownClock: true, // score().t is the round clock or the bomb countdown (hud.js leaves it alone)
   // attackers start on team 0's side, defenders on team 1's side (so the sites are always in the defenders' half)
   spawnFor(u) {
     if (!sd || !(u.team === 0 || u.team === 1)) return null;
@@ -177,6 +182,7 @@ export const snd = {
     const m = G.match; sdPrompt = ''; if (!sd) return;
     if (bomb && bomb.mesh) bomb.mesh.led.visible = Math.sin(G.now * (bomb.at ? 8 + 20 * (1 - (bomb.at - G.now) / SND.fuse) : 4)) > 0;
     if (isClient()) return;
+    if (sd.say) roundBanner();
     if (sd.state === 'over') { if (G.now > sd.next) { if (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit) return 'end'; newRound(false); } return; }
     const att = sd.att, def = 1 - att, A = alive(att), D = alive(def);
     if (bomb && bomb.at) { // planted: defenders defuse
@@ -193,7 +199,7 @@ export const snd = {
         u.plantT = on ? (u.plantT || 0) + dt : 0;
         if (u.plantT >= SND.plant) {
           bomb = { x: u.x, y: u.y, z: u.z, at: G.now + SND.fuse, def: 0, planter: u, site: s.name }; bomb.mesh = bombMesh(bomb); u.plantT = 0;
-          hud.banner('Bomb planted', `Site ${s.name} · ${SND.fuse} s`, 'wave'); play('radio', null, { important: true }); if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: 'Bomb planted', b: `Site ${s.name}` });
+          hud.banner('Bomb planted', `Site ${s.name} · ${SND.fuse} s`, 'wave'); play('radio', null, { important: true });
           break;
         }
       }
@@ -201,7 +207,9 @@ export const snd = {
     if (!D.length && !(bomb && bomb.at)) return endRound(att, 'Defenders eliminated');
     showSitePrompt();
   },
-  interact() { return true; }, // E is the plant/defuse key here (held)
+  // E is the plant/defuse key only while that hint is up. DR-A3: it used to swallow every press on the whole map, so guns
+  // on the floor, care packages and doors did nothing though the prompt named them.
+  interact() { return !!sitePrompt(); },
   netHostMsg(u, m) { if (u && m.obj != null) u.objHold = !!m.obj; },
   clientUpdate() {
     const P = G.player, hold = !!input.keys[G.profile.settings.keys.interact];
@@ -218,7 +226,7 @@ export const snd = {
   netState() { return [sd ? sd.round : 0, sd ? sd.att : 0, sd ? ['live', 'over'].indexOf(sd.state) : 0, sd ? Math.round(Math.max(0, sd.until - G.now)) : 0, bomb && bomb.at ? [Math.round(bomb.x * 50) / 50, Math.round(bomb.y * 50) / 50, Math.round(bomb.z * 50) / 50, Math.round((bomb.at - G.now) * 10) / 10] : 0]; },
   netApply(s) {
     if (!sd) return; const [r, att, st, left, b] = s;
-    if (r !== sd.round) { sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B', 'wave'); }
+    if (r !== sd.round) { if (sd.round > 0) G.match.clearRound(true); sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B'); play('wave', null, { important: true }); }
     sd.att = att; sd.state = st === 1 ? 'over' : 'live'; sd.until = G.now + left;
     if (b && !bomb) { bomb = { x: b[0], y: b[1], z: b[2], at: G.now + b[3] }; bomb.mesh = bombMesh(bomb); } else if (b && bomb) bomb.at = G.now + b[3]; else if (!b && bomb) clearBomb();
   },

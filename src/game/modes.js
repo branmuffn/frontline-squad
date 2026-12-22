@@ -2,7 +2,7 @@ import { restyleSoldier, setFlash } from '../entities/soldier.js';
 import { saveProfile } from '../core/storage.js';
 import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Phase 5 modes as hooks on top of the shared match flow (match.js calls these when present).
-// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
+// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onRedeploy(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES, INFECTION } from '../core/config.js';
@@ -26,6 +26,7 @@ function std(c, o = {}) { const m = new THREE.MeshStandardMaterial({ color: c, r
 // =========================== GUN GAME ===========================
 // One weapon per tier; a kill moves you up, a knife kill knocks the victim down one. Final tier: knife kill wins.
 export const GG_LADDER = ['m4', 'ak47', 'm249', 'mp5', 'spas12', 'm870', 'mk14', 'l96', 'barrett', 'deagle', 'usp', 'knife'];
+const ggShown = (u) => Math.min((u.gg || 0) + 1, GG_LADDER.length); // the tier people read: 1 to 12 (the winner's read 13)
 function ggArm(u) {
   const id = GG_LADDER[Math.min(u.gg, GG_LADDER.length - 1)];
   if (u.isPlayer) { delete u.ammo[id]; giveWeapons(id === 'knife' ? ['knife'] : [id, 'knife']); }
@@ -54,12 +55,15 @@ const gungame = {
     // a joiner's copies of other players get their tier from the host a moment after they appear: count none as tier 1
     // (the HUD briefly read "NaN"; Brian 2026-12-15 sweep)
     const P = G.player, tier = (u) => (u.gg || 0), lead = G.units.filter((u) => u !== P).sort((a, b) => tier(b) - tier(a))[0];
-    return { an: 'Your tier', a: `${tier(P) + 1}`, bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? `${tier(lead) + 1}` : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
+    return { an: 'Your tier', a: String(ggShown(P)), bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? String(ggShown(lead)) : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
   },
   result() {
     const P = G.player, tier = (u) => (u.gg || 0), top = G.match.ggWinner || [...G.units].sort((a, b) => tier(b) - tier(a) || b.kills - a.kills)[0] || P;
-    if (top === P) return { result: 'victory', title: 'Victory', detail: 'You climbed the whole ladder.' };
-    return { result: 'defeat', title: 'Defeat', detail: `${top.name} reached tier ${tier(top) + (tier(top) >= GG_LADDER.length ? 0 : 1)} first.` };
+    // DR-A15: a full tie at the timer was a win for you with "You climbed the whole ladder."
+    const done = tier(top) >= GG_LADDER.length, tied = !done && G.units.some((u) => u !== P && tier(u) === tier(top) && u.kills === top.kills);
+    if (tied && tier(P) === tier(top) && P.kills === top.kills) return { result: 'draw', title: 'Draw', detail: `Tied for the highest tier (${ggShown(P)}). Run it back.` };
+    if (top === P) return { result: 'victory', title: 'Victory', detail: done ? 'You climbed the whole ladder.' : 'You were on the highest tier when time ran out.' };
+    return { result: 'defeat', title: 'Defeat', detail: done ? `${top.name} reached tier ${GG_LADDER.length} first.` : `${top.name} was on tier ${ggShown(top)} when time ran out.` };
   },
 };
 
@@ -94,7 +98,8 @@ const infection = {
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
   netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },
   onSpawn(u) {
-    if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
+    if (u.isPlayer && u.team === 1) u.speedMul = 1.25; // DR-A23: survivors keep their vest's speed, as the loadout screen says
+    if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
     if (u.isPlayer && u.team === 1 && G.match && !G.match.infNoted) infNotice(); // GP-10: patient zero (host or joiner) is told too
   },
   onKill(c, v) {
@@ -150,15 +155,17 @@ function makeFlag(team, base) {
 function flagHome(f) { f.state = 'home'; f.carrier = null; f.x = f.base.x; f.y = f.base.y; f.z = f.base.z; }
 const ctfName = (t) => (t === G.player.team ? 'Your' : 'Enemy');
 const tellCapture = (t, ts) => { hud.banner(t === G.player.team ? 'Flag captured' : 'Enemy captured', `${TEAMS[0].name} ${ts[0]} : ${ts[1]} ${TEAMS[1].name}`); play(t === G.player.team ? 'streak' : 'deny', null, { important: true }); };
+function dropFlag(v) { // the flag stays where its carrier died or redeployed from
+  for (const f of flags) if (f.carrier === v) {
+    f.state = 'dropped'; f.carrier = null; f.x = v.x; f.y = v.y; f.z = v.z; f.dropAt = G.now;
+    hud.notice(`${ctfName(f.team)} flag dropped`);
+  }
+}
 const ctf = {
   setup() { disposeFlags(); flags = [0, 1].map((t) => makeFlag(t, flagBase(t))); },
   cleanup: disposeFlags,
-  onKill(c, v) {
-    for (const f of flags) if (f.carrier === v) {
-      f.state = 'dropped'; f.carrier = null; f.x = v.x; f.y = v.y; f.z = v.z; f.dropAt = G.now;
-      hud.notice(`${ctfName(f.team)} flag dropped`);
-    }
-  },
+  onKill(c, v) { dropFlag(v); },
+  onRedeploy: dropFlag, // DR-A4: Redeploy used to carry the flag home (on Dust Outpost straight onto the base: a capture)
   netState() { return flags.map((f) => [f.state === 'home' ? 0 : f.state === 'carried' ? 1 : 2, f.carrier ? f.carrier.id : 0, Math.round(f.x * 50) / 50, Math.round(f.y * 50) / 50, Math.round(f.z * 50) / 50]); },
   netApply(s, find, ts) { const old = G.match.teamScores; s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has ${f.team === G.player.team ? 'your' : 'the enemy'} flag`);
     if (was === 'carried' && f.state === 'home' && ts && ts[1 - i] > old[1 - i]) tellCapture(1 - i, ts); }); }, // DR-C22: joiners hear about captures too
@@ -277,6 +284,7 @@ function zGive(id) {
   if (guns.includes(id)) { const w = WEAPONS[id]; P.ammo[id] = { mag: w.mag, res: w.reserve }; hud.setAmmo(P); return; }
   if (guns.length < max) guns.push(id);
   else { const held = P.weapons[P.slot]; const i = guns.indexOf(held); guns[i >= 0 ? i : 0] = id; }
+  delete P.ammo[id]; // DR-A8: a gun you had before comes back full, not with the empty magazine it left with
   giveWeapons([...guns, 'knife'], id);
   P.zKeep = [...guns, 'knife'];
 }
@@ -308,14 +316,14 @@ function squadResupply() {
 }
 function goDown(v) {
   v.downed = G.now + 30; v.reviveT = 0; v.health = v.maxHealth || 100;
-  if (v.isPlayer) { v.prone = true; v.crouch = false; hud.banner('You’re down!', 'A teammate can revive you · hold on 30 s', 'wave'); play('hurt'); }
+  if (v.isPlayer) { v.prone = true; v.crouch = false; hud.banner('You’re down!', 'A teammate can revive you · hold on 30 s'); play('hurt'); } // DR-A25: not shared, joiners were told they were down too
   else if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 1 });
-  G.mp.bcast && G.mp.bcast({ t: 'bn', a: `${v.name} is down`, b: 'Hold {use} next to them to revive' }); // each joiner shows its own Use key name (GP-2 sweep)
+  G.mp.bcast && G.mp.bcast({ t: 'bn', a: `${v.isPlayer ? G.mp.name : v.name} is down`, b: 'Hold {use} next to them to revive' }); // each joiner shows its own Use key name (GP-2 sweep)
   if (!v.isPlayer) hud.notice(`${v.name} is down · hold ${keyE()} next to them to revive`);
 }
 function revive(v, by) {
   v.downed = 0; v.reviveT = 0; v.health = Math.round((v.maxHealth || 100) * 0.5);
-  if (v.isPlayer) { v.prone = false; hud.banner('Revived', by ? `by ${by.name}` : 'Round survived', 'streak'); }
+  if (v.isPlayer) { v.prone = false; hud.banner('Revived', by ? `by ${by.name}` : 'Round survived'); }
   else if (v.remote) G.mp.toRemote(v, { t: 'mode', dn: 0, hp: v.health });
   if (by) { addPoints(Z.revive); if (!v.isPlayer) hud.notice(`${by.name} revived ${v.name}`); }
 }
