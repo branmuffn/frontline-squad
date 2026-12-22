@@ -513,6 +513,7 @@ function hostMsg(r, m) {
   const u = r.unit;
   switch (m.t) {
     case 'hello':
+      if (r.hello) return; // DR-D4: once per connection (a rejoin is a new one); each repeat used to add another soldier
       if (m.v !== VER) { r.link.send({ t: 'full', why: 'Version mismatch: both players need the same game file.' }); setTimeout(() => r.link.close(), 500); return; }
       if (S.kicked && S.kicked.has(clean(m.name))) { r.link.send({ t: 'full', why: 'You were removed from this room.' }); setTimeout(() => r.link.close(), 500); return; } // MP-14
       r.name = r.base = clean(m.name); r.dev = m.dev === 'phone' || m.dev === 'pc' ? m.dev : ''; r.hello = true; r.skin = cleanSkin(m.k); r.spec = !!m.spec; r.ack = !!m.ack; if (r.spec) r.ready = true;

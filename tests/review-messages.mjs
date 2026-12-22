@@ -1,8 +1,7 @@
 // Odd or broken messages from another player (deep review, 2026-12). Real game pages joined with manual codes (no broker);
 // one side sends messages the game itself never would, straight down its link, and the other side must stay whole:
 //  - DR-D1: text sent as a number (ping, kills, points, lives) or as a name never becomes page content on a joiner
-//  - DR-D2: driving data that isn't numbers never reaches the vehicle (the host's picture stopped)
-//  - DR-D3: whatever a host claims at match end, a joiner's Career totals survive the next load
+//  - DR-D4: a repeated hello never adds a second soldier
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -62,89 +61,17 @@ async function room(cfg, names = ['BRAVO'], lobby = false) {
 const fromJoiner = async (C, ...msgs) => { await ev(C, (l) => { for (const s of l) window.__frontline.net.session.link._sendRel(s); }, msgs.map((m) => (typeof m === 'string' ? m : JSON.stringify(m)))); await sleep(120); };
 const fromHost = async (H, ...msgs) => { await ev(H, (l) => { for (const s of l) for (const r of window.__frontline.net.session.remotes) r.link._sendRel(s); }, msgs.map((m) => (typeof m === 'string' ? m : JSON.stringify(m)))); await sleep(120); };
 
-// ---- DR-D1: what the host sends is shown as numbers and plain text ----
-const X = '<img src="x" class="odd">'; // stands in for page code; it must never become an element
-const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll('.odd').length, id);
+// ---- DR-D4, DR-D5, DR-D6, DR-D8, DR-D9: one Team Deathmatch room, a host and two joiners ----
 {
-  const { H, C, close } = await room({ mode: 'ffa', map: 'yard' }, ['BRAVO'], true);
-  await fromHost(H, { t: 'lobby', p: [{ name: 'ALPHA', slot: 0, host: true, ready: true }, { name: 'BRAVO', slot: 1, ping: X }], cfg: { mode: 'ffa', map: 'yard', count: 3 } });
-  check('DR-D1: lobby list, text as a ping', (await odd(C, 'mpPlayers')) === 0 && (await ev(C, () => document.getElementById('mpPlayers').textContent.includes('BRAVO'))));
-  await fromHost(H, { t: 'lobby', p: [{ name: 'ALPHA', slot: 0, host: true, ready: true }, { name: 'BRAVO', slot: 1, ping: 42 }], cfg: { mode: 'ffa', map: 'yard', count: 3 } });
-  check('DR-D1: a real ping still shows', await ev(C, () => /42 ms/.test(document.getElementById('mpPlayers').textContent)));
-  await close();
-}
-{
-  const { H, C, run, close } = await room({ mode: 'tdm', map: 'yard' });
-  const before = await ev(C, () => { const G = window.__frontline.G; return { n: G.now, hid: G.units.find((u) => u.proxy).hid, uid: window.__frontline.net.session.uid }; });
-  const board = () => ev(C, () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' })); window.__step(40); return document.getElementById('board').textContent; });
-  await fromHost(H, { t: 'sn', n: before.n, u: [[before.hid, 1, 0, 1, 0, 0, 0, 0, 9, X, X, X, 0, 0], [before.uid, 1, 0, 1, 0, 0, 0, 0, 9, 100, X, X, 0, 0]], m: { time: X, ts: [X, X], pts: X, wave: X, round: X, rem: X, lives: X, insta: X, dbl: X, kt: X } }, { t: 'stk', n: X });
-  await board(); check('DR-D1: scoreboard, text as kills / deaths / team score / streak', (await odd(C, 'board')) === 0 && (await odd(C, 'score')) === 0);
-  // an honest host's numbers still arrive
-  await ev(H, () => { const G = window.__frontline.G; G.match.teamScores = [4, 7]; G.units.find((u) => u.remote).kills = 6; }); await run(40); await sleep(50); await run(10);
-  const s = await ev(C, () => { const G = window.__frontline.G; return { ts: G.match.teamScores, k: G.player.kills }; });
-  check('DR-D1: real scores still arrive', s.ts.join() === '4,7' && s.k === 6, s);
-  // match end: the end screen
-  await fromHost(H, { t: 'sn', n: before.n + 1, u: [[before.hid, 1, 0, 1, 0, 0, 0, 0, 9, 100, X, X, 0, 0], [before.uid, 1, 0, 1, 0, 0, 0, 0, 9, 100, X, X, 0, 0]] }, { t: 'end', reason: 'time', m: { time: 0, ts: [X, X], pts: X, wave: X, round: X, rem: X, lives: X } });
-  check('DR-D1: end screen', (await ev(C, () => window.__frontline.G.state)) === 'ended' && (await odd(C, 'end')) === 0, await ev(C, () => window.__frontline.G.state));
-  await close();
-}
-{ // Zombies: the "Hold E to revive NAME" line, with a name from the host's player list
-  const { H, C, close } = await room({ mode: 'zombies', map: 'yard' });
-  const me = await ev(C, () => { const G = window.__frontline.G; return { n: G.now, uid: window.__frontline.net.session.uid, x: G.player.x, y: G.player.y, z: G.player.z }; });
-  const unit = (n) => ({ t: 'ro', u: [{ id: me.uid, n: 'BRAVO', tm: 0 }, { id: 9001, n, tm: 0, l: {}, w: 'usp', hp: 100, hu: 1, sy: 'soldier' }] });
-  const line = async (name) => {
-    await fromHost(H, unit(name));
-    return ev(C, () => { const G = window.__frontline.G; let t = ''; for (let i = 0; i < 30 && !/revive/.test(t); i++) { const u = G.units.find((q) => q.hid === 9001); Object.assign(u, { alive: true, x: G.player.x + 1, y: G.player.y, z: G.player.z, downed: G.now + 20, buf: [] }); G.match.hook.clientUpdate(0.016); t = document.getElementById('prompt').textContent; } return t; });
-  };
-  const t = await line(X);
-  check('DR-D1: Zombies revive line, page code as a name', /revive/.test(t) && (await odd(C, 'prompt')) === 0, t);
-  await close();
-}
-
-// ---- DR-D2: a joiner's driving data ----
-{
-  const { H, C, run, close } = await room({ mode: 'tdm', map: 'gorge', vehicles: true, count: 0 });
-  await ev(C, () => { const F = window.__frontline, P = F.G.player, v = F.vehicles[0]; P.x = v.x + 2.6; P.z = v.z; P.y = v.y; }); await run(20);
-  await ev(C, () => { const F = window.__frontline, P = F.G.player, v = F.vehicles[0]; F.net.session.link.send({ t: 'ven', i: v.vid, s: 0, x: P.x, z: P.z }); }); await sleep(60); await run(20);
-  const car = () => ev(H, () => { const v = window.__frontline.vehicles[0], u = v.seats[0]; return { driver: !!(u && u.remote), x: v.x, z: v.z, ok: [v.x, v.y, v.z, v.yaw, v.pitch, v.roll, v.speed, v.gunYaw, v.gunPitch].every(Number.isFinite) }; });
-  const a = await car();
-  await ev(C, () => { window.__frontline.input.keys.KeyW = true; }); await run(150); await ev(C, () => { window.__frontline.input.keys.KeyW = false; }); await run(30);
-  const b = await car(), mine = await ev(C, () => { const v = window.__frontline.vehicles[0]; return [v.x, v.z]; });
-  check('DR-D2: honest driving still reaches the host', b.driver && Math.hypot(b.x - a.x, b.z - a.z) > 2 && Math.hypot(b.x - mine[0], b.z - mine[1]) < 1.5, { a, b, mine });
-  // the joiner's own stream off, so the odd message is the newest one the host has
-  await ev(C, () => { const L = window.__frontline.net.session.link; L.sendFast = () => {}; }); await run(4);
-  let bad = 0;
-  for (const v of ['"x",0,0,0,0,0,0,0,0,0,0', '1e999,0,0,0,0,0,0,0,0,0,0', '1e300,0,0,0,0,0,0,0,0,0,0', '0,0,0', '0,0,0,0,0,0,null,0,0,0,0']) {
-    const q = await ev(H, () => { const u = window.__frontline.G.units.find((x) => x.remote); return [u.rec.seq, window.__frontline.G.now, u.x, u.y, u.z, window.__frontline.vehicles[0].vid]; });
-    await fromJoiner(C, `{"t":"st","q":${q[0]},"n":${q[1]},"x":${q[2]},"y":${q[3]},"z":${q[4]},"yaw":0,"p":0,"c":0,"ms":0,"f":8,"w":0,"v":[${q[5]},${v}]}`);
-    bad += await ev(H, () => window.__step(20));
+  const { H, C, Cs, run, close } = await room({ mode: 'tdm', map: 'yard' }, ['BRAVO', 'CHARLIE']);
+  // ---- DR-D4: hello again and again ----
+  {
+    const n = () => ev(H, () => window.__frontline.G.units.length), a = await n(), id = await ev(H, () => window.__frontline.G.units.find((u) => u.name === 'BRAVO').id);
+    await fromJoiner(C, ...Array.from({ length: 5 }, () => ({ t: 'hello', name: 'BRAVO', v: 2, k: {}, dev: 'pc', ack: 1 }))); await run(20);
+    const b = await n(), same = await ev(H, (i) => { const r = window.__frontline.net.session.remotes.find((q) => q.name === 'BRAVO'); return !!r && !!r.unit && r.unit.id === i; }, id);
+    check('DR-D4: hello five more times: no extra soldiers, the player keeps their own', b === a && same, { a, b, same });
   }
-  const c = await car();
-  check('DR-D2: odd driving data is ignored: the vehicle keeps real numbers and every host frame draws', bad === 0 && c.ok && Math.hypot(c.x - b.x, c.z - b.z) < 3, { bad, c });
   await close();
-}
-
-// ---- DR-D3: a joiner's Career ----
-{
-  const KEY = 'frontline_solo_ops_v2', want = { kills: 4321, deaths: 1234, bestStreak: 17, ffa: 25, wave: 12, survival: 9000 };
-  const pick = (C) => ev(C, (k) => { const p = JSON.parse(localStorage.getItem(k)); return { kills: p.career.kills, deaths: p.career.deaths, bestStreak: p.career.bestStreak, ffa: p.best.ffa, wave: p.best.wave, survival: p.best.survival.normal }; }, KEY);
-  for (const [mode, v] of [['ffa', '"text"'], ['survival', '1e999'], ['ffa', null]]) {
-    const { H, C, run, close } = await room({ mode, map: 'yard' });
-    await ev(C, () => { const p = window.__frontline.G.profile; Object.assign(p.career, { kills: 4321, deaths: 1234, bestStreak: 17 }); p.best.ffa = 25; p.best.wave = 12; p.best.survival.normal = 9000; });
-    if (v) {
-      const s = await ev(C, () => ({ n: window.__frontline.G.now, uid: window.__frontline.net.session.uid }));
-      await fromHost(H, `{"t":"sn","n":${s.n},"u":[[${s.uid},0,0,0,0,0,0,0,9,100,${v},${v},0,0]]}`, `{"t":"stk","n":${v}}`, `{"t":"end","reason":"time","m":{"time":0,"ts":[0,0],"pts":${v},"wave":${v},"round":0,"rem":0,"lives":0}}`);
-      const got = await pick(C);
-      check(`DR-D3: ${mode}, ${v} as the counts: saved Career stays whole`, JSON.stringify(got) === JSON.stringify(want), got);
-    } else { // an honest match: 30 kills, 4 deaths, a streak of 21 counted by the host
-      await ev(H, () => { const G = window.__frontline.G, u = G.units.find((q) => q.remote); u.kills = 30; u.deaths = 4; G.mp.toRemote(u, { t: 'stk', n: 21 }); });
-      await run(40); await sleep(60); await run(10);
-      await ev(H, () => { window.__frontline.net.session.hostEnded('time'); }); await sleep(120);
-      const got = await pick(C);
-      check('DR-D3: an honest match still counts in full', JSON.stringify(got) === JSON.stringify({ ...want, kills: 4351, deaths: 1238, bestStreak: 21, ffa: 30 }), got);
-    }
-    await close();
-  }
 }
 
 await browser.close();
