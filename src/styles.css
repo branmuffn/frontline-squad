@@ -21,6 +21,8 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font); font-
 .hidden { display: none !important; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+/* DR-E6: the main buttons have a cut corner (clip-path), which also cut off a ring drawn outside: theirs goes inside. Keyboard only. */
+.btn-primary:focus-visible { outline: 2px solid #18160f; outline-offset: -5px; }
 kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 3px; font: 600 14px var(--font); color: var(--ink); background: var(--panel-3); text-align: center; }
 
 /* ---------- loader ---------- */

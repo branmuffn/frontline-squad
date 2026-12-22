@@ -47,6 +47,10 @@ await ev(HELP);
   const r = await ev((sel) => { const t = $('toast'), up = () => !!t && !sel.some((s) => t.matches(s)), o = [up()]; play(); o.push(up()); key('Escape', document.body); leave(); o.push(up()); t.querySelectorAll('button')[1].click(); o.push(up()); return o; }, rule);
   check('DR-E5 the backup reminder shows in the menu, hides in the match and is back in the menu until closed', eq(r, [true, false, true, false]), [r, rule]);
 }
+{ // DR-E6: the main buttons' keyboard ring is drawn inside their cut-corner shape (their clip-path hides anything outside)
+  const rule = (/\.btn-primary:focus-visible\s*\{([^}]*)\}/.exec(css) || [])[1] || '', off = +(/outline-offset:\s*(-?\d+)px/.exec(rule) || [])[1], w = +(/outline:\s*(\d+)px/.exec(rule) || [])[1];
+  check('DR-E6 main buttons: the focus ring is inside the button and only for keyboard focus', w >= 2 && off <= -w && !/\.btn-primary:focus\s*[,{]/.test(css), rule);
+}
 //--next
 //--phone
 { // a phone, 915x412
