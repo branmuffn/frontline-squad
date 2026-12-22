@@ -105,6 +105,11 @@ await page.evaluate(() => {
   check('B6 but not 10 s later', r.foeLate.dead && !r.foeLate.kills && !r.foeLate.score, r.foeLate);
 }
 
+{ // B13: god mode and your own wreck
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}; for (const god of [true, false]) { const q = ride('jeep', {}, {}, { god }); F.damageVehicle(q.v, 9999, null); __step(2); out[god ? 'god' : 'normal'] = { in: q.in, alive: q.P.alive, out: !q.P.vehicle, state: G.state }; } return out; });
+  check('B13 god mode survives the wreck, without it you die', r.god.in && r.god.alive && r.god.out && !r.normal.alive, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

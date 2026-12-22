@@ -223,7 +223,8 @@ function destroyVehicle(v, attacker) {
   v.alive = false; v.deadAt = G.now; v.speed = 0;
   explosion(v.x, v.y + 1, v.z, 1.6);
   play('explosion', { x: v.x, y: v.y + 1, z: v.z }, { important: true, range: 180, ref: 14 });
-  for (const u of v.seats) if (u) { exitVehicle(u); if (u.alive) kill(u, attacker && isEnemy(attacker, u) ? attacker : null, { weapon: 'vehicle', explosive: true }); }
+  for (const u of v.seats) if (u) { // DR-B13: god mode holds here too
+    exitVehicle(u); if (u.alive && !(u.isPlayer && G.match.rules && G.match.rules.god)) kill(u, attacker && isEnemy(attacker, u) ? attacker : null, { weapon: 'vehicle', explosive: true }); }
   for (const u of G.units) { // blast around the wreck
     if (!u.alive) continue;
     const d = Math.hypot(u.x - v.x, u.y + 1 - (v.y + 1), u.z - v.z);
