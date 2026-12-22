@@ -3,7 +3,6 @@ import { G } from '../core/state.js';
 import { $ } from '../core/util.js';
 import { LIMITS, limitDefault, scoreLimitLabel, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault, SKINS, RANKS } from '../core/config.js';
 import { rankFor } from '../game/progression.js';
-import { saveProfile } from '../core/storage.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
 import { phoneBotCap } from './rules.js';

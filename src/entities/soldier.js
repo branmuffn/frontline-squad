@@ -277,7 +277,6 @@ function gunGeometry(id) {
 }
 
 // ---------- 2-bone IK (torso space) ----------
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 function solveArm(S, T, pole) {
   const D = T.clone().sub(S), d = Math.min(Math.max(D.length(), 0.08), ARM_A + ARM_B - 0.004), Dn = D.clone().normalize();
   const cosI = (ARM_A * ARM_A + ARM_B * ARM_B - d * d) / (2 * ARM_A * ARM_B), bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, cosI)));

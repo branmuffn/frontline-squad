@@ -183,8 +183,6 @@ export function canCrouch(u) {
 }
 
 // ---------- Ray casting ----------
-const hitOut = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, mat: 'ground' };
-
 // Returns a fresh hit object or null. any=true returns on the first blocking hit (for line-of-sight checks).
 export function rayWorld(ox, oy, oz, dx, dy, dz, tmax, any = false) {
   const w = G.world;

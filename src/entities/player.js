@@ -14,7 +14,6 @@ import { makeUnit, damage, applyFall, isEnemy, noise } from './units.js';
 import { updateViewmodel, vmFire, vmLand, ejectShell, vmModel } from './viewmodel.js';
 import { throwGrenade, explode, handSpot } from './grenades.js';
 import { fireRocket } from './projectiles.js';
-import { damageBarrel } from './worldprops.js';
 import { play, setListener } from '../engine/audio.js';
 import { tracer, impact, blood, muzzleSmoke } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';

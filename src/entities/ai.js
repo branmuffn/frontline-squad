@@ -2,9 +2,9 @@ import { navWorkerOn, requestPath } from '../world/navworker.js';
 import { botVehicle } from './vehicles.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { PHYS, WEAPONS, DIFFICULTY, OPERATORS, operatorLook } from '../core/config.js';
+import { PHYS, WEAPONS, OPERATORS, operatorLook } from '../core/config.js';
 import { clamp, damp, rand, randInt, chance, angleDiff, coneDir } from '../core/util.js';
-import { moveBody, updateVertical, losClear, rayWorld, rayUnits, canStand, surfaceAt, stepSound, inWater, PENETRABLE } from '../world/physics.js';
+import { moveBody, updateVertical, losClear, rayWorld, canStand, surfaceAt, stepSound, inWater } from '../world/physics.js';
 import { smoothPath, findPath, randomNode, nearestNode } from '../world/nav.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise, ladderBlocked, ladderBusy } from './units.js';
@@ -14,9 +14,8 @@ import { smokeBlocks } from './gear.js';
 import { swipe, makeSoldier, animateSoldier, setFlash, disposeSoldier, setSoldierGun, restyleSoldier } from './soldier.js';
 import { grenades, throwGrenade } from './grenades.js';
 import { pickups } from './pickups.js';
-import { damageBarrel } from './worldprops.js';
 import { play } from '../engine/audio.js';
-import { tracer, enemyFlash, impact, blood } from '../engine/fx.js';
+import { tracer, enemyFlash } from '../engine/fx.js';
 
 const STYLE = {
   m4: { min: 8, max: 28, burst: [3, 6] }, mp5: { min: 3, max: 15, burst: [4, 8] }, m870: { min: 1.5, max: 7, burst: [1, 1] },
@@ -420,7 +419,6 @@ function fire(u, cfg) {
   if (G.match.mode === 'survival') err *= Math.max(0.7, 1 - (G.match.wave - 1) * 0.03);
   const dir = { x: 0, y: 0, z: 0 };
   let anyEnd = null, e0 = null;
-  const p = G.player;
   const mul = cfg.dmgMul * b.T.dmg;
   for (let k = 0; k < w.pellets; k++) {
     coneDir(dx, dy, dz, err + (w.pellets > 1 ? w.spread.hip * 0.9 : 0), dir);

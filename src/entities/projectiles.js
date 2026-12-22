@@ -3,7 +3,6 @@ import { G } from '../core/state.js';
 import { rayWorld, rayUnits } from '../world/physics.js';
 import { isEnemy } from './units.js';
 import { explode } from './grenades.js';
-import { play } from '../engine/audio.js';
 import { trail } from '../engine/fx.js';
 
 export const rockets = [];

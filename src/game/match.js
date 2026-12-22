@@ -5,7 +5,7 @@ import { G } from '../core/state.js';
 import { POWER, WEAPONS, loadoutGuns, SLOT_MODES, ALL_GUNS } from '../core/config.js';
 import { rankFor } from './progression.js';
 import { LIMITS, MODES, BOT_NAMES, UNIFORMS, ACCENTS, TEAMS, DIFFICULTY, botSkill, skillBand, skillFor, botRulesDefault } from '../core/config.js';
-import { rand, randInt, pick, shuffle, chance } from '../core/util.js';
+import { rand, pick, shuffle, chance } from '../core/util.js';
 import { clearInput, exitLock } from '../core/input.js';
 import { loadMap } from '../world/maps/index.js';
 import { buildNav } from '../world/nav.js';
@@ -26,7 +26,7 @@ import * as hud from '../ui/hud.js';
 import { showEnd } from '../ui/menus.js';
 import { onDeathCam, resetKillcam, startFinale } from './killcam.js';
 import { resetGear, claymores, removeClaymore } from '../entities/gear.js';
-import { resetVehicles, vehicles } from '../entities/vehicles.js';
+import { resetVehicles } from '../entities/vehicles.js';
 function resetVehiclesHard() { const keep = G.profile.lobby.vehicles; G.profile.lobby.vehicles = false; resetVehicles(); G.profile.lobby.vehicles = keep; }
 import { HOOKS } from './modes.js';
 

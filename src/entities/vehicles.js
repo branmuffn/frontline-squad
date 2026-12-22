@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { shared, disposeObject } from '../engine/dispose.js';
 import { G } from '../core/state.js';
 import { PHYS, VEHICLE_CREDIT, WEAPONS } from '../core/config.js';
-import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
+import { clamp, damp, coneDir } from '../core/util.js';
 import { input, down } from '../core/input.js';
 import { blocked, supportHeight, rayWorld, losClear } from '../world/physics.js';
 import { Builder, rbox, cyl, sphere, makeSoldier, poseSoldier, setSoldierGun } from './soldier.js';
@@ -391,7 +391,7 @@ export function tailRotorHit(ox, oy, oz, dx, dy, dz, tmax) {
   return best;
 }
 function buildHeli() {
-  const OD = 0x4b5541, ODd = 0x3a4233, K = 0x1d2022, GL = 0x86a8b6, ST = 0xc9b25a;
+  const OD = 0x4b5541, ODd = 0x3a4233, K = 0x1d2022, ST = 0xc9b25a;
   let b = new Builder();
   // nose and tail cone; the cabin between them is an open frame (doors slid back) so the crew can be seen and shot
   b.add(0, lathe2([[0.0, -2.35], [0.45, -2.2], [0.88, -1.55], [1.02, -0.9], [1.0, -0.82]], 14), OD, [0, 1.35, 0], [Math.PI / 2, 0, 0], [1, 0.95, 1]);

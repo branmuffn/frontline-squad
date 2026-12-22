@@ -1,7 +1,7 @@
 import { saveProfile } from '../core/storage.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { STREAKS, STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
+import { STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
 import { makeHeliMesh } from './vehicles.js';
 import { rand, angleDiff, coneDir } from '../core/util.js';
 import { rayWorld, rayUnits, losClear, blocked, supportHeight } from '../world/physics.js';
