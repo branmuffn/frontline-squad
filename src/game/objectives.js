@@ -163,6 +163,7 @@ export const snd = {
   setup(m) { disposeZones(sites); clearBomb(); const p = objectivePoints(3); sites = [makeZone(p[2], 'A', SND.r), makeZone(nearestSpawn(p[2].x * 0.5 + p[1].x * 0.5 + 8, p[2].z * 0.5 + p[1].z * 0.5 + 8, [p[2]]), 'B', SND.r)]; sites.forEach(tintZone); sd = { round: 0, att: 0, state: 'live', until: 0, next: 0 }; if (!isClient()) newRound(true); },
   cleanup() { disposeZones(sites); clearBomb(); sdPrompt = ''; },
   holdRespawn() { return true; }, // one life per round
+  roundNo() { return sd ? sd.round : 0; },
   // attackers start on team 0's side, defenders on team 1's side (so the sites are always in the defenders' half)
   spawnFor(u) {
     if (!sd || !(u.team === 0 || u.team === 1)) return null;

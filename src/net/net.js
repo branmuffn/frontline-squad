@@ -113,7 +113,7 @@ function addLink(L) {
 function dropRemote(r, why) {
   const i = S.remotes.indexOf(r); if (i < 0) return;
   S.remotes.splice(i, 1); clearInterval(r.pingT);
-  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, gg: r.unit.gg }; // MP-14: no score kept on a kick
+  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, gg: r.unit.gg, out: !r.unit.alive && r.unit.respawnAt > 1e8 ? G.match.hook.roundNo() : 0 }; // MP-14: no score kept on a kick
   if (r.unit) removeRemoteUnit(r);
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
@@ -375,6 +375,10 @@ function lateJoin(r) {
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
   r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true });
   sendRoster(true);
+  if (back && back.out && back.out === G.match.hook.roundNo()) { // DR-C9: one life per round, also after a reconnect: out until the next one
+    u.alive = false; u.health = 0; u.respawnAt = 1e9; u.soldier.root.visible = false;
+    r.link.send({ t: 'kill', k: 0, v: u.id, w: '', ra: 1e9 });
+  }
   if (mode === 'gungame' && u.gg) S.toRemote(u, { t: 'mode', gg: u.gg }); // DR-C7: back on their tier, with its gun
   sendSuccession();
   const msg = `${r.name} ${back ? 'rejoined (score kept)' : 'joined the match'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }, r);

@@ -185,6 +185,19 @@ T1.C8 = async () => {
   check('C8: a host change keeps who is infected', h.state === 'playing' && h.team === 0 && h.guns !== 'knife' && h.ben === 1, h);
 };
 
+// C9: Search & Destroy. ANNA is dead and reconnects in the same round: still out. In the next round she plays again.
+T1.C9 = async () => {
+  await room(H, { mode: 'snd', count: 2 }, [[A, 'ANNA'], [B, 'BEN']]);
+  const round = () => ev(H, () => window.__frontline.G.match.hook.netState()[0]);
+  await ev(H, () => { const F = window.__frontline; for (const b of F.G.bots) b.brain.stunUntil = 1e9; const u = F.G.units.find((q) => q.name === 'ANNA'); u.protectUntil = 0; F.damage(u, 999, null, { weapon: 'fall' }); }); await run([H, A, B], 12); const r0 = await round(), u0 = await unit(H, 'ANNA');
+  await drop(H, A); await join(H, A, 'ANNA'); await run([H, A, B], 24); const u = await unit(H, 'ANNA'), a = await ev(A, () => { const G = window.__frontline.G; return { alive: G.player.alive, state: G.state, wait: document.getElementById('deathTimer').textContent, deaths: G.player.deaths }; }), b = await unit(B, 'ANNA');
+  check('C9: dead in this round stays dead after a reconnect', !u0.alive && (await round()) === r0 && !u.alive && !a.alive && a.state === 'dead' && /next round/.test(a.wait) && a.deaths === 1 && b && !b.alive, { r0, u, a, b });
+  await ev(H, () => { const G = window.__frontline.G; for (const q of G.units) if (q.team === 1 && q.alive) { q.protectUntil = 0; window.__frontline.damage(q, 999, null, { weapon: 'fall' }); } }); for (let i = 0; i < 14; i++) { for (const p of pages) await ev(p, () => window.__step(8, 50)); await sleep(8); }
+  const u2 = await unit(H, 'ANNA'), a2 = await me(A); check('C9: and plays the next round', (await round()) === r0 + 1 && u2.alive && a2.state === 'playing', { r: await round(), u2, a2 });
+  // someone who was alive comes back at once, as before
+  await drop(H, B); await join(H, B, 'BEN'); await run([H, A, B], 12); check('C9: someone who was alive comes back alive', (await unit(H, 'BEN')).alive, await unit(H, 'BEN'));
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
