@@ -1,0 +1,36 @@
+// Deep review 2026-12, match and mode logic: one block per finding (DR-A1 to DR-A24, DR-F10). Each check fails on the
+// code before its fix. One page for solo play, then one host + joiner room (manual codes, no broker).
+// usage: node tests/review-modes.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
+import { open } from './harness.mjs';
+const fail = [];
+const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
+const { browser, page, errors } = await open({ stub: true, w: 640, h: 360 });
+const T = async (id, fn, good) => { let r; try { r = await page.evaluate(fn); } catch (e) { check(id, false, String(e.message).split('\n')[0]); return; } check(id, !!good(r), r); };
+await page.evaluate(() => {
+  const F = window.__frontline, D = document;
+  const key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
+  window.K = {
+    key, $: (id) => D.getElementById(id), step: (n) => window.__step(n),
+    // a match that has started, bots standing still
+    go(o, frames = 200) { F.input.freeLook = true; F.deploy({ map: 'yard', skill: 1, count: 3, ...o }); window.__step(frames); for (const b of F.G.bots) { b.brain.stunUntil = 1e9; b.protectUntil = 0; } F.G.player.protectUntil = 1e9; return F.G.player; },
+    pauseThen(id, clicks = 1) { F.input.freeLook = true; F.G.player.lastHitAt = -10; key('Escape'); for (let i = 0; i < clicks; i++) D.getElementById(id).click(); },
+    quit() { K.pauseThen('quit', 2); },
+    fall(u) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); },
+    put: (u, p) => Object.assign(u, { x: p.x, y: p.y, z: p.z }),
+  };
+});
+
+// A7: quitting from a vehicle left the vehicle panel up and the ammo and crosshair hidden for the whole next match
+await T('DR-A7 the vehicle panel is gone in the next match', () => {
+  const F = window.__frontline, G = F.G; G.profile.lobby.vehicles = true;
+  const P = K.go({ mode: 'tdm', map: 'gorge' }), v = F.vehicles[0]; Object.assign(P, { x: v.x + 2, y: v.y, z: v.z }); K.step(1); K.key('KeyE'); K.step(3);
+  const o = { drove: !!P.vehicle && K.$('hud').classList.contains('in-vehicle') };
+  K.quit(); o.state = G.state; G.profile.lobby.vehicles = false; K.go({ mode: 'ffa' });
+  return { ...o, stuck: K.$('hud').classList.contains('in-vehicle'), panel: !K.$('vehHud').classList.contains('hidden') };
+}, (r) => r.drove && r.state === 'menu' && !r.stuck && !r.panel);
+
+// ---- end
+await browser.close();
+check('no page errors', !errors.length, errors.slice(0, 3));
+console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-modes');
+process.exitCode = fail.length ? 1 : 0;
