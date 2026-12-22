@@ -59,7 +59,7 @@ export function flashbang(x, y, z, owner) {
     if (d > 16 || !losClear(x, y + 0.2, z, u.x, ey, u.z)) continue;
     const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), facing = ((x - u.x) * fx + (z - u.z) * fz) / (Math.hypot(x - u.x, z - u.z) || 1);
     const k = Math.min(1, (1 - d / 16) * 1.3) * (0.45 + 0.55 * Math.max(0, facing));
-    if (u === G.player && !(G.mp && G.mp.live && G.mp.client && false)) hud.flash(k);
+    if (u === G.player) hud.flash(k);
     if (u.brain && (!owner || isEnemy(owner, u) || u === owner)) { u.brain.stunUntil = Math.max(u.brain.stunUntil || 0, G.now + 0.6 + 3.2 * k); }
   }
 }

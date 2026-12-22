@@ -28,7 +28,6 @@ export function showPreview(host, look) {
   }
   if (!live) { live = true; t0 = performance.now(); requestAnimationFrame(frame); }
 }
-export function stopPreview() { live = false; }
 let lastF = 0;
 function frame(t) {
   if (!live || !cvs.isConnected || !cvs.offsetParent) { live = false; return; }

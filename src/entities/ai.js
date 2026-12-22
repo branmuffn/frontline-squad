@@ -49,7 +49,7 @@ export function createBot(o) {
     lastSeen: -99, lastKnown: null, reactAt: 0, trackStart: 0, burst: 0, nextShot: 0, pauseUntil: 0,
     strafeDir: chance(0.5) ? 1 : -1, strafeSwitch: 0, cover: null, coverUntil: 0, peekUntil: 0, wantCover: false,
     investigate: null, searchUntil: 0, stuckAt: 0, sx: 0, sz: 0, stuck: 0, grenades: 1, grenadeAt: 0, evade: null,
-    wantCrouch: false, crouchUntil: 0, aimStart: 0, hunt: false, desiredYaw: 0, vx: 0, vz: 0, flankUntil: 0,
+    wantCrouch: false, crouchUntil: 0, aimStart: 0, hunt: false, vx: 0, vz: 0, flankUntil: 0,
     onDamaged: onDamaged,
   };
   if (w.scope) {

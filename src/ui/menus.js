@@ -157,10 +157,10 @@ function camoStyle(c) {
   return `background:${spots ? spots + ',' : ''}${c.base}`;
 }
 // stat bars: Power is computed from real damage per shot; the rest are hand-tuned ratings
-function statBars(w, only) {
+function statBars(w) {
   const pw = weaponPower(w);
   const rows = [['Power', pw.v, pw.text]];
-  if (!only && w.stats) for (const [k, v] of Object.entries(w.stats)) if (k !== 'damage') rows.push([k === 'rate' ? 'Fire rate' : k[0].toUpperCase() + k.slice(1), v, '']);
+  if (w.stats) for (const [k, v] of Object.entries(w.stats)) if (k !== 'damage') rows.push([k === 'rate' ? 'Fire rate' : k[0].toUpperCase() + k.slice(1), v, '']);
   return rows.map(([k, v, t]) => `<div class="stat"><span>${k}</span><i><b style="width:${(v * 100).toFixed(0)}%"></b></i><em>${t}</em></div>`).join('');
 }
 // ---------- loadout / pre-match ----------
@@ -173,7 +173,6 @@ function pickSlots(v, sandbox) {
   if (v === 'overkill' && overkillLocked(sandbox)) return false;
   G.profile.settings.slots = v; saveProfile(); return true;
 }
-const card = (w, id, sel, full) => `<button type="button" class="wcard ${full ? '' : 'compact'} ${sel ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><div class="wc-head"><b>${w.name}</b><small>${w.cls}</small></div>${statBars(w)}</button>`;
 let loTab = 'g0';
 // small SVG icons for gear cards
 const ICON = {

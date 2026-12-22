@@ -171,8 +171,6 @@ export function inWater(u) {
   for (const a of w) if (u.x > a.minX && u.x < a.maxX && u.z > a.minZ && u.z < a.maxZ) return true;
   return false;
 }
-// materials thin enough for bullets to punch through
-export const PENETRABLE = new Set(['wood']);
 
 export function canStand(u) {
   return ceiling(u.x, u.z, u.r * 0.9, u.y + PHYS.crouchH) > u.y + PHYS.standH;

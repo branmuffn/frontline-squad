@@ -857,7 +857,6 @@ function sendSnap() {
     snap.u = full || !r.unit ? us : us.filter((a, i) => wanted(r.unit, G.units[i]));
     r.link.sendFast(snap);
   }
-  S.snapStats = S.snapStats || { all: 0, sent: 0 }; S.snapStats.all += us.length * S.remotes.length;
   S.shots = [];
 }
 

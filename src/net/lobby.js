@@ -1,8 +1,7 @@
 // Multiplayer lobby screen: host / join by room code, manual copy-paste codes, match settings, start.
 import { G } from '../core/state.js';
 import { $ } from '../core/util.js';
-import { LIMITS, limitDefault, scoreLimitLabel, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault, SKINS, RANKS } from '../core/config.js';
-import { rankFor } from '../game/progression.js';
+import { LIMITS, limitDefault, scoreLimitLabel, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault } from '../core/config.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
 import { phoneBotCap } from './rules.js';
@@ -187,13 +186,6 @@ function updateStart() {
   $('mpReady').disabled = off;
   $('mpReady').classList.toggle('on', !!s.ready && !off);
   $('mpReady').textContent = off ? 'Not connected' : (s.ready ? 'Ready ✓' : 'Ready') + (s.client && said !== null && said !== !!s.ready ? ' …' : '');
-}
-// skins: uniform / pattern / helmet, locked until the listed rank
-function fillSkins() {
-  const sk = G.profile.skin, rank = rankFor(G.profile.xp);
-  const fill = (id, list, cur, word) => { $(id).innerHTML = list.map((e) => { const lock = e[e.length - 1] > rank; return `<option value="${e[0]}"${e[0] === cur ? ' selected' : ''}${lock ? ' disabled' : ''}>${esc(e[1])}${lock ? ' · ' + esc(RANKS[e[e.length - 1]].name) : ''}</option>`; }).join(''); $(id).title = word; };
-  for (const [k, list] of [['uniform', SKINS.uniform], ['pattern', SKINS.pattern], ['helmet', SKINS.helmet]]) { const e = list.find((x) => x[0] === sk[k]); if (!e || e[e.length - 1] > rank) sk[k] = list[0][0]; }
-  fill('mpSkinU', SKINS.uniform, sk.uniform, 'Uniform'); fill('mpSkinP', SKINS.pattern, sk.pattern, 'Pattern'); fill('mpSkinH', SKINS.helmet, sk.helmet, 'Helmet');
 }
 const status = (msg, kind = '') => { const s = $('mpStatus'); s.textContent = msg || ''; s.className = 'mp-status ' + kind; };
 // resolves true only when the clipboard really took it (MP-8: Firefox and Safari refuse late writes)

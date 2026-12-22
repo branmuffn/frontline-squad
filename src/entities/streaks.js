@@ -297,7 +297,7 @@ function callChopper(owner) { const c = newChopper(owner); const b = G.world.bou
 const freeChopper = (c) => { disposeObject(c.m.root); disposeObject(c.m.blob); };
 function chopperDown(c, boom) {
   const i = streakState.choppers.indexOf(c); if (i >= 0) streakState.choppers.splice(i, 1);
-  freeChopper(c); if (c.m.engine) c.m.engine = null;
+  freeChopper(c);
   if (boom) { explode(c.x, c.y, c.z, null, 'mortar'); hud.notice('Attack chopper down'); }
   const m = host(); if (m && !c.ghost) m.bcast({ t: 'chp', k: c.key, x: boom ? 2 : 1 });
 }
