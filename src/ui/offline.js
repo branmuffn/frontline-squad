@@ -3,6 +3,7 @@
 // The offline strip sits in the main menu under the logo, part of the menu (it never covers anything). Open, it says
 // what works; tapping it folds it to a thin "📴 Offline" band (remembered), still easy to see at a glance. Multiplayer
 // is greyed out while offline; tapping it opens the strip. Back online, the strip turns green for 3 s, then goes.
+import { G } from '../core/state.js';
 const FOLD = 'fl-off-fold';
 let down = !navigator.onLine, back = 0, strip = null, backT = 0;
 
@@ -47,7 +48,16 @@ function probe() {
     .then((r) => setDown(!r.ok && r.status !== 404), () => setDown(true)).finally(() => clearTimeout(t));
 }
 
+// A connection that dies without the device noticing: a light look when the menu opens or the game comes back to the front,
+// at most every 10 s and never during a match (Brian, 2026-12-22)
+let asked = 0;
+export function lookOnline() {
+  if (G.state !== 'menu' || !hosted() || Date.now() - asked < 10000) return;
+  asked = Date.now(); probe();
+}
+
 export function initOffline() {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lookOnline(); });
   addEventListener('offline', () => setDown(true));
   addEventListener('online', probe);
   setInterval(() => { if (down) probe(); }, 20000);
@@ -59,7 +69,7 @@ export function initOffline() {
     if (strip) { strip.classList.remove('off-flash'); void strip.offsetWidth; strip.classList.add('off-flash'); }
   }, true);
   render();
-  if (!down) probe();
+  if (!down) { asked = Date.now(); probe(); }
   if (!hosted()) return;   // keep a copy on the device only on the real site
   // install to the home screen: added here, not in index.html, so the downloaded file and the tests load nothing extra
   for (const [tag, attrs] of [['link', { rel: 'manifest', href: '/manifest.webmanifest' }], ['link', { rel: 'apple-touch-icon', href: '/icon-192.png' }],

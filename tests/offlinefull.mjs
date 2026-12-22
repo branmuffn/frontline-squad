@@ -1,8 +1,9 @@
 // The whole game with no connection, and progress made there (Brian, 2026-12-22). Run `sh scripts/site.sh` first, then
-//   node tests/offlinefull.mjs chromium|firefox cut|hang progress|pages|maps
+//   node tests/offlinefull.mjs chromium|firefox cut|hang progress|pages|maps|signal
 // One visit to the menu with internet, then none: cut = every request fails, hang = the device says it is online but nothing
 // ever answers. progress: XP, rank and Career from an offline match are still there after closing the browser, reopening it
 // online, and an update of the game. pages: every page, gun, killstreak, the editor, fonts and pictures. maps: every mode and map.
+// signal: the connection dies while the menu is open and the device says nothing: the Offline strip still comes, and goes.
 // The browser profile lives in a folder of its own on disk, so closing it is really closing it.
 import { createRequire } from 'node:module';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
@@ -34,8 +35,7 @@ try {
   await launch(); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => !!(await caches.match('/og.jpg')));
   await p.evaluate(() => { const K = 'frontline_solo_ops_v2'; localStorage.setItem(K, JSON.stringify({ settings: { qv: 1, quality: 'custom', renderScale: 0.3, pixelMax: 1, shadowQ: 'off', shadows: false, particles: 'reduced', autoRes: false } })); }); // drawn small: no graphics card here
  
-  await go(how); await ctx.close(); await launch();
-  ok('starts from the kept copy', true);
+  if (part !== 'signal') { await go(how); await ctx.close(); await launch(); ok('starts from the kept copy', true); }
   if (part === 'progress') {
     const a = await saved(); await start({ mode: 'ffa', map: 'yard', skill: 1, count: 3 }); await p.evaluate(() => { const G = window.__frontline.G; G.profile.settings.killcam = true; G.match.scoreLimit = 3; }); await p.waitForTimeout(3000); await kill(3);
     await p.waitForFunction(() => ['finale', 'ended'].includes(window.__frontline.G.state));
@@ -53,6 +53,17 @@ try {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction((x) => JSON.parse(localStorage.getItem('frontline_solo_ops_v2')).xp > x, b.xp); const c = await saved();
     await q.evaluate(() => { document.getElementById('openSettings').click(); const v = document.getElementById('set_volume'); v.value = v.max; v.dispatchEvent(new Event('input', { bubbles: true })); v.dispatchEvent(new Event('change', { bubbles: true })); });
     await q.waitForTimeout(300); const d = await saved(); ok('a second open copy that saves later keeps it too', d.xp === c.xp && d.kills === c.kills && c.kills === b.kills + 2, { b, c, d });
+  } else if (part === 'signal') {
+    const strip = (on) => p.waitForFunction((on) => !!document.querySelector('#offStrip:not(.off-ok)') === on, on, { timeout: 9000 }).then(() => true, () => false);
+    const front = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))), again = () => p.evaluate(() => { document.getElementById('openCareer').click(); document.getElementById('careerDone').click(); });
+    const heads = () => missed.filter((m) => m === 'HEAD /manifest.webmanifest').length, late = () => p.waitForTimeout(10500);
+    await late(); net = how; srv.closeAllConnections(); missed.length = 0; ok('no strip yet: nobody has looked', await strip(false));
+    await start({ mode: 'ffa', map: 'yard', skill: 1, count: 1 }); await front(); await p.waitForTimeout(800); ok('no look during a match', heads() === 0, missed);
+    await p.evaluate(() => { document.getElementById('quit').click(); document.getElementById('quit').click(); }); await p.waitForFunction(() => window.__frontline.G.state === 'menu');
+    ok('back in the menu: the strip comes', await strip(true)); ok('Multiplayer is greyed out', await p.evaluate(() => document.getElementById('openMp').classList.contains('off-dim')));
+    const n = heads(); for (let i = 0; i < 5; i++) { await again(); await front(); } ok('at most one look in 10 s', heads() - n <= 1, heads() - n);
+    await late(); net = 'on'; await front(); ok('connection back: the strip goes when the game comes to the front', await strip(false));
+    await late(); net = how; srv.closeAllConnections(); await again(); ok('gone again: opening the menu shows it', await strip(true));
   } else if (part === 'pages') {
     missed.length = 0;
     const pages = await p.evaluate(async () => { const out = [], $ = (id) => document.getElementById(id);
@@ -76,7 +87,7 @@ try {
     for (let i = 0; i < Math.max(maps.length, modes.length); i++) { const c = { mode: modes[i % modes.length], map: maps[i % maps.length], skill: 3, vehicles: true, pickups: true }; await start(c, true).catch((e) => bad.push([c, String(e).slice(0, 80)])); await p.waitForTimeout(500); const at = await p.evaluate(() => window.__frontline.G.state + ' ' + window.__frontline.G.match.mode); if (!/^(playing|deploy|countdown|intro|paused) /.test(at) || !at.endsWith(' ' + c.mode)) bad.push([c, at]); if (process.env.V) console.log(c.mode, c.map, ((Date.now() - T0) / 1000) | 0); }
     ok(`every mode and map starts (${modes.length} modes, ${maps.length} maps and the range)`, !bad.length && modes.length >= 10, bad);
   }
-  if (part !== 'progress') {
+  if (part === 'pages' || part === 'maps') {
     const extra = missed.filter((m) => !/^(HEAD|GET) \/(manifest\.webmanifest|sw\.js|icon-192\.png|icon-512\.png|og\.jpg)?$/.test(m)); ok('asked the site for nothing it does not keep', !extra.length, extra.slice(0, 5));
   }
   ok('nothing asked of other sites', !outside.length, outside.slice(0, 5)); ok('no page errors', !errs.length, errs.slice(0, 3));

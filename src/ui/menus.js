@@ -16,6 +16,7 @@ import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
 import { copyText } from './clip.js';
 import { requestPersist } from '../engine/persist.js';
+import { lookOnline } from './offline.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
 import { initFocus, leaveScreen, enterScreen, keepFocus, markSel } from './focus.js';
 
@@ -26,7 +27,7 @@ export function showScreen(id) {
   leaveScreen(); input.capture = null; // DR-E16: however a screen changes (the host may end the match meanwhile), "Press a key" is over
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   document.body.classList.toggle('in-menu', !!id);
-  if (id === 'menu') refreshMenu();
+  if (id === 'menu') { refreshMenu(); lookOnline(); }
   enterScreen(id); // DR-E7: the keyboard focus moves along
 }
 // Esc in the menus (choice 23A): out of a text box first, then shut an open pop-up, then what the screen's Back button does.
