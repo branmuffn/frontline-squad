@@ -26,6 +26,7 @@ function std(c, o = {}) { const m = new THREE.MeshStandardMaterial({ color: c, r
 // =========================== GUN GAME ===========================
 // One weapon per tier; a kill moves you up, a knife kill knocks the victim down one. Final tier: knife kill wins.
 export const GG_LADDER = ['m4', 'ak47', 'm249', 'mp5', 'spas12', 'm870', 'mk14', 'l96', 'barrett', 'deagle', 'usp', 'knife'];
+const ggShown = (u) => Math.min((u.gg || 0) + 1, GG_LADDER.length); // the tier people read: 1 to 12 (the winner's read 13)
 function ggArm(u) {
   const id = GG_LADDER[Math.min(u.gg, GG_LADDER.length - 1)];
   if (u.isPlayer) { delete u.ammo[id]; giveWeapons(id === 'knife' ? ['knife'] : [id, 'knife']); }
@@ -54,12 +55,15 @@ const gungame = {
     // a joiner's copies of other players get their tier from the host a moment after they appear: count none as tier 1
     // (the HUD briefly read "NaN"; Brian 2026-12-15 sweep)
     const P = G.player, tier = (u) => (u.gg || 0), lead = G.units.filter((u) => u !== P).sort((a, b) => tier(b) - tier(a))[0];
-    return { an: 'Your tier', a: `${tier(P) + 1}`, bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? `${tier(lead) + 1}` : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
+    return { an: 'Your tier', a: String(ggShown(P)), bn: lead ? `Leader: ${lead.name}` : 'Leader', b: lead ? String(ggShown(lead)) : '-', sub: `${GG_LADDER.length} tiers · knife kill on the last one wins` };
   },
   result() {
     const P = G.player, tier = (u) => (u.gg || 0), top = G.match.ggWinner || [...G.units].sort((a, b) => tier(b) - tier(a) || b.kills - a.kills)[0] || P;
-    if (top === P) return { result: 'victory', title: 'Victory', detail: 'You climbed the whole ladder.' };
-    return { result: 'defeat', title: 'Defeat', detail: `${top.name} reached tier ${tier(top) + (tier(top) >= GG_LADDER.length ? 0 : 1)} first.` };
+    // DR-A15: a full tie at the timer was a win for you with "You climbed the whole ladder."
+    const done = tier(top) >= GG_LADDER.length, tied = !done && G.units.some((u) => u !== P && tier(u) === tier(top) && u.kills === top.kills);
+    if (tied && tier(P) === tier(top) && P.kills === top.kills) return { result: 'draw', title: 'Draw', detail: `Tied for the highest tier (${ggShown(P)}). Run it back.` };
+    if (top === P) return { result: 'victory', title: 'Victory', detail: done ? 'You climbed the whole ladder.' : 'You were on the highest tier when time ran out.' };
+    return { result: 'defeat', title: 'Defeat', detail: done ? `${top.name} reached tier ${GG_LADDER.length} first.` : `${top.name} was on tier ${ggShown(top)} when time ran out.` };
   },
 };
 

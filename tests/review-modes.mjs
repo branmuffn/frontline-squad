@@ -167,6 +167,15 @@ await T('DR-A14 the menu\'s best line moves for every mode that shows it', () =>
   G.profile.best.flick = 12; G.profile.best.track = 340; o.range = line('range'); o.saved = JSON.parse(localStorage.getItem('frontline_solo_ops_v2')).best.dom; line('ffa'); return o;
 }, (r) => /domination match: 17$/.test(r.dom) && / 8$/.test(r.koth) && / 5$/.test(r.snd) && / 4$/.test(r.ctf) && r.range === 'Best drills: 12 flick hits · 340 tracking damage' && r.saved === 17);
 
+// A15: Gun Game: a full tie at the timer was a Victory, and the winner's HUD read tier 13 of 12
+await T('DR-A15 Gun Game end screen tells the truth', () => {
+  const F = window.__frontline, G = F.G, o = {}, end = () => { F.endMatch('time'); for (let i = 0; i < 400 && G.state !== 'ended'; i++) K.step(1, 50); return K.$('endTitle').textContent + ': ' + K.$('endDetail').textContent; };
+  K.go({ mode: 'gungame' }, 70); o.tie = end();
+  let P = K.go({ mode: 'gungame' }, 70); P.gg = 2; P.kills = 2; o.ahead = end();
+  K.go({ mode: 'gungame' }, 70); G.bots[0].gg = 3; G.bots[0].kills = 3; o.behind = end().replace(G.bots[0].name, 'BOT');
+  P = K.go({ mode: 'gungame' }, 70); P.gg = 11; F.damage(G.bots[0], 999, P, { weapon: 'knife', melee: true, dist: 1 }); o.tier = G.match.hook.score().a; for (let i = 0; i < 400 && G.state !== 'ended'; i++) K.step(1, 50); o.won = K.$('endTitle').textContent + ': ' + K.$('endDetail').textContent; return o;
+}, (r) => /^Draw: Tied/.test(r.tie) && r.ahead === 'Victory: You were on the highest tier when time ran out.' && r.behind === 'Defeat: BOT was on tier 4 when time ran out.' && r.tier === '12' && r.won === 'Victory: You climbed the whole ladder.');
+
 // ---- end solo
 await browser.close();
 
