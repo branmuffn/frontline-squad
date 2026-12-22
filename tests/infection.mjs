@@ -16,13 +16,14 @@ const play = (skill, count, map) => page.evaluate(([skill, count, map]) => {
   F.input.keys.KeyW = false; return { first: first || 300, deaths, won: G.units.some((u) => u.team === 0) };
 }, [skill, count, map]);
 const maps = ['yard', 'harbour', 'outpost', 'radar'], out = {};
-for (const [name, skill, count] of [['recruit', 1, 7], ['recruit, 5 bots', 1, 5], ['easy', 3, 7], ['normal', 5, 7], ['hard', 7, 7]]) {
+for (const [name, skill, count] of [['recruit', 1, 7], ['recruit, 5 bots', 1, 5], ['easy', 3, 7], ['normal', 5, 7], ['hard', 7, 7], ['elite', 9, 7]]) {
   const r = []; for (let i = 0; i < N; i++) r.push(await play(skill, count, maps[i % 4]));
   out[name] = { won: r.filter((x) => x.won).length / N, first: r.map((x) => x.first).sort((a, b) => a - b)[N >> 1], infectedDeaths: +(r.reduce((a, x) => a + x.deaths, 0) / N).toFixed(1) };
 }
 for (const k of ['recruit', 'recruit, 5 bots']) check(`${k}: survivors usually hold to the timer, the infected die often [95%, 100 s, 25]`, out[k].won >= 0.6 && out[k].first >= 30 && out[k].infectedDeaths >= 10, out[k]);
 check('easy: survivors win more often than not [75%]', out.easy.won >= 0.35 && out.easy.infectedDeaths >= 10, out.easy);
 check('normal: both sides win [45%]', out.normal.won > 0 && out.normal.won < 1, out.normal);
-check('hard: still a rout, as before [0%]', out.hard.won <= 0.4, out.hard);
+check('hard: hard but possible [25-30%]', out.hard.won <= 0.7 && out.hard.infectedDeaths >= 15, out.hard);
+check('elite: a win is rare [10%]', out.elite.won <= 0.5 && out.elite.infectedDeaths >= 15, out.elite);
 check('no page errors', !errors.length, errors.slice(0, 2));
 console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK infection'); process.exitCode = fail.length ? 1 : 0; await browser.close();

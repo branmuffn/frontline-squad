@@ -363,9 +363,9 @@ export const DIFFICULTY = {
 //   aim / hurt: survivor bots against infected bots: x their aim error, and the least their damage is multiplied by.
 export const INF_CROWD = 8; // people and bots in an Infection match these are tuned at (7 bots and you)
 export const INFECTED = {
-  speed: [0.5, 0.55, 0.65, 0.92, 1], sense: [15, 20, 30, 70, 200], ping: [5, 4, 3, 1.5, 1.5], sight: [25, 30, 40, 70, 80],
-  rest: [8, 7, 5, 1.5, 0.5], crowd: [1, 0.6, 0.75, 0.1, 0], wind: [0.8, 0.6, 0.4, 0.1, 0], reach: [1.6, 1.7, 1.8, 1.9, 1.9], gap: [1.5, 1.2, 0.95, 0.75, 0.75],
-  dmg: [0.4, 0.55, 0.8, 1, 1], health: [60, 75, 90, 100, 100], aim: [0.3, 0.35, 0.37, 0.85, 1], hurt: [1, 1, 1, 1, 1],
+  speed: [0.5, 0.55, 0.65, 0.735, 0.8], sense: [15, 20, 30, 37, 43], ping: [5, 4, 3, 2.6, 2.3], sight: [25, 30, 40, 45, 49],
+  rest: [8, 7, 5, 4.4, 3.9], crowd: [1, 0.6, 0.75, 0.64, 0.64], wind: [0.8, 0.6, 0.4, 0.3, 0.2], reach: [1.6, 1.7, 1.8, 1.85, 1.85], gap: [1.5, 1.2, 0.95, 0.9, 0.84],
+  dmg: [0.4, 0.55, 0.8, 0.9, 0.96], health: [60, 75, 90, 95, 100], aim: [0.3, 0.35, 0.37, 0.51, 0.62], hurt: [1, 1, 1, 1, 1],
 };
 // Bot skill 1-10: bands for labels/records, AI numbers interpolated between the anchors above.
 export const SKILL_BANDS = [['recruit', 1, 2], ['easy', 3, 4], ['normal', 5, 6], ['hard', 7, 8], ['elite', 9, 10]];
