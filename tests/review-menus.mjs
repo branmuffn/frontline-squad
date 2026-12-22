@@ -99,6 +99,15 @@ await ev(HELP);
   check('DR-E17 match chat stays open while a word is picked, a normal Enter sends and closes', eq(r, [true, true, true, false]), r);
   const l = await ev(() => lobbyChat()); check('DR-E17 lobby chat: the same', eq(l, [0, 'ni hao', 0, 'ni hao', 1, '']), l);
 }
+{ // DR-E18: a profile with gear this build doesn't know still opens Loadout and plays; everything it does know is kept
+  const bad18 = { grenade: 'newnade', equip: 'newequip', vest: 'constructor', belt: 7, att: { m4: ['newatt', 'optic'], ak47: 'optic' }, camo: 'newcamo', primary: 'scarh' };
+  const r = await ev((b) => { const o = {}, p = JSON.parse(JSON.stringify(F.G.profile)); delete p.loadout; o.before = JSON.stringify(p.presets[1]); Object.assign(p.presets[0], b); p.settings.slots = 'newslots'; p.streaks.picks = null; p.rangeRack = {}; p.xp = 1234; p.preset = 0;
+    o.old = localStorage.getItem('frontline_solo_ops_v2'); localStorage.setItem('frontline_solo_ops_v2', JSON.stringify(p)); return o; }, bad18);
+  await page.goto('http://game.local/'); await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 }); await ev(HELP); const n = errors.length;
+  const s = await ev(() => { const p = F.G.profile, q0 = p.presets[0], o = { gear: [q0.grenade, q0.equip, q0.vest, q0.belt, q0.att, q0.primary], slots: p.settings.slots, picks: p.streaks.picks, rack: p.rangeRack, xp: p.xp, kept: JSON.stringify(p.presets[1]) };
+    $('deploy').click(); o.pre = !$('loadout').classList.contains('hidden') && document.querySelectorAll('#loRow button').length > 3; $('loadoutBack').click(); $('openStreaks').click(); o.st = document.querySelectorAll('.streak-card').length > 5; $('streaksDone').click(); play(); o.state = F.G.state; key('Escape', document.body); leave(); return o; }).catch((e) => ({ threw: e.message }));
+  check('DR-E18 unknown gear, attachments, slot mode and lists fall back; the rest of the profile is kept; Deploy works', eq(s.gear, ['frag', 'claymore', 'standard', 'none', { m4: ['optic'] }, 'scarh']) && s.slots === 'classic' && eq(s.picks, ['uav', 'mortar', 'sentry']) && eq(s.rack, []) && s.xp === 1234 && s.kept === r.before && s.pre && s.st && s.state === 'playing' && errors.length === n, [s, errors.slice(n, n + 2)]);
+}
 //--next
 //--phone
 { // a phone, 915x412

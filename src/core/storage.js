@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { MODES, LIMITS, limitDefault } from './config.js';
+import { MODES, LIMITS, limitDefault, NADES, EQUIPMENT, VESTS, BELTS, ATTACH, SLOT_MODES } from './config.js';
 
 const KEY = 'frontline_solo_ops_v2';
 
@@ -65,7 +65,7 @@ function merge(base, saved) {
     const b = base[k], s = saved[k];
     if (b && typeof b === 'object' && !Array.isArray(b) && b.__open) base[k] = s && typeof s === 'object' ? { ...s } : {}; // free-form maps (medal counts)
     else if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
-    else if (typeof s === typeof b) base[k] = s;
+    else if (typeof s === typeof b && Array.isArray(s) === Array.isArray(b)) base[k] = s; // a list stays a list (null and {} are 'object' too)
   }
   return base;
 }
@@ -77,6 +77,14 @@ function fromSaved(saved) {
   // older saves had a single loadout: it becomes preset A
   if (!Array.isArray(saved.presets) && saved.loadout) Object.assign(defs[0], saved.loadout);
   p.presets = defs.map((d, i) => ({ ...d, ...(Array.isArray(saved.presets) && saved.presets[i] && typeof saved.presets[i] === 'object' ? saved.presets[i] : {}) }));
+  // DR-E18: gear from a newer build or an edited file falls back to that preset's default, unknown attachments are dropped
+  // (one unknown id left Deploy and Loadout dead)
+  const has = (list, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(list, id);
+  p.presets.forEach((q, i) => {
+    for (const [k, list] of [['grenade', NADES], ['equip', EQUIPMENT], ['vest', VESTS], ['belt', BELTS]]) if (!has(list, q[k])) q[k] = defs[i][k];
+    if (q.att) q.att = Object.fromEntries(Object.entries(q.att).filter((e) => Array.isArray(e[1])).map(([g, l]) => [g, l.filter((a) => has(ATTACH, a))]));
+  });
+  if (!has(SLOT_MODES, p.settings.slots)) p.settings.slots = 'classic';
   p.preset = Math.max(0, Math.min(2, p.preset | 0));
   p.loadout = p.presets[p.preset];
   if (p.career.medals) delete p.career.medals.__open;
