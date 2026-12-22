@@ -138,6 +138,20 @@ await page.evaluate(() => {
   check('B20 a wall on the left: out on this side of it', r.wall.out && r.wall.x > -1.1, r.wall);
 }
 
+{ // B21: a vehicle waits while another one stands on its home spot
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, [a, b] = (go({ map: 'gorge' }, {}, { vehicles: true }), F.vehicles.filter((q) => q.type === 'jeep')), h = a.home, vid = a.vid, bx = b.x, bz = b.z, by = b.y; const near = () => F.vehicles.filter((q) => q.alive && Math.hypot(q.x - h.x, q.z - h.z) < 3).length;
+    park(a, bx + 6, bz, by); F.damageVehicle(a, 9999, null); park(b, h.x, h.z, h.y || 0, h.yaw || 0); a.deadAt = G.now - a.spec.respawn; __step(3 * 60); const while_ = near(); park(b, bx, bz, by); __step(150); return { blocked: while_, after: near(), back: F.vehicles.some((q) => q.vid === vid && q.alive) }; });
+  check('B21 no respawn inside a parked jeep, back once it leaves', r.blocked === 1 && r.after === 1 && r.back, r);
+}
+
+{ // F7: a vehicle's own shapes and paint are freed on a rematch, when it blows up and when it respawns; shared parts stay
+  const r = await page.evaluate(() => { const F = window.__frontline, out = {}; const own = (roots) => { const s = new Set(), sh = new Set(); for (const root of roots) root.traverse((o) => { for (const q of [o.geometry, o.material]) if (q) (q.userData && q.userData.shared ? sh : s).add(q); }); let n = 0, bad = 0; for (const q of s) q.addEventListener('dispose', () => n++); for (const q of sh) q.addEventListener('dispose', () => bad++); return () => ({ own: s.size, freed: n, sharedFreed: bad }); };
+    go({ map: 'gorge' }, {}, { vehicles: true }); let m = own(F.vehicles.map((v) => v.m.root)); go({ map: 'gorge' }, {}, { vehicles: true }); out.rematch = m();
+    const v = V('atv'); m = own([v.m.root]); F.damageVehicle(v, 9999, null); v.deadAt = window.__frontline.G.now - v.spec.respawn; __step(10); out.wreck = { ...m(), back: !F.vehicles.includes(v) && !!V('atv') }; return out; });
+  check('F7 rematch frees every vehicle', r.rematch.own > 20 && r.rematch.freed >= r.rematch.own && !r.rematch.sharedFreed, r.rematch);
+  check('F7 a wreck that respawned is freed, paint too', r.wreck.back && r.wreck.freed >= r.wreck.own && !r.wreck.sharedFreed, r.wreck);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

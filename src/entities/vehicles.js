@@ -4,7 +4,7 @@ import { mergeStatic } from '../engine/merge.js';
 // Bullets that hit its lower body damage it; occupants sit higher up and stay hittable. Explosions damage it.
 // At 0 health it blows up with everyone inside and respawns at its home spot after a while.
 import * as THREE from 'three';
-import { shared } from '../engine/dispose.js';
+import { shared, disposeObject } from '../engine/dispose.js';
 import { G } from '../core/state.js';
 import { PHYS, VEHICLE_CREDIT, WEAPONS } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
@@ -112,7 +112,7 @@ export function vehiclesEnabled() {
 }
 
 export function resetVehicles() {
-  for (const v of vehicles) { G.scene.remove(v.m.root); stopEngine(v); }
+  for (const v of vehicles) { disposeObject(v.m.root); stopEngine(v); } // DR-F7
   vehicles.length = 0; hidePlayerBody(); crewAt = 0; // G.now restarts at 0 each match
   if (G.world) G.world.dynamic = (G.world.dynamic || []).filter((d) => !d.vehicle);
   if (!vehiclesEnabled()) return;
@@ -214,13 +214,12 @@ export function wreckVehicle(v) {
   explosion(v.x, v.y + 1, v.z, 1.6);
   play('explosion', { x: v.x, y: v.y + 1, z: v.z }, { important: true, range: 180, ref: 14 });
   stopEngine(v);
-  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material = wreckMat(); }); v.m.gun.visible = false;
-  v.m.wheels.forEach((w) => { w.w.material = wreckMat(); });
+  charMesh(v);
   for (const u of v.seats) if (u && u.vehicle === v) { u.vehicle = null; u.seat = -1; }
   v.seats = [null, null];
 }
 export function respawnVehicleNow(v) { // joiner: the host respawned it
-  G.scene.remove(v.m.root); stopEngine(v);
+  disposeObject(v.m.root); stopEngine(v);
   const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1);
   const j = G.world.dynamic.indexOf(v.dyn); if (j >= 0) G.world.dynamic.splice(j, 1);
   return spawnVehicle(v.home);
@@ -237,12 +236,16 @@ function destroyVehicle(v, attacker) {
     if (d < 6) damage(u, 120 * (1 - d / 6) + 10, attacker, { weapon: 'vehicle', explosive: true, sx: v.x, sz: v.z });
   }
   stopEngine(v);
-  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material = wreckMat(); }); v.m.gun.visible = false;
-  v.m.wheels.forEach((w) => { w.w.material = wreckMat(); });
+  charMesh(v);
   if (G.player && G.player.vehicle === v) exitVehicle(G.player);
 }
 let wreckM = null;
-const wreckMat = () => wreckM || (wreckM = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2a2624, roughness: 0.95 }));
+const wreckMat = () => wreckM || (wreckM = shared(new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2a2624, roughness: 0.95 })));
+function charMesh(v) { // the burnt look; the paint it replaces is freed unless other vehicles share it (DR-F7)
+  const char = (o) => { if (!(o.material.userData && o.material.userData.shared)) o.material.dispose(); o.material = wreckMat(); };
+  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) char(o); }); v.m.gun.visible = false;
+  v.m.wheels.forEach((w) => char(w.w));
+}
 
 // ---------- driving ----------
 function drive(v, dt, thr, steerIn, handbrake) {
@@ -556,11 +559,13 @@ export function updateVehicles(dt) {
 }
 
 function respawnVehicle(v) {
-  G.scene.remove(v.m.root);
+  // only respawn if the home spot is clear of units, and of other working vehicles (DR-B21: two in one spot can't move)
+  const H = v.home, taken = G.units.some((u) => u.alive && Math.hypot(u.x - H.x, u.z - H.z) < 3)
+    || vehicles.some((o) => o !== v && o.alive && Math.hypot(o.x - H.x, o.z - H.z) < o.spec.hd + v.spec.hd && Math.abs(o.y - (H.y || 0)) < 3);
+  if (taken) { v.deadAt = G.now - v.spec.respawn + 2; return; }
+  disposeObject(v.m.root); // DR-F7
   const i = vehicles.indexOf(v); vehicles.splice(i, 1);
   const j = G.world.dynamic.indexOf(v.dyn); if (j >= 0) G.world.dynamic.splice(j, 1);
-  // only respawn if the home spot is clear of units
-  for (const u of G.units) if (u.alive && Math.hypot(u.x - v.home.x, u.z - v.home.z) < 3) { vehicles.splice(i, 0, v); G.world.dynamic.push(v.dyn); G.scene.add(v.m.root); v.deadAt = G.now - v.spec.respawn + 2; return; }
   spawnVehicle(v.home);
 }
 
