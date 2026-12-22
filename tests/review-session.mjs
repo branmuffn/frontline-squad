@@ -1,0 +1,80 @@
+// Multiplayer sessions between honest players (deep review, 2026-12-22, area C + F3, D11, D12):
+//   node tests/review-session.mjs [ids]   part 1 (who takes over, reconnecting, the end of a match, rematches)
+//   node tests/review-session2.mjs [ids]  part 2 (what late joiners and joiners see, votes, watchers, hidden pages)
+// Pages connect with manual codes; no room broker is needed (__NET_OPTS.fakeRooms answers for it). A reconnect is played
+// by closing the joiner's link the way a dropped network does and joining again with a fresh manual code.
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const { chromium } = createRequire(import.meta.url)('playwright');
+const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8');
+const INIT = `window.__rafq=[];window.__t=0;window.requestAnimationFrame=function(f){window.__rafq.push(f);return window.__rafq.length;};
+window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__t+=dtms;const q=window.__rafq;window.__rafq=[];for(const f of q)f(window.__t);}};
+performance.now=function(){return window.__t;};window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
+const html = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
+const errors = [], fail = [], part = globalThis.__reviewPart || 1, only = process.argv.slice(2).filter((a) => /^[CDF]\d/.test(a));
+const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(info))); if (!ok) fail.push(n); };
+const T0 = Date.now(), lap = (n) => { if (process.env.LAP) console.log('      ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s ' + n); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (p, f, a) => p.evaluate(f, a);
+async function mk(tag) {
+  const page = await (await browser.newContext({ viewport: { width: 320, height: 240 } })).newPage(); // own context: each page has its own saved profile and lobby settings
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' ' + m.text()); });
+  page.on('pageerror', (e) => errors.push(tag + ' PAGEERR ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
+  await page.route('**/three.min.js', (r) => r.fulfill({ contentType: 'application/javascript', body: THREE }));
+  await page.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await page.addInitScript(INIT); await page.goto('http://game.local/');
+  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await ev(page, () => { const F = window.__frontline, r = F.G.renderer; F.G.profile.settings.touchGuide = 1; F.G.profile.settings.killcam = false; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; F.input.freeLook = true; });
+  return page;
+}
+async function until(p, f, ms = 4000) { for (const t = Date.now(); ;) { const v = await ev(p, f); if (v || Date.now() - t > ms) return v; await sleep(20); } }
+async function run(ps, frames) { for (let i = 0; i < frames; i += 4) { for (const p of ps) await ev(p, () => window.__step(4)); if (i % 12 === 0) await sleep(3); } await sleep(10); }
+async function join(H, C, name, spec = false) {
+  const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (a) => window.__frontline.net.joinManual(a[0], a[1], undefined, a[2]), [name, inv, spec]);
+  await ev(H, (r) => window.__frontline.net.hostAccept(r), rep);
+  await until(C, () => window.__frontline.net.session.slot !== undefined); await sleep(40);
+}
+const ready = async (...ps) => { for (const p of ps) await ev(p, () => window.__frontline.net.setReady(true)); await sleep(60); };
+const start = async (H, ps) => { const ok = await ev(H, () => window.__frontline.net.hostStart()); await sleep(60); for (let i = 0; i < 72; i += 8) for (const p of ps) await ev(p, () => window.__step(8, 50)); await run(ps, 8); return ok; }; // 3.6 s: past the countdown
+// the three pages are used again for every check: leave whatever is open, open a room (its code makes the take-over list work)
+async function room(H, cfg, joiners, go = true) {
+  for (const p of pages) await ev(p, () => { window.__NET_OPTS.fakeRooms = {}; window.__frontline.net.leave(); window.__frontline.openMp(); Object.defineProperty(document, 'hidden', { value: false, configurable: true }); }); await sleep(260); lap('left');
+  await ev(H, (c) => { window.__frontline.net.hostOpen('HOST', c); window.__frontline.net.session.code = 'KQXPA'; }, { skill: 5, count: 0, bots: {}, map: 'yard', ...cfg });
+  for (const [p, n, spec] of joiners) await join(H, p, n, spec); lap('joined');
+  if (go) { await ready(...joiners.filter((j) => !j[2]).map((j) => j[0])); const r = await start(H, [H, ...joiners.map((j) => j[0])]); lap('started'); return r; }
+}
+// this joiner's network drops mid-match: the page is left as liveRejoin leaves it, without its retry timers
+async function drop(H, C) {
+  await ev(C, () => { const S = window.__frontline.net.session, L = S.link; L.onclose = null; S.link = null; S.live = false; S.reconnecting = true; L.close(); });
+  await sleep(120); await run([H], 8);
+}
+const hidden = (p, on) => ev(p, (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, on);
+const me = (p) => ev(p, () => { const F = window.__frontline, G = F.G, S = F.net.session; return { role: S.role, live: !!S.live, reconnecting: !!S.reconnecting, link: !!S.link, state: G.state, team: G.player && G.player.team, scr: [...document.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(','), status: document.getElementById('mpStatus').textContent, banner: document.getElementById('banner').textContent.trim() }; });
+const unit = (H, name) => ev(H, (n) => { const u = window.__frontline.G.units.find((q) => (q.isPlayer ? 'me' : q.name) === n); return u ? { alive: u.alive, team: u.team, kills: u.kills, deaths: u.deaths, gg: u.gg, assists: u.assists, style: u.soldier && u.soldier.style } : null; }, name);
+const T1 = {}, T2 = {};
+const H = await mk('HOST'), A = await mk('ANNA'), B = await mk('BEN'), pages = [H, A, B]; lap('pages');
+
+// C1: ANNA's link drops, the match ends while she is away, and she gets back into the room: her old map must go away.
+T1.C1 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]);
+  await drop(H, A); await ev(H, () => window.__frontline.endMatch('time')); await sleep(60);
+  await join(H, A, 'ANNA'); await run([H, A, B], 40); const a = await me(A);
+  check('C1: back in the room after the match ended: the lobby, with the reason', a.link && a.state === 'menu' && a.scr === 'mp' && !a.reconnecting && /match ended while you were reconnecting/i.test(a.status), a);
+  // still running when she is back, and her old copy is still in the room (the host drops it first and sends a lobby list before her start): straight back in
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]);
+  await ev(H, () => { const r = window.__frontline.net.session.remotes.find((x) => x.name === 'ANNA'); r.link._recv = () => {}; r.link.heard = Date.now() - 5000; });
+  await ev(A, () => { const S = window.__frontline.net.session; S.link.onclose = null; S.link = null; S.reply = null; S.live = false; S.reconnecting = true; });
+  await join(H, A, 'ANNA'); await run([H, A, B], 40); const a2 = await me(A);
+  check('C1: back while the match still runs: in the match, not the lobby', a2.live && a2.state === 'playing' && a2.scr === '' && !/ended while/.test(a2.status), a2);
+};
+
+//--- end of checks
+const list = part === 2 ? T2 : T1;
+for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
+check('no page errors', !errors.length, errors.slice(0, 4));
+console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-session' + (part === 2 ? '2' : ''));
+process.exitCode = fail.length ? 1 : 0;
+await browser.close();
