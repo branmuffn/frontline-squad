@@ -1,6 +1,6 @@
 // Deep review 2026-12, match and mode logic: one block per finding (DR-A1 to DR-A24, DR-F10). Each check fails on the
 // code before its fix. One page for solo play, then one host + joiner room (manual codes, no broker).
-// usage: node tests/review-modes.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
+// usage: node tests/review-modes.mjs [A16]        (one finding only; FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -8,10 +8,10 @@ import { fileURLToPath } from 'url';
 import { open } from './harness.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), { chromium } = createRequire(import.meta.url)('playwright');
 const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8'), HTML = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
-const fail = [];
+const fail = [], only = process.argv[2]; // only = one solo finding, e.g. A16
 const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
 const { browser, page, errors } = await open({ stub: true, w: 640, h: 360 });
-const T = async (id, fn, good) => { let r; try { r = await page.evaluate(fn); } catch (e) { check(id, false, String(e.message).split('\n')[0]); return; } check(id, !!good(r), r); };
+const T = async (id, fn, good) => { if (only && !id.startsWith(`DR-${only} `)) return; let r; try { r = await page.evaluate(fn); } catch (e) { check(id, false, String(e.message).split('\n')[0]); return; } check(id, !!good(r), r); };
 await page.evaluate(() => {
   const F = window.__frontline, D = document;
   const key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
@@ -128,6 +128,17 @@ await T('DR-A12 Counter-UAV from the Sandbox weapon menu jams at once', () => {
   return { state: G.state, ready: F.streakState.ready.join(), jammed: G.bots.length > 0 && G.bots.every((b) => b.brain.uavUntil === 0), banner: K.$('bannerTitle').textContent };
 }, (r) => r.state === 'playing' && r.ready === '' && r.jammed && r.banner === 'COUNTER-UAV');
 
+// A16: a crate could name a reward you already held, and give nothing
+await T('DR-A16 a care package never gives a reward you already hold', () => {
+  const F = window.__frontline, st = F.streakState, P = K.go({ mode: 'sandbox', count: 0 }), got = [], real = Math.random;
+  for (const roll of [0, 0.2, 0.4, 0.55, 0.7, 0.99]) {
+    st.ready.length = 0; st.ready.push('care', 'mortar'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); const c = st.crates[0]; K.put(P, c); st.uavUntil = 0; P.health = 40;
+    Math.random = () => roll; try { K.key('KeyE'); } finally { Math.random = real; }
+    got.push(st.ready.filter((x) => x !== 'mortar').join() || (st.uavUntil > 0 ? 'uav' : P.health === 100 ? 'refill' : 'nothing'));
+  }
+  return got;
+}, (r) => r.length === 6 && !r.includes('nothing') && ['refill', 'sentry', 'air', 'uav'].every((x) => r.includes(x)));
+
 // ---- end solo
 await browser.close();
 
@@ -158,13 +169,13 @@ async function room(mode, sameTeam) {
   await ev(H, (c) => { const n = window.__frontline.net; n.hostCfg(c); n.hostStart(); }, cfg);
   for (let i = 0; i < 40 && (await ev(C, () => window.__frontline.G.state)) !== 'deploy'; i++) await sleep(50);
   await ev(H, () => { window.__frontline.G.match.rules = { passive: true }; });
-  const look = () => { window.__step(2); const b = document.getElementById('banner'), t = document.getElementById('bannerTitle').textContent + ': ' + document.getElementById('bannerSub').textContent; if (b.classList.contains('show') && window.__seen[window.__seen.length - 1] !== t) window.__seen.push(t); };
-  const run = async (frames) => { for (let i = 0; i < frames; i += 2) { await ev(H, () => window.__step(2)); await ev(C, look); if (i % 20 === 0) await sleep(5); } };
+  const look = () => { window.__step(4); const b = document.getElementById('banner'), t = document.getElementById('bannerTitle').textContent + ': ' + document.getElementById('bannerSub').textContent; if (b.classList.contains('show') && window.__seen[window.__seen.length - 1] !== t) window.__seen.push(t); };
+  const run = async (frames) => { for (let i = 0; i < frames; i += 4) { await ev(H, () => window.__step(4)); await ev(C, look); if (i % 20 === 0) await sleep(5); } };
   await run(240);
   return { H, C, run, seen: () => ev(C, () => window.__seen.splice(0)) };
 }
 
-{ // Search & Destroy, the joiner on the other side
+if (!only) { // Search & Destroy, the joiner on the other side
   const { H, C, run, seen } = await room('snd', false), me = await ev(C, () => window.__frontline.G.player.team);
   const wipe = (team) => ev(H, (t) => { const F = window.__frontline; for (const u of F.G.units) if (u.team === t && u.alive) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); } }, team);
   await ev(H, () => { const F = window.__frontline, P = F.G.player; F.streakState.ready.push('sentry'); for (const c of ['KeyF', 'KeyV']) window.dispatchEvent(new KeyboardEvent('keydown', { code: c })); P.streak = 3; });
@@ -180,7 +191,7 @@ async function room(mode, sameTeam) {
   await H.close(); await C.close();
 }
 
-{
+if (!only) {
   const { H, C, run, seen } = await room('zombies', true); await seen();
   await ev(H, () => { const F = window.__frontline, P = F.G.player; P.protectUntil = 0; F.damage(P, 9999, null, { weapon: 'fall' }); }); await run(240); const l = await seen(), down = await ev(H, () => !!window.__frontline.G.player.downed);
   check('DR-A25 when the host goes down, joiners read the host\'s name, not "You\'re down!"', down && l.some((t) => /^ALPHA is down/.test(t)) && !l.some((t) => /You.re down|YOU is/.test(t)), { down, l });

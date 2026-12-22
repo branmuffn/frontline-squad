@@ -262,8 +262,9 @@ function dropCrate(x, z, owner) {
 function removeCrate(c) { if (!c) return; const i = streakState.crates.indexOf(c); if (i >= 0) streakState.crates.splice(i, 1); G.scene.remove(c.mesh); const m = host(); if (m && !c.ghost) m.bcast({ t: 'crate', k: c.key }); }
 const CRATE_LOOT = ['refill', 'refill', 'mortar', 'sentry', 'air', 'uav'];
 function crateReward(u) { // what the crate gives its owner
-  const r = CRATE_LOOT[(Math.random() * CRATE_LOOT.length) | 0];
-  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } play('pickupAmmo'); }
+  const held = (u === G.player ? streakState.ready : u.sready) || [], pool = CRATE_LOOT.filter((q) => !held.includes(q)); // DR-A16: never one you already hold (you can only hold one of each, so you got nothing)
+  const r = pool[(Math.random() * pool.length) | 0];
+  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } }
   else if (u.remote) { if (r !== 'refill' && r !== 'uav') { u.sready = u.sready || []; u.sready.push(r); } G.mp.toRemote(u, { t: 'gift', r }); }
 }
 export function refillPlayer() { const P = G.player; for (const id of P.weapons) { const w = WEAPONS[id]; if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; } P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
