@@ -167,6 +167,11 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
       await ev(C, (a) => { const F = window.__frontline, G = F.G, u = G.units.find((q) => q.hid === a[0]), P = G.player; Object.assign(u, { x: a[1][0], y: a[1][1], z: a[1][2], buf: [], alive: true, protectUntil: 0 }); P.pitch = -0.1; F.input.fire = true; window.__step(2); }, [id, p]);
       if (i % 10 === 0) await sleep(2);
     } };
+    for (let i = 0; i < 40 && !(await ev(C, () => { const G = window.__frontline.G; return G.state === 'playing' && G.player.alive; })); i++) await run(20); // a bot may just have killed BRAVO
+    // face a way with 3.5 m of open ground, wherever BRAVO spawned (a wall there: no shot could land); alive, unhurt
+    await ev(C, () => { const F = window.__frontline, P = F.G.player; for (let k = 0; k < 24; k++) { const y = P.yaw + k * Math.PI / 12, dx = -Math.sin(y), dz = -Math.cos(y);
+      if ([0.4, 1, 1.6].every((h) => F.physics.losClear(P.x, P.y + h, P.z, P.x + dx * 3.6, P.y + h, P.z + dz * 3.6))) { P.yaw = y; break; } } });
+    await ev(H, () => { const G = window.__frontline.G, me = G.units.find((u) => u.name === 'BRAVO'); me.health = me.maxHealth = 60000; for (const b of G.bots) b.protectUntil = 0; }); await run(20);
     await aim(30); await ev(C, () => { window.__held = []; }); await aim(90); await ev(C, () => window.__flush()); await sleep(100); await aim(30);
     await ev(C, () => { window.__frontline.input.fire = false; window.__frontline.G.match.rules = null; }); await sleep(150);
     const sent = await ev(C, () => window.__sent), took = 60000 - await ev(H, (i) => window.__frontline.G.units.find((u) => u.id === i).health, id);
