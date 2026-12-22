@@ -93,6 +93,11 @@ await ev(HELP);
     b().click(); key('KeyN', document.body); o.push(k.reload); b().click(); key('KeyR', document.body); o.push(k.reload); $('settingsDone').click(); return o; });
   check('DR-E16 another Settings tab cancels "Press a key"; picking a key still works', eq(r, [true, 'Press a key…', false, false, 'KeyR', 'Tab', 'R', 'KeyN', 'KeyR']), r);
 }
+{ // DR-E16: nor when the screen changes by itself (a multiplayer match ends while the pause menu waits for a key)
+  const r = await ev(() => { const k = F.G.profile.settings.keys, o = []; play(); key('Escape', document.body); $('pauseSettings').click(); q('#setTabs [data-tab=keys]').click(); q('#binds [data-a=reload]').click(); o.push(!!F.input.capture);
+    window.__NET_OPTS = { nobroker: true }; F.openMp('The host left.'); o.push(!!F.input.capture, key('Tab', document.body), k.reload); k.reload = 'KeyR'; $('mpBack').click(); F.ui.showPause(); leave(); return o; });
+  check('DR-E16 a screen that changes by itself cancels "Press a key" too', eq(r, [true, false, false, 'KeyR']), r);
+}
 { // DR-E17: the Enter that picks a Chinese / Japanese / Korean word doesn't send the chat
   const r = await ev(() => { const o = [], i = $('chatIn'), up = () => !i.classList.contains('hidden'); play(); F.G.mp = { live: true }; key('KeyT', document.body); o.push(up()); i.value = 'ni hao';
     for (const w of [{ isComposing: true }, { keyCode: 229 }, {}]) { enter(i, w); o.push(up()); } F.G.mp = null; key('Escape', document.body); leave(); return o; });
