@@ -166,8 +166,9 @@ if (typeof setInterval !== 'undefined') setInterval(watchdog, 1000);
 // ---- votes (host counts): /votekick NAME, /surrender (team modes; co-op: end the run), /yes, /no ----
 // Majority of the eligible people decides (kick: everyone but the target; surrender: the caller's team). 30 s to vote.
 function sys(msg) { chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); hud.notice(msg); }
-function voters(v) { const all = [{ name: S.name, team: G.player ? G.player.team : 0 }].concat(S.remotes.filter((r) => r.hello && !r.spec).map((r) => ({ name: r.name, team: r.unit ? r.unit.team : 0 })));
-  return all.filter((p) => (v.kind === 'kick' ? p.name !== v.target : !G.match || !G.match.teams || p.team === v.team)).map((p) => p.name); }
+// DR-C14, DR-D12: a surrender is for the people in the match (not someone back in the lobby, or a host who only watches)
+function voters(v) { const all = [{ name: S.name, team: G.player ? G.player.team : 0, in: !G.spectating }].concat(S.remotes.filter((r) => r.hello && !r.spec).map((r) => ({ name: r.name, team: r.unit ? r.unit.team : 0, in: !!r.unit })));
+  return all.filter((p) => (v.kind === 'kick' ? p.name !== v.target : p.in && (!G.match || !G.match.teams || p.team === v.team))).map((p) => p.name); }
 function tallyVote() {
   const v = S.vote; if (!v) return; const el = voters(v), yes = el.filter((n) => v.yes.has(n)).length, no = el.filter((n) => v.no.has(n)).length, need = Math.floor(el.length / 2) + 1;
   if (yes >= need) {
@@ -189,7 +190,7 @@ function voteCmd(name, team, msg) {
     S.vote = { kind: 'kick', target: r.name, yes: new Set([name]), no: new Set(), until: now() + 30 };
     sys(`${name} started a vote to kick ${r.name}: type /yes or /no (30 s)`);
   } else {
-    if (!S.live || !G.match) { say('Surrender works during a match.'); return true; }
+    if (!S.live || !G.match || !voters({ kind: 'surrender', team }).includes(name)) { say('Surrender works during a match.'); return true; }
     if (G.match.hook && !G.match.teams && !COOP(G.match.mode)) { say('No surrendering in free-for-all modes.'); return true; }
     if (!G.match.teams && !COOP(G.match.mode)) { say('No surrendering in free-for-all modes.'); return true; }
     S.vote = { kind: 'surrender', team, yes: new Set([name]), no: new Set(), until: now() + 30 };
@@ -291,7 +292,7 @@ export function leave(silent) {
   if (S.live && S.cb) { S.live = false; }
   if (S.link) { S.link.send({ t: 'bye' }); const l = S.link; S.link = null; setTimeout(() => l.close(), 200); }
   for (const r of S.remotes) { r.link.send({ t: 'closed' }); clearInterval(r.pingT); const l = r.link; setTimeout(() => l.close(), 200); }
-  S.remotes = [];
+  S.remotes = []; S.vote = null;
   if (S.room) { S.room.close(); S.room = null; }
   if (S.invite) { S.invite.close(); S.invite = null; }
   if (S.pending && S.pending.cancel) S.pending.cancel();
@@ -398,6 +399,7 @@ export function hostStart() {
 }
 function launch(cfg) {
   dealTeams(cfg.mode);
+  if (S.vote && S.vote.kind === 'surrender') S.vote = null; // DR-C14: it was about the last match
   S.liveCfg = cfg; S.dropped = {};
   S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
   S.cb.deploy(cfg);         // startMatch → makeRemoteUnits + spawnRemote

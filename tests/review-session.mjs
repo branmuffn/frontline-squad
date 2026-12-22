@@ -323,6 +323,22 @@ T3.C13 = async () => {
   check('C13: closing the rack puts the host back in the game', !s.open && s.state === 'playing' && !s.paused, s);
 };
 
+// C14: a surrender vote belongs to its match. C14b / D12: only people in the match count, not those back in the lobby.
+T3.C14 = async () => {
+  const say = async (p, t) => { await ev(p, (t) => window.__frontline.net.sendChat(t), t); await sleep(50); await run([H], 8); };
+  await room(H, { mode: 'survival' }, [[A, 'ANNA'], [B, 'BEN']]); await say(A, '/surrender'); const v = await ev(H, () => !!window.__frontline.net.session.vote);
+  await ev(H, () => window.__frontline.endMatch('time')); await sleep(40); await start(H, pages); await say(B, '/yes'); const h = await me(H);
+  check('C14: a vote from the last match does not end the next one', v && h.live && h.state === 'playing', { v, h });
+  for (const p of [A, B]) await ev(p, () => window.__frontline.net.clientQuit()); await sleep(60); await say(A, '/surrender'); const h1 = await me(H);
+  await run([H], 40); await say(H, '/surrender'); const h2 = await ev(H, () => { for (let i = 0; i < 99 && window.__frontline.G.state === 'finale'; i++) window.__step(4, 50); return window.__frontline.G.state; });
+  check('C14: people back in the lobby neither count nor start a vote', h1.live && h2 === 'ended', { h1, h2 });
+  // D12: team mode, sameTeam: HOST, ANNA and BEN together; BEN goes back to the lobby; two votes are all there are
+  await room(H, { mode: 'tdm', count: 3, sameTeam: true }, [[A, 'ANNA'], [B, 'BEN']]); await ev(B, () => window.__frontline.net.clientQuit()); await ev(A, () => window.__frontline.net.clientQuit()); await sleep(60);
+  await say(H, '/surrender'); const d = await me(H); check('D12: a surrender passes without the ones who quit to the lobby', !d.live && d.state !== 'playing', d);
+  // a kick vote is about the room: people in the lobby still count
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']], false); await say(A, '/votekick BEN'); await say(H, '/yes'); check('C14: a kick vote still works in the lobby', String(await ev(H, () => window.__frontline.net.session.remotes.map((r) => r.name))) === 'ANNA', 0);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
