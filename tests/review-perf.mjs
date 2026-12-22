@@ -4,7 +4,7 @@
 import { open } from './harness.mjs';
 const fails = [], out = {};
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
-const { browser, page, errors } = await open({ w: 320, h: 240 });
+const { browser, page, errors } = await open({ w: 320, h: 240, gl: true });
 await page.evaluate(() => {
   const F = window.__frontline, R = F.G.renderer, T = window.THREE; F.input.freeLook = true;
   const stub = { render: R.render, clear: R.clear, clearDepth: R.clearDepth };
