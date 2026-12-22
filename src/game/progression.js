@@ -13,6 +13,7 @@ export function rankProgress(xp) {
 export function resetMatchXp() {
   const m = G.match;
   m.xp = new Map(); m.xpTotal = 0; m.multiCount = 0; m.multiLast = -10;
+  m.career = { headshots: 0, knifeKills: 0, grenadeKills: 0, medals: {} }; // DR-A19: added to Career when the match counts (finishMatch), like kills and XP
 }
 
 export function award(key, label, amount = XP[key], quiet = false) {
@@ -29,16 +30,16 @@ export function award(key, label, amount = XP[key], quiet = false) {
 function medal(k) {
   if (G.match && G.match.warmup) return; // warm-up counts for nothing
   award(k, MEDALS[k] || k);
-  const c = G.profile.career; c.medals = c.medals || {}; c.medals[k] = (c.medals[k] || 0) + 1;
+  const md = G.match.career.medals; md[k] = (md[k] || 0) + 1;
   if (isBigMedal(k)) { hud.banner(MEDALS[k].toUpperCase() + '!', `+${XP[k]} XP`); play('rankup', null, { gain: 0.5 }); }
 }
 export function awardKill(victim, info, victimStreak) {
   const m = G.match, p = G.player;
   if (m.mode === 'sandbox' || m.mode === 'range' || m.warmup) return;
   award('kill', info.weapon === 'sentry' ? 'Sentry kill' : info.weapon === 'mortar' ? 'Mortar kill' : 'Elimination');
-  if (info.headshot && !info.explosive) { medal('headshot'); G.profile.career.headshots++; }
-  if (info.melee) { award('melee', info.backstab ? 'Backstab' : 'Knife kill'); G.profile.career.knifeKills++; }
-  if (info.weapon === 'frag' || info.weapon === 'sticky') { award('grenade', 'Grenade kill'); G.profile.career.grenadeKills++; }
+  if (info.headshot && !info.explosive) { medal('headshot'); m.career.headshots++; }
+  if (info.melee) { award('melee', info.backstab ? 'Backstab' : 'Knife kill'); m.career.knifeKills++; }
+  if (info.weapon === 'frag' || info.weapon === 'sticky') { award('grenade', 'Grenade kill'); m.career.grenadeKills++; }
   if (info.dist > 40 && !info.melee && !info.explosive) medal('longshot');
   const w = WEAPONS[info.weapon], sh = info.shot;
   if (sh && w && w.scope) { // sniper fun
@@ -67,6 +68,8 @@ export function finishMatch(result) {
   const xpBefore = pr.xp;
   pr.xp += m.xpTotal;
   c.kills += p.kills; c.deaths += p.deaths; c.shots += m.stats.shots; c.hits += m.stats.hits; c.matches++;
+  for (const k of ['headshots', 'knifeKills', 'grenadeKills']) c[k] += m.career[k];
+  c.medals = c.medals || {}; for (const k in m.career.medals) c.medals[k] = (c.medals[k] || 0) + m.career.medals[k];
   if (result === 'victory') c.wins++;
   c.bestStreak = Math.max(c.bestStreak, p.bestStreak); c.seconds += Math.round(m.elapsed);
   let newBest = false;

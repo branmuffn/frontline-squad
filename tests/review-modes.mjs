@@ -183,6 +183,14 @@ await T('DR-A17 a sticky grenade kill is a grenade kill', () => {
   return o;
 }, (r) => r.frag.join() === '1,true' && r.sticky.join() === '1,true' && r.claymore.join() === '1,false');
 
+// A19: headshots, knife and grenade kills and medals went to Career at once, everything else only when a match ends
+await T('DR-A19 a match you quit adds nothing to Career, a finished one adds everything once', () => {
+  const F = window.__frontline, G = F.G, now = () => { const c = G.profile.career; return [c.kills, c.headshots, (c.medals || {}).headshot || 0, c.knifeKills, c.grenadeKills, c.matches]; };
+  const three = () => { const P = K.go({ mode: 'ffa' }), [a, b, c] = G.bots; F.damage(a, 999, P, { weapon: 'm4', headshot: true, zone: 'head', dist: 10 }); F.damage(b, 999, P, { weapon: 'knife', melee: true, dist: 1 }); F.damage(c, 999, P, { weapon: 'frag', explosive: true }); };
+  const a = now(); three(); K.quit(); const b = now(); three(); F.endMatch('time'); for (let i = 0; i < 400 && G.state !== 'ended'; i++) K.step(1, 50); const c = now();
+  return { quit: b.map((v, i) => v - a[i]).join(), ended: c.map((v, i) => v - b[i]).join() };
+}, (r) => r.quit === '0,0,0,0,0,0' && r.ended === '3,1,1,1,1,1');
+
 // ---- end solo
 await browser.close();
 

@@ -43,7 +43,7 @@ await ev(H, () => document.getElementById('mpWarm').click()); await sleep(200); 
 const w = await ev(H, () => { const G = window.__frontline.G; return [G.match.mode, G.match.warmup, G.bots.length, G.units.filter((u) => u.remote).length]; });
 const wc = await ev(C, () => { const G = window.__frontline.G; return [G.match && G.match.mode, G.match && G.match.warmup, G.state]; });
 check('warm-up starts without ready', !notReadyStart && w[0] === 'ffa' && w[1] && w[2] === 0 && w[3] === 1 && wc[1] && wc[2] !== 'menu', [notReadyStart, w, wc]);
-await ev(C, () => { const F = window.__frontline; F.G.profile.career.medals = {}; F.G.match.multiCount = 0; });
+await ev(C, () => { const F = window.__frontline; F.G.match.multiCount = 0; });
 const xp0 = await ev(C, () => window.__frontline.G.profile.xp);
 await ev(H, () => document.getElementById('warmEnd').click()); await sleep(500); await run(20);
 const back = await ev(C, () => [window.__frontline.net.session.live, document.getElementById('mp').classList.contains('hidden')]);
