@@ -265,6 +265,14 @@ T3.C22 = async () => {
   await join(H, B, 'BEN'); await listen(B); const [b] = (await hear([B, H], 20)); check('C22: a late joiner is not told what was captured before', !b.some((t) => /captured/.test(t)), b);
 };
 
+// C23: everyone hears that a power weapon is up, once each, not only the host; not someone who comes in later.
+T3.C23 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); for (const p of [H, A]) await listen(p);
+  await ev(H, () => { const s = window.__frontline.G.match.powerSpots; s[0].next = window.__frontline.G.now + 0.3; s[1].next = 1e9; }); const s = (await hear([H, A], 40)).map((l) => l.filter((t) => /Power weapon up/.test(t)));
+  await join(H, B, 'BEN'); await listen(B); const [b] = await hear([B, H], 16), gun = await ev(B, () => window.__frontline.worldprops.drops.length);
+  check('C23: everyone is told that a power weapon is up', s[0].length === 1 && String(s[1]) === String(s[0]) && !b.some((t) => /Power/.test(t)) && gun === 1, { s, b, gun });
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

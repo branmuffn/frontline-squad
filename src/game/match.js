@@ -284,6 +284,7 @@ function updateSurvival() {
   m.remaining = m.toSpawn + alive;
 }
 
+export const tellPower = (id) => { hud.notice(`Power weapon up: ${WEAPONS[id].name}`); play('radio', null, { important: true }); };
 export function updateMatch(dt) {
   const m = G.match; if (!m) return;
   if (G.state === 'deploy') {
@@ -303,7 +304,7 @@ export function updateMatch(dt) {
   if (m.hook && m.hook.update && m.hook.update(dt) === 'end') { endMatch('limit'); return; }
   for (const s of m.powerSpots || []) if (!s.drop && G.now >= s.next) {
     const id = POWER[m.powerI++ % POWER.length]; dropWeapon(id, s.x, s.y + 0.02, s.z, null, true); s.drop = drops[drops.length - 1];
-    hud.notice(`Power weapon up: ${WEAPONS[id].name}`); play('radio', null, { important: true });
+    tellPower(id);
   }
   if (m.mode !== 'survival' && !(m.hook && m.hook.waves)) {
     for (const b of G.bots) {

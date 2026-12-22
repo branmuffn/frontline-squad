@@ -17,7 +17,7 @@ import { tracer, enemyFlash } from '../engine/fx.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 import { awardKill } from '../game/progression.js';
-import { pickSpawn, endMatch } from '../game/match.js';
+import { pickSpawn, endMatch, tellPower } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
 import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
@@ -514,7 +514,7 @@ function catchUp(r) {
   for (const m of items) r.link.send(m);
   if (document.hidden) r.link.send({ t: 'hp', on: 1 }); // DR-C16: the match is frozen (MP-5): tell the newcomer too
 }
-S.dropAdded = (d) => { if (S.host && S.live && !S.replay) { d.key = ++S.dropKey; bcast(dropMsg(d)); } };
+S.dropAdded = (d) => { if (S.host && S.live && !S.replay) { d.key = ++S.dropKey; bcast({ ...dropMsg(d), up: d.power ? 1 : undefined }); } }; // DR-C23: up: a power weapon that has just come up (joiners get the notice)
 S.dropRemoved = (d) => { if (S.host && S.live && d.key) bcast({ t: 'dr-', k: d.key }); };
 S.take = (d) => { S.link.send({ t: 'take', k: d.key }); };
 // pings: the host shows/relays them to the sender's team (everyone in co-op); FFA pings stay with the sender
@@ -652,7 +652,8 @@ function clientMsg(m) {
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
     case 'hm': hud.hitMarker(m.k); play('hit', null, { important: true }); break;
     case 'gr': case 'rk': replaySpawn(m, unitById(m.o)); break;
-    case 'dr+': S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; drops[drops.length - 1].until = Infinity; /* DR-C11: the host says when it's gone ('dr-'); a late joiner's clock still jumps to the host's */ S.replay = false; break;
+    case 'dr+': S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; drops[drops.length - 1].until = Infinity; /* DR-C11: the host says when it's gone ('dr-'); a late joiner's clock still jumps to the host's */ S.replay = false;
+      if (m.up) tellPower(m.id); break;
     case 'dr-': { const d = drops.find((x) => x.key === m.k); if (d) removeDrop(d); break; }
     case 'give': clientGive(m); break;
     case 'mode': { const H = G.match && G.match.hook; if (H && H.netMsg) H.netMsg(m); break; }
