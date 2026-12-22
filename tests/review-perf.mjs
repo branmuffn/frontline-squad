@@ -66,6 +66,34 @@ await page.evaluate(() => {
   check('DR-F1b shadows from the first frame of a match', r.match.every(Boolean), r.match);
 }
 
+// ---- DR-F6: soldier looks: shapes made once, a limit on the looks kept, never dropping one that is worn
+{
+  const r = await page.evaluate(() => {
+    let s = 4242; const rnd = Math.random; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const F = window.__frontline, G = F.G, T = window.THREE, o = { kept: [], wornFreed: 0, rebuilt: 0, changed: 0 }, seen = new Map(), all = new Set();
+    let made = 0; const tni = T.BufferGeometry.prototype.toNonIndexed; T.BufferGeometry.prototype.toNonIndexed = function () { made++; return tni.apply(this, arguments); };
+    const sum = (g) => { let h = 0; for (const k of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) { const a = g.attributes[k].array, u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i += 7) h = (Math.imul(h, 31) + u[i]) | 0; } return h; };
+    const look = () => {
+      for (const u of G.units) {
+        if (!u.soldier) continue; const S = u.soldier, g = S.geo.hi; if (window.__freed.has(g) || window.__freed.has(S.geo.lo)) o.wornFreed++;
+        if (all.has(g)) continue; all.add(g);
+        const { weapon, heavy, ...l } = S.opts, k = JSON.stringify(l), h = sum(g) + '|' + sum(S.geo.lo); if (seen.has(k)) { o.rebuilt++; if (seen.get(k) !== h) o.changed++; } else seen.set(k, h);
+      }
+    };
+    const modes = ['ffa', 'tdm', 'infection', 'zombies', 'ctf'];
+    for (let i = 0; i < 15; i++) {
+      F.deploy({ mode: modes[i % 5], map: 'yard', skill: 5, count: 9 }); look(); window.__step(4); look();
+      if (i === 4) made = 0;
+      let n = 0; for (const g of all) if (!window.__freed.has(g)) n++; o.kept.push(n);
+    }
+    o.newLooks = o.kept.length && all.size; o.madePerLook = made; T.BufferGeometry.prototype.toNonIndexed = tni; Math.random = rnd; return o;
+  });
+  check('DR-F6 looks kept stay limited (about 1 MB each)', Math.max(...r.kept) <= 48 && r.kept[14] <= 40, r.kept);
+  check('DR-F6 a look someone wears is never freed', r.wornFreed === 0, r.wornFreed);
+  check('DR-F6 a look built again is exactly the same', r.rebuilt > 0 && r.changed === 0, r);
+  check('DR-F6 body part shapes are made once, not for every look', r.madePerLook < 400, r.madePerLook);
+}
+
 // ---- DR-F8: ping markers free their picture on a double tap and at a rematch
 {
   const r = await page.evaluate(() => {

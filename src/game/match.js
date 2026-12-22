@@ -12,6 +12,7 @@ import { buildNav } from '../world/nav.js';
 import { blocked, supportHeight, losClear } from '../world/physics.js';
 import { createPlayer, spawnPlayer, onPlayerDeath, refillAmmo } from '../entities/player.js';
 import { createBot, disposeBot, resetBotForSpawn } from '../entities/ai.js';
+import { trimLooks } from '../entities/soldier.js';
 import { clearGrenades } from '../entities/grenades.js';
 import { clearRockets } from '../entities/projectiles.js';
 import { clearBullets } from '../entities/ballistics.js';
@@ -147,6 +148,7 @@ export function cleanupMatch() {
   for (const h of Object.values(HOOKS)) if (h.cleanup) h.cleanup();
   for (const b of G.bots) disposeBot(b);
   G.bots = []; G.units = G.player ? [] : [];
+  trimLooks(); // DR-F6: keep only the latest soldier looks between matches
   clearGrenades(); clearRockets(); clearBullets(); clearDrops();
 }
 
