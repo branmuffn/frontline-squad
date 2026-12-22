@@ -224,6 +224,10 @@ T2.C11 = async () => {
   await drop(H, A); await join(H, A, 'ANNA'); await run([H, A, B], 32); const g = [await guns(H), await guns(B), await guns(A)];
   check('C11: guns on the ground are there after a reconnect, once', g[0] === 'rpg,ak47' && g[1] === g[0] && g[2] === g[0], g);
   await ev(H, () => { const F = window.__frontline, D = F.worldprops; D.drops.slice().forEach(D.removeDrop); }); await run([H, A], 8); check('C11: and gone when the host says so', (await guns(A)) === '', await guns(A));
+  // the power weapon stays for joiners too when many guns lie around (the host keeps the ten newest and every power weapon)
+  await ev(H, () => { const D = window.__frontline.worldprops; D.dropWeapon('rpg', 3, 0, 3, null, true); for (let i = 0; i < 14; i++) D.dropWeapon('ak47', 4 + i, 0, 3); }); await sleep(40); await run([H, A], 8); const n = [await guns(H), await guns(A), await guns(B)];
+  check('C11 again: a power weapon does not vanish for joiners when many guns lie around', /^rpg(,ak47){9}$/.test(n[0]) && n[1] === n[0] && n[2] === n[0], n);
+  await ev(H, () => { const D = window.__frontline.worldprops; D.drops.slice().forEach(D.removeDrop); });
   // a claymore, a sentry and a falling care package; a watcher gets them too
   const set = (p) => ev(p, () => { const F = window.__frontline, s = F.streakState; return [F.claymores.length, s.sentries.length, s.crates.length].join(); });
   await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'BEN'), l = u.rec.link; F.placeClaymore(F.G.player, 5, 0, 5, 0); u.sready = ['sentry', 'care']; l.onmsg({ t: 'use', id: 'sentry', x: u.x + 1, z: u.z, yaw: 0 }); l.onmsg({ t: 'use', id: 'care', x: 2, z: 2 }); }); await run([H, B], 12);

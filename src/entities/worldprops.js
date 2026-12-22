@@ -78,6 +78,7 @@ export function dropWeapon(id, x, y, z, ammo, power) {
   const dr = { id, x, y, z, mesh: g, power: !!power, until: power ? Infinity : G.now + 30, ammo: ammo || { mag: w.mag, res: Math.round(w.reserve * 0.5) } };
   drops.push(dr);
   if (G.mp) G.mp.dropAdded(dr);
+  if (G.mp && G.mp.live && G.mp.client) return; // the host clears the oldest away and says so (a joiner's copy doesn't know which are power weapons, and lost them here)
   while (drops.length > 10) { const old = drops.find((q) => !q.power); if (!old) break; removeDrop(old); }
 }
 
