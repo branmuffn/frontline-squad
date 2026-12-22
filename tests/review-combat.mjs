@@ -115,6 +115,14 @@ await page.evaluate(() => {
   check('B14 last sniper round, swap: the pistol is left alone; staying on it still reloads', r.mag === 0 && !r.pistolReloaded && r.usp === 10 && r.sniperReloads, r);
 }
 
+{ // B15: Q after a pickup, and after being handed a gun
+  const r = await page.evaluate(() => { const F = window.__frontline, P = go({ mode: 'ffa' }), c = clear(4), held = () => P.weapons[P.slot], out = {}; put(P, c.x, 0, c.z); out.start = held();
+    F.worldprops.dropWeapon('ak47', P.x, 0.02, P.z); __step(2); tap('KeyE'); __step(60); out.pickedUp = held(); tap('KeyQ'); __step(60); out.q1 = held(); tap('KeyQ'); __step(60); out.q2 = held();
+    F.giveWeapons(['m4', 'deagle', 'knife'], 'deagle'); __step(60); out.given = held(); tap('KeyQ'); __step(60); out.q3 = held(); return out; });
+  check('B15 last weapon after a pickup', r.pickedUp === 'ak47' && r.q1 === 'usp' && r.q2 === 'ak47', r);
+  check('B15 last weapon after being handed a sidearm', r.given === 'deagle' && r.q3 === 'm4', r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

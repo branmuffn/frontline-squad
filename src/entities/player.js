@@ -86,7 +86,7 @@ export const knifeSlot = () => P.weapons.length - 1;
 export function giveWeapons(list, select) {
   for (const id of list) if (!WEAPONS[id].melee && !P.ammo[id]) P.ammo[id] = { mag: WEAPONS[id].mag, res: WEAPONS[id].reserve };
   P.weapons = list.slice();
-  P.slot = Math.max(0, select ? P.weapons.indexOf(select) : 0); P.lastSlot = Math.min(1, P.weapons.length - 1);
+  P.slot = Math.max(0, select ? P.weapons.indexOf(select) : 0); P.lastSlot = P.slot === 1 ? 0 : Math.min(1, P.weapons.length - 1);
   P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0; P.switchStart = G.now; // DR-B14: a planned reload belongs to the old gun
   P.switchDur = WEAPONS[P.weapons[P.slot]].draw;
   play('switch'); hud.setWeapon(P);
@@ -115,7 +115,8 @@ export function takeWeapon(id, ammo) {
   const w = WEAPONS[id], slot = pickupSlot(id);
   P.weapons[slot] = id; P.ammo[id] = { mag: ammo.mag, res: ammo.res };
   if (G.match.loadout) G.match.loadout.guns[slot] = id;
-  P.lastSlot = P.slot; P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
+  if (slot !== P.slot) P.lastSlot = P.slot; // DR-B15: swapped the gun in hand: Q still goes to the other one
+  P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
   P.switchStart = G.now; P.switchDur = w.draw;
   hud.setWeapon(P); hud.notice(`Picked up ${w.name}`);
 }
@@ -124,7 +125,8 @@ export function equipWeapon(id) {
   const w = WEAPONS[id], slot = pickupSlot(id);
   P.weapons[slot] = id; P.ammo[id] = { mag: w.mag, res: w.reserve };
   if (G.match.loadout) G.match.loadout.guns[slot] = id;
-  P.lastSlot = P.slot; P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
+  if (slot !== P.slot) P.lastSlot = P.slot; // DR-B15: swapped the gun in hand: Q still goes to the other one
+  P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
   P.switchStart = G.now; P.switchDur = w.draw;
   play('switch'); hud.setWeapon(P);
 }
