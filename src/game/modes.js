@@ -13,7 +13,7 @@ import { PHYS } from '../core/config.js';
 import { input } from '../core/input.js';
 import { gunModel } from '../entities/soldier.js';
 import { setBotWeapon, convertBot } from '../entities/ai.js';
-import { giveWeapons, refillAmmo } from '../entities/player.js';
+import { giveWeapons, refillAmmo, fullAmmo } from '../entities/player.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
@@ -281,7 +281,7 @@ function zGive(id) {
   const P = G.player, guns = P.weapons.filter((w) => w !== 'knife');
   if (!P.zBought) P.zBought = []; if (!P.zBought.includes(id)) P.zBought.push(id);
   const max = G.match.slots === 'overkill' ? 3 : 2;
-  if (guns.includes(id)) { const w = WEAPONS[id]; P.ammo[id] = { mag: w.mag, res: w.reserve }; hud.setAmmo(P); return; }
+  if (guns.includes(id)) { P.ammo[id] = fullAmmo(id); hud.setAmmo(P); return; }
   if (guns.length < max) guns.push(id);
   else { const held = P.weapons[P.slot]; const i = guns.indexOf(held); guns[i >= 0 ? i : 0] = id; }
   delete P.ammo[id]; // DR-A8: a gun you had before comes back full, not with the empty magazine it left with

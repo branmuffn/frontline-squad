@@ -12,6 +12,7 @@ import { tracer, enemyFlash, impact } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
 import { smokes } from './gear.js';
+import { fullAmmo } from './player.js';
 
 export const streakState = { ready: [], uavUntil: 0, jamUntil: 0, shells: [], sentries: [], crates: [], choppers: [], gunships: [] };
 // kill counts: the match's (host's in multiplayer) or your own; picks: yours (bots and unknown joiners use the defaults)
@@ -272,7 +273,7 @@ function crateReward(u) { // what the crate gives its owner
   if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } }
   else if (u.remote) { if (r !== 'refill' && r !== 'uav') { u.sready = u.sready || []; u.sready.push(r); } G.mp.toRemote(u, { t: 'gift', r }); }
 }
-export function refillPlayer() { const P = G.player; for (const id of P.weapons) { const w = WEAPONS[id]; if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; } P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
+export function refillPlayer() { const P = G.player; for (const id of P.weapons) if (!WEAPONS[id].melee) P.ammo[id] = fullAmmo(id); P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
 // E near your landed crate
 export function openCrate(P) {
   const c = streakState.crates.find((q) => q.landed && q.owner === P && Math.hypot(q.x - P.x, q.z - P.z) < 2.3 && Math.abs(q.y - P.y) < 1.6);

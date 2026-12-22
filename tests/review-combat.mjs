@@ -130,6 +130,15 @@ await page.evaluate(() => {
       o.state = G.match.waveState; o.resupplied = at(); } return out; });
   check('B17 plain belt: 180 + 75 spare as before', r.none.state === 'intermission' && r.none.spawn.join() === '180,75' && r.none.resupplied.join() === '180,75', r.none);
   check('B17 Bandolier: 270 + 113 at spawn and after a resupply', r.bandolier.state === 'intermission' && r.bandolier.spawn.join() === '270,113' && r.bandolier.resupplied.join() === '270,113', r.bandolier);
+  // the two other refills: a care package, and paying for ammo at a Zombies wall gun you own, took the extra rounds (and the bigger magazine) away
+  const c = await page.evaluate(() => { const F = window.__frontline, G = F.G, st = F.streakState, P = go({}, { belt: 'bandolier', att: { m4: ['extmag'] } }), at = (id) => [P.ammo[id].mag, P.ammo[id].res], out = { full: at('m4') };
+    const rnd = Math.random; st.ready.push('care'); P.pitch = -1.2; __step(2); tap('KeyF'); for (let i = 0; i < 400 && !(st.crates[0] && st.crates[0].landed); i++) __step(1);
+    P.ammo.m4 = { mag: 1, res: 5 }; put(P, st.crates[0].x, st.crates[0].y, st.crates[0].z); __step(2); Math.random = () => 0; tap('KeyE'); Math.random = rnd; out.crate = at('m4'); return out; }); // 0 = the refill
+  check('B17 a care package fills the Bandolier and the extended magazine', c.full.join() === '45,270' && c.crate.join() === '45,270', c);
+  const z = await page.evaluate(() => { const F = window.__frontline, G = F.G, P = go({ mode: 'zombies' }, { belt: 'bandolier' }), at = () => [P.ammo.mp5.mag, P.ammo.mp5.res], out = {}; G.match.points = 20000; G.match.nextSpawnAt = 1e9;
+    for (const p of G.world.pickups) { put(P, p.x, p.y, p.z); __step(1); if (document.getElementById('prompt').textContent.includes('MP5')) break; } tap('KeyE'); __step(2); out.has = P.weapons.includes('mp5');
+    G.match.roundState = 'fighting'; G.match.round = 1; G.match.toSpawn = 0; __step(2); out.round = at(); P.ammo.mp5 = { mag: 30, res: 200 }; tap('KeyE'); __step(2); out.paid = at(); return out; });
+  check('B17 ammo bought at a Zombies wall gun never leaves you with less', z.has && z.round.join() === '30,225' && z.paid.join() === '30,225', z);
 }
 
 { // B18: the same jump at every frame rate, and at 60 fps exactly the old one
