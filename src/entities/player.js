@@ -465,7 +465,7 @@ export function updatePlayer(dt) {
   const canAds = !frozen && input.aim && !w.melee && !P.sprinting && raised() && !reloading() && P.cookStart < 0 && P.throwStart < 0 && G.now > P.adsBlockUntil;
   P.adsT = clamp(P.adsT + (canAds ? 1 : -1) * dt / (w.adsTime || 0.15), 0, 1);
   updateReload();
-  if (P.cookStart >= 0 && G.now - P.cookStart >= GRENADE.fuse) {
+  if (P.cookStart >= 0 && (P.nade || 'frag') === 'frag' && G.now - P.cookStart >= GRENADE.fuse) { // DR-B2: only a frag goes off in the hand
     P.cookStart = -1; P.grenades--;
     explode(P.x, P.y + 1.2, P.z, P, 'frag');
   }
@@ -521,7 +521,7 @@ export function updatePlayer(dt) {
     pump: P.pumpStart >= 0 && G.now >= P.pumpStart ? (G.now - P.pumpStart) / 0.45 : -1,
     bolt: P.boltStart >= 0 && G.now >= P.boltStart ? (G.now - P.boltStart) / 0.55 : -1,
   });
-  hud.updatePlayerHud(P, { spread: lerp(w.spread ? w.spread.hip : 0.02, w.spread ? w.spread.ads : 0, P.adsT) + Math.min(1, P.moveSpeed / 6) * (w.spread ? w.spread.move : 0) + P.bloom + (P.grounded ? 0 : 0.03), reloadP, cook: P.cookStart >= 0 ? GRENADE.fuse - (G.now - P.cookStart) : -1 });
+  hud.updatePlayerHud(P, { spread: lerp(w.spread ? w.spread.hip : 0.02, w.spread ? w.spread.ads : 0, P.adsT) + Math.min(1, P.moveSpeed / 6) * (w.spread ? w.spread.move : 0) + P.bloom + (P.grounded ? 0 : 0.03), reloadP, cook: P.cookStart >= 0 && P.nade !== 'smoke' && P.nade !== 'sticky' ? Math.max(0, GRENADE.fuse - (G.now - P.cookStart)) : -1 }); // holding a smoke or sticky doesn't shorten its timer: no countdown
 }
 
 export function onPlayerDeath() {
