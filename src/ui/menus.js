@@ -1,7 +1,7 @@
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import { MapBuilder } from '../world/builder.js';
 import { G } from '../core/state.js';
-import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, scoreLimitLabel, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
+import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, scoreLimitLabel, ruleNote, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
 import { $, esc } from '../core/util.js';
 import { saveProfile, resetSettings, KEY_LABELS, DEFAULT_KEYS, exportProfile, importProfile, applyQuality, detectQuality } from '../core/storage.js';
 import { input } from '../core/input.js';
@@ -126,10 +126,13 @@ const limText = (k, v) => k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No lim
 function refreshMatchOpts() {
   const L = G.profile.lobby, box = $('matchOpts'); if (box.classList.contains('hidden')) return;
   const LM = LIMITS[L.mode] || {}, cur = L.limits[L.mode] || {};
+  const now = (k) => { const v = (L.limits[L.mode] || {})[k]; return LM[k] && !LM[k].includes(v) ? limitDefault(L.mode, k) : v; };
+  const note = () => { const t = ruleNote(L.mode, { score: now('score'), time: now('time') }).replace(/^If/, 'Multiplayer: if'); $('ruleNote').textContent = t; $('ruleNote').classList.toggle('hidden', !t); };
   for (const k of ['score', 'time']) {
     $(k + 'LimRow').classList.toggle('hidden', !LM[k]);
-    if (LM[k]) seg($(k + 'LimSel'), LM[k].map((v) => ({ v, html: limText(k, v) })), LM[k].includes(cur[k]) ? cur[k] : limitDefault(L.mode, k), (v) => { (L.limits[L.mode] ||= {})[k] = Number(v); saveProfile(); });
+    if (LM[k]) seg($(k + 'LimSel'), LM[k].map((v) => ({ v, html: limText(k, v) })), LM[k].includes(cur[k]) ? cur[k] : limitDefault(L.mode, k), (v) => { (L.limits[L.mode] ||= {})[k] = Number(v); saveProfile(); note(); });
   }
+  note();
   $('scoreLimLabel').textContent = scoreLimitLabel(L.mode);
   $('limNone').classList.toggle('hidden', !!(LM.score || LM.time));
   seg($('powerSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.power === false ? 'off' : 'on', (v) => { L.power = v === 'on'; saveProfile(); });

@@ -13,6 +13,9 @@ const SCREENS = {
   controls: [() => document.getElementById('openControls').click(), null],
   armory: [() => { const F = window.__frontline; F.input.freeLook = true; F.deploy({ mode: 'sandbox', map: 'yard', difficulty: 'normal', count: 0 }); window.__step(3); F.ui.showArmory(); }, '#armClose'],
   mp: [() => { window.__NET_OPTS = { nobroker: true }; window.__frontline.openMp(); document.getElementById('mpHost').click(); document.querySelector('.mp-manual').open = true; }, '#mpStart'],
+  // the longest lobby: Team Deathmatch with no limits, on a map with vehicles, and its rule line (choice 11A)
+  mpRules: [() => { window.__NET_OPTS = { nobroker: true }; window.__frontline.openMp(); document.getElementById('mpHost').click(); const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; set('mpMode', 'tdm'); set('mpMap', 'radar'); set('mpScore', '0'); set('mpTime', '0'); document.querySelector('.mp-manual').open = true; }, '#mpStart'],
+  menuRules: [() => { const L = window.__frontline.G.profile.lobby; L.mode = 'tdm'; L.limits.tdm = { score: 0, time: 0 }; window.__frontline.ui.showScreen('menu'); document.getElementById('matchOpts').classList.add('hidden'); document.getElementById('matchRulesBtn').click(); }, '#deploy'],
   pause: [() => { window.__frontline.ui.showPause(true); }, '#resume'],
   end: [() => { const F = window.__frontline; F.input.freeLook = true; F.deploy({ mode: 'ffa', map: 'yard', difficulty: 'normal', count: 5 }); window.__step(3); F.endMatch('time'); }, '#again'],
 };
@@ -24,7 +27,7 @@ for (const [w, h] of SIZES) {
     await page.evaluate(() => window.__frontline.ui.showScreen('menu'));
     await page.evaluate(fn); await page.waitForTimeout(60);
     const r = await page.evaluate(([name, btn]) => {
-      const sec = document.getElementById(name === 'menuGorge' ? 'menu' : name); if (!sec || sec.classList.contains('hidden')) return { skip: true };
+      const sec = document.getElementById({ menuGorge: 'menu', menuRules: 'menu', mpRules: 'mp' }[name] || name); if (!sec || sec.classList.contains('hidden')) return { skip: true };
       const out = { scrollers: [] };
       for (const el of sec.querySelectorAll('*')) {
         const cs = getComputedStyle(el);

@@ -53,6 +53,7 @@
       <div id="scoreLimRow"><span class="flabel" id="scoreLimLabel">Kills to win</span><div id="scoreLimSel" class="seg small"></div></div>
       <div id="timeLimRow"><span class="flabel">Time limit</span><div id="timeLimSel" class="seg small"></div></div>
       <p id="limNone" class="small-note">This mode has no score or time limit.</p>
+      <p id="ruleNote" class="small-note hidden"></p>
       <span class="flabel">Health &amp; ammo pickups</span><div id="pickupSel" class="seg small"></div><p class="small-note">Dropped weapons can always be picked up, with their remaining ammo.</p>
       <span class="flabel">Power weapons</span><div id="powerSel" class="seg small"></div></div>
     <div class="field hidden bot-pop" id="botOpts"><button id="botOptsX" class="pop-x" type="button" aria-label="Close">×</button><span class="flabel">Bot skill <b id="skillVal"></b></span><input id="skillRange" aria-label="Bot skill, 1 to 10" type="range" min="1" max="10" step="1" class="skill-range"><span class="flabel">Bots may</span><div id="botRuleSel" class="chips"></div></div>
@@ -311,6 +312,7 @@
             <label class="field"><span class="flabel">Room size</span><select id="mpBig"><option value="0">Up to 12</option><option value="1">Up to 16 (experimental)</option></select></label>
             <label class="field" id="mpTeamRow"><span class="flabel">Play as</span><select id="mpTeams"><option value="0">Versus (players split into 2 teams)</option><option value="1">Co-op (all players vs bots)</option></select></label>
             <label class="field" id="mpHostPlayRow"><span class="flabel">You (host)</span><select id="mpHostPlay"><option value="1">Play</option><option value="0">Just watch (run the match for the others)</option></select></label>
+            <p id="mpRuleNote" class="small-note hidden"></p>
           </div>
         </div>
       </div>

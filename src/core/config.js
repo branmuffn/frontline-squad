@@ -378,6 +378,10 @@ export const LIMITS = {
 };
 // label of the score limit in Match rules and the multiplayer lobby (DR-A13: every mode but two said "Kills to win")
 export const scoreLimitLabel = (mode) => ({ tdm: 'Team score to win', ctf: 'Captures to win', dom: 'Points to win', koth: 'Hill seconds to win', snd: 'Rounds to win' }[mode] || 'Kills to win');
+// One line of plain rules for Match rules and the lobby (choices 11A and 19A). l = { score, time } as picked there.
+export const ruleNote = (mode, l) => mode === 'survival' || mode === 'zombies' ? 'If the host leaves, the new host starts again from wave 1.'
+  : mode === 'snd' ? 'If the host leaves, the new host starts again from round 1. The score stays.'
+    : ['ffa', 'tdm', 'ctf', 'dom', 'koth'].includes(mode) && l.score === 0 && l.time === 0 ? 'With no limits the match only ends when you quit, and quitting gives no XP.' : '';
 export const limitDefault = (mode, k) => k === 'score' ? (mode === 'tdm' ? -1 : MODES[mode].scoreLimit || 0) : Math.round((MODES[mode].time || 0) / 60);
 export const MODES = {
   ffa: {

@@ -109,6 +109,19 @@ await T('23A Esc goes back in the menus, and closes a pop-up or leaves a text bo
   F.endMatch('time'); K.step(400, 50); o.end = [K.screen(), esc()].join(); return o;
 }, (r) => r.menu === 'menu' && ['openSettings', 'openStreaks', 'openCareer', 'openControls', 'openLoadout', 'deploy'].every((k) => r[k] === 'true,menu' || r[k] === 'missing') && r.rules === 'true,menu,matchRulesBtn' && r.bots === 'true,menu' && r.mp === 'mp' && r.box === 'mp,true' && r.mpBack === 'menu' && r.room === 'mp' && r.pause === 'pause' && r.fromPause === 'settings,pause,paused' && r.stay === 'pause,paused' && r.end === 'end,end');
 
+// 11A and 19A stay as they are, but Match rules and the lobby say so
+await T('11A 19A Match rules and the lobby say what a match with no limits and a host change mean', () => {
+  const F = window.__frontline, L = F.G.profile.lobby, o = {}, keep = JSON.stringify(L), note = () => (K.$('ruleNote').classList.contains('hidden') ? '' : K.$('ruleNote').textContent);
+  const pick = (id, html) => [...K.$(id).querySelectorAll('button')].find((b) => b.textContent === html).click();
+  for (const m of ['ffa', 'tdm', 'gungame', 'infection', 'sandbox', 'snd', 'survival', 'zombies']) { L.mode = m; K.$('matchOpts').classList.add('hidden'); F.ui.showScreen('menu'); K.$('matchRulesBtn').click(); o[m] = [note()];
+    if (m === 'ffa' || m === 'tdm') { pick('scoreLimSel', 'No limit'); o[m].push(note()); pick('timeLimSel', 'No limit'); o[m].push(note()); pick('timeLimSel', '10 min'); o[m].push(note()); } }
+  K.$('matchOpts').classList.add('hidden'); Object.assign(L, JSON.parse(keep));
+  window.__NET_OPTS = { nobroker: true }; F.openMp(); K.$('mpHost').click(); const set = (id, v) => { K.$(id).value = v; K.$(id).dispatchEvent(new Event('change', { bubbles: true })); }, lob = () => (K.$('mpRuleNote').classList.contains('hidden') ? '' : K.$('mpRuleNote').textContent);
+  set('mpMode', 'zombies'); o.lobby = [lob()]; set('mpMode', 'snd'); o.lobby.push(lob()); set('mpMode', 'tdm'); o.lobby.push(lob()); set('mpScore', '0'); set('mpTime', '0'); o.lobby.push(lob()); K.$('mpBack').click(); K.$('mpBack').click(); return o;
+}, (r) => { const no = 'With no limits the match only ends when you quit, and quitting gives no XP.', w = 'f the host leaves, the new host starts again from ';
+  return ['ffa', 'tdm'].every((m) => JSON.stringify(r[m]) === JSON.stringify(['', '', no, ''])) && r.gungame[0] + r.infection[0] + r.sandbox[0] === '' && r.snd[0] === 'Multiplayer: i' + w + 'round 1. The score stays.'
+    && r.survival[0] === 'Multiplayer: i' + w + 'wave 1.' && r.zombies[0] === r.survival[0] && JSON.stringify(r.lobby) === JSON.stringify(['I' + w + 'wave 1.', 'I' + w + 'round 1. The score stays.', '', no]); });
+
 // ---- more
 
 await browser.close();

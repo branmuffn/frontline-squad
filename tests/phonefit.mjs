@@ -22,6 +22,9 @@ const STATES = {
   mp: () => { window.__NET_OPTS = { nobroker: true }; F.openMp(); },
   mpHost: () => { window.__NET_OPTS = { nobroker: true }; F.openMp(); document.getElementById('mpHost').click(); },
   ...Object.fromEntries(['players', 'rules', 'chat'].map((t) => ['mpHost_' + t, `() => { window.__NET_OPTS = { nobroker: true }; F.openMp(); document.getElementById('mpHost').click(); document.querySelector('.mpp-tabs [data-tab=${t}]').click(); }`])),
+  // the rule line (choices 11A, 19A) in Match rules and on the lobby's Rules tab, in the modes with the most rows
+  ...Object.fromEntries(['tdm', 'snd', 'survival'].map((m) => ['menuRules_' + m, `() => { const L = F.G.profile.lobby; L.mode = '${m}'; L.limits.tdm = { score: 0, time: 0 }; F.ui.showScreen('menu'); document.getElementById('matchRulesBtn').click(); L.mode = 'ffa'; }`])),
+  ...Object.fromEntries(['tdm', 'snd', 'survival'].map((m) => ['mpHost_rules_' + m, `() => { window.__NET_OPTS = { nobroker: true }; F.openMp(); document.getElementById('mpHost').click(); document.querySelector('.mpp-tabs [data-tab=rules]').click(); const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; set('mpMode', '${m}'); set('mpMap', 'radar'); if ('${m}' === 'tdm') { set('mpScore', '0'); set('mpTime', '0'); } }`])),
   mpHostManual: () => { window.__NET_OPTS = { nobroker: true }; F.openMp(); document.getElementById('mpHost').click(); document.querySelector('.mpp-tabs [data-tab=players]').click(); document.querySelector('.mp-manual').open = true; },
   pause: () => { F.deploy({ mode: 'ffa', map: 'yard', difficulty: 'normal', count: 3 }); window.__step(3); F.ui.showPause(false); },
   pauseSettings: () => { F.deploy({ mode: 'ffa', map: 'yard', difficulty: 'normal', count: 3 }); window.__step(3); F.ui.showPause(false); document.getElementById('pauseSettings').click(); },
