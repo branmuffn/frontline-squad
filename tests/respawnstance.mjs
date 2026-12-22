@@ -20,7 +20,7 @@ const r = await page.evaluate(() => {
   out.player = { alive: P.alive, crouch: P.crouch, key: !!F.input.keys[k('crouch')] };
   // bot: wants to crouch (in cover) when it dies
   const b = G.bots.find((q) => q.alive);
-  b.brain.wantCrouch = true; window.__step(5); out.botCrouchedBefore = b.crouch;
+  b.crouch = b.brain.wantCrouch = true; out.botCrouchedBefore = b.crouch; // set right before the death: a frame later a patrolling bot has stood up again
   b.protectUntil = 0; F.damage(b, 999, P, { weapon: 'm4', sx: b.x + 5, sz: b.z });
   let n = 0; while (!b.alive && n++ < 400) window.__step(5);
   out.bot = { alive: b.alive, crouch: b.crouch, want: b.brain.wantCrouch };
