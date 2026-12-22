@@ -17,14 +17,14 @@ import { clearRockets } from '../entities/projectiles.js';
 import { clearBullets } from '../entities/ballistics.js';
 import { resetWorldProps, clearDrops } from '../entities/worldprops.js';
 import { resetPickups } from '../entities/pickups.js';
-import { resetStreaks } from '../entities/streaks.js';
+import { resetStreaks, clearPlaced } from '../entities/streaks.js';
 import { clearFx } from '../engine/fx.js';
 import { play, startAmbience, stopAmbience } from '../engine/audio.js';
 import { resetMatchXp, award, finishMatch } from './progression.js';
 import * as hud from '../ui/hud.js';
 import { showEnd } from '../ui/menus.js';
 import { onDeathCam, resetKillcam, startFinale } from './killcam.js';
-import { resetGear } from '../entities/gear.js';
+import { resetGear, claymores, removeClaymore } from '../entities/gear.js';
 import { resetVehicles, vehicles } from '../entities/vehicles.js';
 function resetVehiclesHard() { const keep = G.profile.lobby.vehicles; G.profile.lobby.vehicles = false; resetVehicles(); G.profile.lobby.vehicles = keep; }
 import { HOOKS } from './modes.js';
@@ -82,11 +82,17 @@ export function startMatch(cfg) {
   m.powerSpots = []; m.powerI = 0;
   if (m.powerOn) for (const p of objectivePoints(2)) m.powerSpots.push({ x: p.x, y: p.y, z: p.z, next: 25, drop: null });
   m.powerTaken = (d) => { const s = m.powerSpots.find((q) => q.drop === d); if (s) { s.drop = null; s.next = G.now + 45; } };
+  // DR-A11: what was set down or thrown in one round doesn't stand in the next (sides swap: your old sentry stood in the
+  // enemy spawn). Removing them tells joiners; their own smoke, grenades and shells they clear themselves (snd.netApply).
+  m.clearRound = (own) => { if (!own) while (claymores.length) removeClaymore(claymores[0], false); clearPlaced(own); clearGrenades(); };
   m.resetRound = () => {
+    m.clearRound();
     for (const u of G.units) {
+      const streak = u.alive ? u.streak : 0; // a new round isn't a new life: whoever survived keeps their kill count (DR-A11)
       if (u.isPlayer) { if (G.state === 'dead') u.respawnAt = G.now; else { const s = pickSpawn(u); spawnPlayer(s.x, s.y, s.z, s.yaw); hookSpawn(u); } }
       else if (u.remote) G.mp.spawnRemote(u, pickSpawn(u));
       else if (u.brain) { const s = pickSpawn(u); resetBotForSpawn(u, s.x, s.y, s.z, s.yaw); hookSpawn(u); }
+      u.streak = streak;
     }
   };
   if (m.hook && m.hook.setup) m.hook.setup(m, cfg);

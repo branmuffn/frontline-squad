@@ -110,6 +110,17 @@ await T('DR-A10 round 1 of Search & Destroy says attack or defend', () => {
   return { attack: /you attack/.test(G.match.hook.score().sub), l: [...l] };
 }, (r) => r.l.length === 1 && (r.attack ? /^Round 1: Attack/ : /^Round 1: Defend/).test(r.l[0]));
 
+// A11 + B23: sentries, claymores, smoke and grenades of one round stood in the next, and survivors lost their kill count
+await T('DR-A11 a new Search & Destroy round starts clean, and a survivor keeps their streak', () => {
+  const F = window.__frontline, G = F.G, st = F.streakState, P = K.go({ mode: 'snd', count: 4 }); P.streak = 4;
+  st.ready.push('sentry'); K.key('KeyF'); K.key('KeyV'); K.step(2);
+  const sen = st.sentries[0], o = { before: [st.sentries.length, F.claymores ? F.claymores.length : P.equipLeft === 0 ? 1 : 0] }, count = (f) => { let n = 0; G.scene.traverse((q) => { if (f(q)) n++; }); return n; };
+  st.ready.push('mortar'); const bot = G.bots.find((b) => b.team === P.team), dead = G.bots.find((b) => b.team === P.team && b !== bot); if (bot) bot.streak = 2;
+  if (dead) { dead.streak = 5; K.fall(dead); } for (const b of G.bots) if (b.team !== P.team) K.fall(b);
+  const cl = P.equipLeft; let n = 0; while (!/you defend|you attack/.test(G.match.hook.score().sub) || G.match.hook.netState()[0] < 2) { K.step(1); if (++n > 600) break; if (n === 200) F.throwGrenade(P, P.x, P.y + 1, P.z, 0, 1, 0, 3, 'smoke'); if (n === 235) F.throwGrenade(P, P.x, P.y + 1, P.z, 0, 1, 0, 9, 'frag'); }
+  return { ...o, cl, round: G.match.hook.netState()[0], sentries: st.sentries.length, mesh: count((q) => q === sen.mesh), claymores: F.claymores && F.claymores.length, smokes: F.smokes && F.smokes.length, grenades: F.grenades.length, ready: st.ready.join(), deaths: P.deaths, streak: P.streak, bots: [bot && bot.streak, dead && dead.streak], alive: G.units.every((u) => u.alive) };
+}, (r) => r.before.join() === '1,1' && r.round === 2 && !r.sentries && !r.mesh && r.claymores === 0 && r.smokes === 0 && r.grenades === 0 && r.ready === 'mortar' && r.streak === 4 && r.bots.join() === '2,0');
+
 // ---- end solo
 await browser.close();
 
@@ -149,10 +160,15 @@ async function room(mode, sameTeam) {
 { // Search & Destroy, the joiner on the other side
   const { H, C, run, seen } = await room('snd', false), me = await ev(C, () => window.__frontline.G.player.team);
   const wipe = (team) => ev(H, (t) => { const F = window.__frontline; for (const u of F.G.units) if (u.team === t && u.alive) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); } }, team);
+  await ev(H, () => { const F = window.__frontline, P = F.G.player; F.streakState.ready.push('sentry'); for (const c of ['KeyF', 'KeyV']) window.dispatchEvent(new KeyboardEvent('keydown', { code: c })); P.streak = 3; });
+  const set = () => { const F = window.__frontline; return [F.streakState.sentries.length, F.claymores ? F.claymores.length : -1]; };
+  await run(60); const s1 = await ev(C, set);
   const l1 = await seen(); await wipe(me); await run(500); const l2 = await seen();
   check('DR-A10 a joiner is told its own side at every round start', me === 1 && l1.join() === 'Round 1: Defend A and B' && l2.filter((t) => /^Round/.test(t)).join() === 'Round 2: Attack: plant at A or B', { me, l1, l2 });
   const won = l2.filter((t) => /won/.test(t)); // the host's own words must stay on the host's screen
   check('DR-A25 a joiner who lost the round is not told "Your team won the round"', won.length === 1 && /^TASK FORCE won the round/.test(won[0]), won);
+  const s2 = await ev(C, set), kept = await ev(H, () => window.__frontline.G.player.streak);
+  check('DR-A11 a joiner sees the old round\'s sentry and claymore go', s1.join() === '1,1' && s2.join() === '0,0' && kept === 3, { s1, s2, kept });
   // ---- snd room
   await H.close(); await C.close();
 }

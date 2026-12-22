@@ -224,7 +224,7 @@ export const snd = {
   netState() { return [sd ? sd.round : 0, sd ? sd.att : 0, sd ? ['live', 'over'].indexOf(sd.state) : 0, sd ? Math.round(Math.max(0, sd.until - G.now)) : 0, bomb && bomb.at ? [Math.round(bomb.x * 50) / 50, Math.round(bomb.y * 50) / 50, Math.round(bomb.z * 50) / 50, Math.round((bomb.at - G.now) * 10) / 10] : 0]; },
   netApply(s) {
     if (!sd) return; const [r, att, st, left, b] = s;
-    if (r !== sd.round) { sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B'); play('wave', null, { important: true }); }
+    if (r !== sd.round) { if (sd.round > 0) G.match.clearRound(true); sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B'); play('wave', null, { important: true }); }
     sd.att = att; sd.state = st === 1 ? 'over' : 'live'; sd.until = G.now + left;
     if (b && !bomb) { bomb = { x: b[0], y: b[1], z: b[2], at: G.now + b[3] }; bomb.mesh = bombMesh(bomb); } else if (b && bomb) bomb.at = G.now + b[3]; else if (!b && bomb) clearBomb();
   },
