@@ -12,6 +12,7 @@ import { input, down } from '../core/input.js';
 import { blocked, supportHeight, rayWorld, losClear } from '../world/physics.js';
 import { Builder, rbox, cyl, sphere, makeSoldier, poseSoldier, setSoldierGun } from './soldier.js';
 import { damage, kill, isEnemy } from './units.js';
+import { smokeBlocks } from './gear.js';
 import { newShot, traceSegment } from './ballistics.js';
 import { tracer, explosion } from '../engine/fx.js';
 import { play, audioCtx, masterNode } from '../engine/audio.js';
@@ -654,7 +655,7 @@ function findTarget(u, v, ox, oy, oz, range) {
   for (const t of G.units) {
     if (!t.alive || t === u || !isEnemy(u, t) || t.vehicle === v) continue;
     const d = Math.hypot(t.x - ox, t.y + 1 - oy, t.z - oz);
-    if (d < bd && losClear(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z)) { bd = d; best = t; }
+    if (d < bd && losClear(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z) && !smokeBlocks(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z)) { bd = d; best = t; }
   }
   G.ignoreDyn = null;
   return best;

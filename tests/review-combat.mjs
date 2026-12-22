@@ -93,6 +93,13 @@ await page.evaluate(() => {
   check('B10 open doorway lets them through', r.open.every((m) => m > 1), r.open);
 }
 
+{ // B11: phone auto-fire and aim assist don't see through smoke
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}, P = go({ count: 1 }), b = G.bots[0], c = clear(6); b.dummy = true;
+    const see = () => { put(P, c.x, 0, c.z + 6); put(b, c.x, 0, c.z - 6); P.pitch = -0.04; __step(6); return { autoFire: F.enemyUnderCrosshair(P, 70), slowdown: F.aimAssistFactor(P) < 1 }; };
+    out.clear = see(); F.throwGrenade(P, c.x, 0.2, c.z, 0, 0, 0, 1, 'smoke'); __step(110 + 150); out.smoke = see(); return out; });
+  check('B11 auto-fire and aim assist: enemy seen in the clear, not through smoke', r.clear.autoFire && r.clear.slowdown && !r.smoke.autoFire && !r.smoke.slowdown, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

@@ -60,6 +60,14 @@ await page.evaluate(() => {
   check('B10 a grenade a jeep drives over is not trapped in the hull', r.drivenOver < 0.32, r.drivenOver);
 }
 
+{ // B11: a jeep gunner loses you in smoke, as bots on foot do
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    for (const smoke of [false, true]) { const P = go({ map: 'radar', count: 1 }, {}, { vehicles: true }, { god: true }), v = V('jeep'), b = G.bots[0], c = clear(10); park(v, c.x, c.z); F.enterVehicle(b, v, 1);
+      if (smoke) { F.throwGrenade(P, c.x, 0.2, c.z - 5, 0, 0, 0, 1, 'smoke'); __step(110 + 150); }
+      let n = 0; for (let i = 0; i < 160; i++) { put(P, c.x, 0, c.z - 9.5); __step(1); if (i > 40 && b.vTarget === P) n++; } out[smoke ? 'smoke' : 'clear'] = n; } return out; });
+  check('B11 gunner aims at you in the clear, not through smoke', r.clear > 90 && r.smoke === 0, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
