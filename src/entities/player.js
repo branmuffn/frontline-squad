@@ -467,7 +467,8 @@ export function updatePlayer(dt) {
   updateReload();
   if (P.cookStart >= 0 && (P.nade || 'frag') === 'frag' && G.now - P.cookStart >= GRENADE.fuse) { // DR-B2: only a frag goes off in the hand
     P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; // DR-B26: as in grenadeRelease
-    explode(P.x, P.y + 1.2, P.z, P, 'frag');
+    if (G.mp && G.mp.live && G.mp.client) throwGrenade(P, P.x, P.y + 1.2, P.z, 0, 0, 0, 0.05, 'frag'); // DR-B2b: the host owns the blast
+    else explode(P.x, P.y + 1.2, P.z, P, 'frag');
   }
   if (P.throwStart >= 0 && G.now - P.throwStart > 0.45) P.throwStart = -1;
   if (P.meleeHitAt > 0 && G.now >= P.meleeHitAt) { P.meleeHitAt = -1; meleeResolve(); }
