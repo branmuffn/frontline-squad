@@ -22,6 +22,8 @@ t tests/choices.mjs
 t tests/infection.mjs
 t tests/sndplant.mjs
 t tests/storage.mjs
+t tests/lobbynote.mjs
+t tests/looks.mjs
 t tests/review-messages.mjs
 t tests/review-menus.mjs
 t tests/review-perf.mjs

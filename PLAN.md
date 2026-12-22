@@ -443,7 +443,7 @@ Numbers as in his list of 25. Tests: `tests/choices.mjs` (one player, bots) and 
 - [x] 21B Joining Search & Destroy in the middle of a round: watch until the next.
 - [x] 23A Esc goes back in the menus.
 - [x] 24B A draw plays only the draw sound.
-Kept as they are: 10, 12, 17, 22, 25. Waiting for mockups: 1 to 7 and 26.
+Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 
 ## From Brian's phone, 2026-12-22 (Infection, Search & Destroy, offline)
 - [x] Infection: the infected bots follow the bot skill (`INFECTED` in config.js: speed, sensing, sight, rest, wind-up, reach, damage, health) and survivor bots hold their own. `tests/infection.mjs`.
@@ -451,3 +451,13 @@ Kept as they are: 10, 12, 17, 22, 25. Waiting for mockups: 1 to 7 and 26.
 - [x] A match counts as soon as it is over, also when the app is put away during the last replay. `tests/offlinefull.mjs progress`.
 - [x] The browser tab and the installed app no longer undo each other's XP and Career. `tests/storage.mjs`, `tests/offlinefull.mjs progress`.
 - [x] Offline in full: every page, mode, map, gun, killstreak, the editor, fonts and pictures work after one visit; nothing was missing from the offline copy. `tests/offlinefull.mjs pages` and `maps`.
+- [x] Infection on Hard and Elite: survivors hold in about a quarter and a tenth of the matches (`INFECTED`). `tests/infection.mjs`.
+- [x] The Offline strip also comes when the connection dies without the device noticing: a light check in the menu, never in a match. `tests/offlinefull.mjs signal`.
+- [x] Phone lobby: the rule line is shorter and takes no height. `tests/lobbynote.mjs`.
+
+## Look choices (Brian, 2026-12-22; `tests/looks.mjs`)
+- [x] 26 A Phone menu: dark to the right edge; Exit full screen no longer covers the title on narrower phones.
+- [x] 1 A Phones: the vehicle panel sits at the bottom centre. 2 A: the ping is left of Pause. 3 A: Spawn protection is beside Chat.
+- [x] 4 A Small text (`--ink-faint`) is a little lighter: 4.5:1 or more on the panels.
+- [x] 5 B Computers: the kill feed starts under the ping while it shows.
+- [x] 6 B People wear their team's accent in all five team modes. 7 B: the aircraft shadow nobody saw is gone.

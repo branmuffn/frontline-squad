@@ -1,5 +1,5 @@
 :root {
-  --ink: #ebe6d6; --ink-dim: #a7aba2; --ink-faint: #6f746e;
+  --ink: #ebe6d6; --ink-dim: #a7aba2; --ink-faint: #868b85;
   --panel: rgba(18, 23, 26, 0.92); --panel-2: #1d2428; --panel-3: #262f34;
   --line: rgba(235, 230, 214, 0.13); --line-2: rgba(235, 230, 214, 0.24);
   --brass: #d9a441; --brass-dim: #8f6c2c; --red: #e05a43; --green: #7fbf77; --blue: #6aa6e6;
@@ -426,6 +426,8 @@ h3 { margin-top: clamp(10px, 2.2vh, 22px); }
 #vehHud .vh-bar i.low { background: #e07a5f; }
 #vehHud .vh-heat span { font-size: 13px; color: var(--ink-dim); } #vehHud .vh-bar.heat i { background: #e0b04f; } #vehHud .vh-bar.heat i.over { background: #e05a3f; }
 #vehHud small { display: block; color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
+/* phones (Brian 12-22, choice 1 A): bottom centre, where the ammo box is on foot; it lay under Fire, Jump and Crouch */
+body.touch #vehHud { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: 190px; padding: 5px 10px 6px; }
 #hud.in-vehicle .hud-ammo, #hud.in-vehicle #nades { visibility: hidden; }
 #hud.in-vehicle:not(.gunner) #crosshair { visibility: hidden; }
 .row2.three { grid-template-columns: 1fr 1.25fr 0.8fr !important; }
@@ -478,6 +480,11 @@ body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #m
 #mpStart:disabled { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
 [data-state=choose] #mpStart, [data-state=client] #mpStart { display: none; }
 .net-ping { position: absolute; top: 8px; right: 12px; font-size: 13px; color: var(--ink-dim); text-shadow: 0 1px 2px #000; }
+/* Brian 12-22: left of Pause on phones (2 A), Spawn protection beside Chat there, not under it (3 A); on computers the kill
+   feed starts below the ping (5 B). Only while the ping shows, so in multiplayer. */
+body.touch .net-ping { top: calc(19px + env(safe-area-inset-top, 0px)); right: calc(56px + env(safe-area-inset-right, 0px)); }
+body.touch #netPing:not(.hidden) ~ .hud-health #protect { margin: 10px 0 0 46px; white-space: nowrap; }
+body:not(.touch) #netPing:not(.hidden) ~ #killfeed { top: calc(32px + env(safe-area-inset-top, 0px)); }
 
 .flink { background: none; border: 0; padding: 0 0 0 8px; color: var(--brass, #c9a25a); font: inherit; font-size: 0.9em; text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .skill-range { width: 100%; accent-color: #c9a25a; margin: 2px 0 6px; }
@@ -997,6 +1004,9 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 /* Brian (2026-11-16): a way back to the browser bar (close the tab, switch tabs) from the main menu in full screen */
 .exit-full { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 5;
   font: 600 12px/1 var(--font); padding: 7px 10px; /* PH-12: was "inherit" mixed into the shorthand, which is invalid, so the whole rule was dropped */ color: var(--muted, #9aa); background: rgba(29, 36, 40, 0.75); border: 1px solid var(--line); cursor: pointer; }
+@media (max-width: 860px) and (max-height: 560px) { /* narrower phones: it lay over the end of the title (Brian 12-22) */
+  body.touch .exit-full { right: calc(4px + env(safe-area-inset-right, 0px)); font-size: 11px; padding: 7px 4px; }
+}
 
 /* short landscape phones (Brian 2026-11-19: two more touch toggles): settings toggles in two columns so the tab fits */
 @media (max-height: 460px) and (min-width: 700px) { #settings #toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; } }
