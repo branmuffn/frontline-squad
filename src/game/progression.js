@@ -38,7 +38,7 @@ export function awardKill(victim, info, victimStreak) {
   award('kill', info.weapon === 'sentry' ? 'Sentry kill' : info.weapon === 'mortar' ? 'Mortar kill' : 'Elimination');
   if (info.headshot && !info.explosive) { medal('headshot'); G.profile.career.headshots++; }
   if (info.melee) { award('melee', info.backstab ? 'Backstab' : 'Knife kill'); G.profile.career.knifeKills++; }
-  if (info.weapon === 'frag') { award('grenade', 'Grenade kill'); G.profile.career.grenadeKills++; }
+  if (info.weapon === 'frag' || info.weapon === 'sticky') { award('grenade', 'Grenade kill'); G.profile.career.grenadeKills++; }
   if (info.dist > 40 && !info.melee && !info.explosive) medal('longshot');
   const w = WEAPONS[info.weapon], sh = info.shot;
   if (sh && w && w.scope) { // sniper fun

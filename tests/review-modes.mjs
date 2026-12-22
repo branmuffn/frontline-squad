@@ -176,6 +176,13 @@ await T('DR-A15 Gun Game end screen tells the truth', () => {
   P = K.go({ mode: 'gungame' }, 70); P.gg = 11; F.damage(G.bots[0], 999, P, { weapon: 'knife', melee: true, dist: 1 }); o.tier = G.match.hook.score().a; for (let i = 0; i < 400 && G.state !== 'ended'; i++) K.step(1, 50); o.won = K.$('endTitle').textContent + ': ' + K.$('endDetail').textContent; return o;
 }, (r) => /^Draw: Tied/.test(r.tie) && r.ahead === 'Victory: You were on the highest tier when time ran out.' && r.behind === 'Defeat: BOT was on tier 4 when time ran out.' && r.tier === '12' && r.won === 'Victory: You climbed the whole ladder.');
 
+// A17: sticky grenades gave no "Grenade kill"
+await T('DR-A17 a sticky grenade kill is a grenade kill', () => {
+  const F = window.__frontline, G = F.G, o = {};
+  for (const kind of ['frag', 'sticky', 'claymore']) { const P = K.go({ mode: 'ffa' }), v = G.bots[0]; F.damage(v, 999, P, { weapon: kind, explosive: true }); o[kind] = [P.kills, [...G.match.xp.keys()].includes('Grenade kill')]; }
+  return o;
+}, (r) => r.frag.join() === '1,true' && r.sticky.join() === '1,true' && r.claymore.join() === '1,false');
+
 // ---- end solo
 await browser.close();
 
