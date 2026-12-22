@@ -650,7 +650,8 @@ function clientMsg(m) {
     case 'vok': vehOk(m); break;
     case 'cl': netClaymore(m, m.o ? unitById(m.o) : null); break;
     case 'stk': G.player.streak = m.n; G.player.bestStreak = Math.max(G.player.bestStreak || 0, m.n); checkStreak(m.n); break;
-    case 'mor': case 'sen': case 'crate': case 'chp': case 'jam': netStreak(m, m.o ? unitById(m.o) : null); break;
+    case 'mor': if (document.hidden) break; // DR-F3 (falls through)
+    case 'sen': case 'crate': case 'chp': case 'jam': netStreak(m, m.o ? unitById(m.o) : null); break;
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
     case 'hm': hud.hitMarker(m.k); play('hit', null, { important: true }); break;
     case 'gr': case 'rk': replaySpawn(m, unitById(m.o)); break;
@@ -732,7 +733,7 @@ function onKillEv(m) {
 function replayShot(s, from) {
   if (s[0] < 0) { if (S.client) netSentryShot(-s[0], s[2], s[3], s[4], s[5], s[6], s[7]); return; } // sentry burst
   const u = unitById(s[0]), wid = WIDS[s[1]], w = WEAPONS[wid];
-  if (!u || !w) return;
+  if (!u || !w || document.hidden) return; // DR-F3: nobody sees it now, and a hidden host's match stands still: don't show or forward a pile of old shots on return
   if (S.host) S.shots.push(s); // forward to the other clients in the next snapshot
   if (u === G.player) return;
   let [, , mx, my, mz, ex, ey, ez] = s;
@@ -744,7 +745,7 @@ function replayShot(s, from) {
   if (from) u.lastShotAt = G.now;
 }
 function replaySpawn(m, owner) {
-  if (!owner || owner === G.player) return;
+  if (!owner || owner === G.player || (S.client && document.hidden)) return; // DR-F3: a joiner's copies are only for show; they would all go off together on return
   const a = m.a;
   S.replay = true;
   if (m.t === 'gr') { throwGrenade(owner, a[0], a[1], a[2], a[3], a[4], a[5], a[6], m.k || 'frag'); }

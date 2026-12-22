@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8');
 const INIT = `window.__rafq=[];window.__t=0;window.requestAnimationFrame=function(f){window.__rafq.push(f);return window.__rafq.length;};
 window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__t+=dtms;const q=window.__rafq;window.__rafq=[];for(const f of q)f(window.__t);}};
-performance.now=function(){return window.__t;};window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
+performance.now=function(){return window.__t;};window.__gains=0;if(window.AudioContext)window.AudioContext=class extends window.AudioContext{createGain(){window.__gains++;return super.createGain();}};window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
 const html = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
 const errors = [], fail = [], part = +process.argv[2] || 1, only = process.argv.slice(2).filter((a) => /^[CDF]\d/.test(a));
@@ -355,6 +355,25 @@ T1.C21 = async () => {
   const st = () => ev(A, () => ({ role: window.__frontline.net.session.role, panel: document.querySelector('#mp .panel').dataset.state, status: document.getElementById('mpStatus').textContent })), a0 = await st();
   await ev(H, () => window.__frontline.net.kick(window.__frontline.net.session.remotes.find((r) => r.name !== 'BEN').slot)); await sleep(80); const a1 = await st();
   check('C21: kicked in the lobby: back to the first screen, with the reason', a0.panel === 'client' && a1.role === null && a1.panel === 'choose' && /removed you/.test(a1.status), { a0, a1 });
+};
+
+// F3: ANNA switches apps for a while: shots, grenades and mortars from then don't all go off together when she is back.
+T3.F3 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']]); await run([H, A, B], 12);
+  const fire = () => ev(H, () => { const F = window.__frontline, S = F.net.session, P = F.G.player; for (let i = 0; i < 6; i++) { F.throwGrenade(P, P.x + i, 1.6, P.z, 1, 2, 1, 2.5); S.shot(P, 'm4', P.x, 1.5, P.z, P.x + 9, 1.5, P.z); window.__step(4); } S.toRemote(F.G.units.find((u) => u.name === 'ANNA'), { t: 'mor', s: [[3, 3, F.G.now + 2]] }); });
+  const st = () => ev(A, () => ({ g: window.__frontline.grenades.length, m: window.__frontline.streakState.shells.length, s: window.__gains }));
+  const v0 = await st(); await fire(); await sleep(60); const v1 = await st(); await run([H, A], 280); // seen: they are drawn and heard as ever
+  await hidden(A, true); const h0 = await st(); await fire(); await sleep(60); const h1 = await st(); await hidden(A, false);
+  check('F3: shots and grenades while the page shows are played', v1.g - v0.g === 6 && v1.m === 1 && v1.s > v0.s, { v0, v1 });
+  check('F3: nothing piles up while the page is hidden', h1.g === 0 && h1.m === 0 && h1.s === h0.s, { h0, h1 });
+  // the other way round: the host's tab is hidden while ANNA shoots; on return BEN doesn't get the old shots in one go
+  await hidden(H, true); await sleep(30); await ev(A, () => { const P = window.__frontline.G.player, S = window.__frontline.net.session; for (let i = 0; i < 20; i++) S.shot(P, 'm4', P.x, P.y + 1.5, P.z, P.x + 9, 1.5, P.z); }); await sleep(60); const q = await ev(H, () => window.__frontline.net.session.shots.length); await hidden(H, false);
+  check('F3: a hidden host does not save up old shots for everyone', q === 0, q);
+};
+// D11: a joiner's time played counts.
+T3.D11 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); const c0 = await career(A); for (let i = 0; i < 12; i++) { for (const p of [H, A]) await ev(p, () => window.__step(10, 50)); await sleep(4); }
+  await ev(H, () => window.__frontline.endMatch('time')); await sleep(60); await endScreen(A); const s = (await career(A))[3] - c0[3]; check('D11: a match you joined adds to Time played', s >= 6 && s < 10, s);
 };
 
 //--- end of checks
