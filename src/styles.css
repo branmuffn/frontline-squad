@@ -584,6 +584,8 @@ body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #m
 #toast .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin: 0; }
 #toast button { padding: 6px 12px; font-size: 13px; }
 #toast.hidden { display: none; }
+/* DR-E5: never over a match (it covered the ammo box and Aim on phones, and a locked mouse can't close it); it waits for the next menu */
+body:not(.in-menu) #toast { display: none; }
 
 @media (max-height: 800px) { .menu-col { gap: 6px; padding-top: 10px; padding-bottom: 8px; } }
 /* crosshair editor */

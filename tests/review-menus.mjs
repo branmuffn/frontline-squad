@@ -40,6 +40,13 @@ await ev(HELP);
   const r = await ev(() => { $('openSettings').click(); $('set_scopeToggle').click(); const on = F.input.aimToggle; $('resetSettings').click(); const r = [on, $('set_scopeToggle').checked, !!F.input.aimToggle]; $('settingsDone').click(); return r; });
   check('DR-E13 Reset switches "Right-click toggles aim" off in the game too', eq(r, [true, false, false]), r);
 }
+{ // DR-E5: the backup reminder waits in the menu, not over the match
+  await ev(() => { const p = F.G.profile; p.xp = 5000; p.backup = { last: 0, nag: 0 }; window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+  await page.waitForTimeout(4400);
+  const rule = (css.match(/([^{}]*#toast[^{}]*)\{\s*display: none;\s*\}/g) || []).map((x) => x.split('{')[0].trim());
+  const r = await ev((sel) => { const t = $('toast'), up = () => !!t && !sel.some((s) => t.matches(s)), o = [up()]; play(); o.push(up()); key('Escape', document.body); leave(); o.push(up()); t.querySelectorAll('button')[1].click(); o.push(up()); return o; }, rule);
+  check('DR-E5 the backup reminder shows in the menu, hides in the match and is back in the menu until closed', eq(r, [true, false, true, false]), [r, rule]);
+}
 //--next
 //--phone
 { // a phone, 915x412
