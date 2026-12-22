@@ -121,6 +121,13 @@ await T('DR-A11 a new Search & Destroy round starts clean, and a survivor keeps 
   return { ...o, cl, round: G.match.hook.netState()[0], sentries: st.sentries.length, mesh: count((q) => q === sen.mesh), claymores: F.claymores && F.claymores.length, smokes: F.smokes && F.smokes.length, grenades: F.grenades.length, ready: st.ready.join(), deaths: P.deaths, streak: P.streak, bots: [bot && bot.streak, dead && dead.streak], alive: G.units.every((u) => u.alive) };
 }, (r) => r.before.join() === '1,1' && r.round === 2 && !r.sentries && !r.mesh && r.claymores === 0 && r.smokes === 0 && r.grenades === 0 && r.ready === 'mortar' && r.streak === 4 && r.bots.join() === '2,0');
 
+// A12: Counter-UAV from the Sandbox weapon menu waited for F, and F threw it away
+await T('DR-A12 Counter-UAV from the Sandbox weapon menu jams at once', () => {
+  const F = window.__frontline, G = F.G; K.go({ mode: 'sandbox' }); for (const b of G.bots) b.brain.uavUntil = 999;
+  K.key('KeyB'); [...document.querySelectorAll('#armExtras button')].find((q) => /COUNTER/.test(q.textContent)).click(); F.input.freeLook = true; K.step(3);
+  return { state: G.state, ready: F.streakState.ready.join(), jammed: G.bots.length > 0 && G.bots.every((b) => b.brain.uavUntil === 0), banner: K.$('bannerTitle').textContent };
+}, (r) => r.state === 'playing' && r.ready === '' && r.jammed && r.banner === 'COUNTER-UAV');
+
 // ---- end solo
 await browser.close();
 
