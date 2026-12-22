@@ -36,6 +36,10 @@ await ev(HELP);
     c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); const dot = [c.isConnected, F.G.profile.settings.xh.dot]; $('xhX').click(); $('settingsDone').click(); return { v, dot }; });
   check('DR-E3 crosshair sliders and tick boxes stay in hand; value, number and code follow', eq(r, { v: [true, 10, '10', 10, true, 12, '12', 12, true, 15, '15', 15], dot: [true, false] }), r);
 }
+{ // DR-E13: Reset also resets the live switches
+  const r = await ev(() => { $('openSettings').click(); $('set_scopeToggle').click(); const on = F.input.aimToggle; $('resetSettings').click(); const r = [on, $('set_scopeToggle').checked, !!F.input.aimToggle]; $('settingsDone').click(); return r; });
+  check('DR-E13 Reset switches "Right-click toggles aim" off in the game too', eq(r, [true, false, false]), r);
+}
 //--next
 //--phone
 { // a phone, 915x412
@@ -45,6 +49,10 @@ await ev(HELP);
       s.touchGuide = 1; s.touchTipN = 3; s.sens = 2; $('openSettings').click(); q('#qualSel [data-v=max]').click(); $('resetSettings').click();
       const n = F.G.profile.settings; out.reset = g(); out.tips = [n.touchGuide, n.touchTipN]; out.sens = n.sens; q('#qualSel [data-v=battery]').click(); out.pick = g(); $('settingsDone').click(); return out; });
     check('DR-E4 phone: Reset gives the first-visit graphics, keeps seen tips, and the next choice will stick', eq(r.reset, r.first) && r.first[1] === 2 && eq(r.tips, [1, 3]) && r.sens === 1 && r.pick[0] === 'battery' && r.pick[3] === 2, r);
+  }
+  { // DR-E13
+    const r = await pev(() => { $('openSettings').click(); q('#touchSel [data-v=off]').click(); const off = F.input.touch; $('resetSettings').click(); const r = [off, F.G.profile.settings.touch, F.input.touch, document.body.classList.contains('touch')]; $('settingsDone').click(); return r; });
+    check('DR-E13 phone: Reset brings the touch controls back at once', eq(r, [false, 'auto', true, true]), r);
   }
   //--next phone
   check('no page errors (phone)', P.errors.length === 0, P.errors.slice(0, 3)); await P.browser.close();

@@ -544,7 +544,7 @@ export function initMenus(callbacks) {
   $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; try { navigator.clipboard.writeText(c); $('xhMsg').textContent = 'Copied ' + c; } catch (e) { $('xhMsg').textContent = c; } });
   $('xhApply').addEventListener('click', () => { const r = hud.readCrosshairCode($('xhCode').value); if (!r) { $('xhMsg').textContent = 'That isn’t a crosshair code (it looks like FX1-eaf2e4-9-2-10-7).'; return; }
     const s = G.profile.settings; s.crosshair = r.color; s.xh = r.xh; saveProfile(); cb.onSetting('crosshair'); $('xhCode').blur(); refreshSettings(); $('xhMsg').textContent = 'Crosshair applied.'; });
-  $('resetSettings').addEventListener('click', () => { resetSettings(); phoneGraphics(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality']) cb.onSetting(k); refreshSettings(); });
+  $('resetSettings').addEventListener('click', () => { resetSettings(); phoneGraphics(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality', 'scopeToggle', 'touch']) cb.onSetting(k); refreshSettings(); }); // DR-E13: the last two kept running
   $('resume').addEventListener('click', () => cb.onResume());
   $('freeLook').addEventListener('click', () => cb.onFreeLook());
   $('relock').addEventListener('click', () => { input.freeLook = false; cb.onResume(); });
