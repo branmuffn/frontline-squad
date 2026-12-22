@@ -160,6 +160,31 @@ T1.C7 = async () => {
   check('C7: the others keep theirs after a host change', b.gg === 3 && b.gun === 'mp5', b);
 };
 
+// C8: Infection. A reconnect is no cure; nobody infected any more: someone new is; no survivors left: the match ends.
+T1.C8 = async () => {
+  const sides = (o) => ev(H, (o) => { const F = window.__frontline, G = F.G; for (const u of G.units) { const t = o[u.isPlayer ? 'HOST' : u.name]; if (t && u.remote) F.net.session.toRemote(u, { t: 'mode', inf: 1 }); u.team = t; } }, o);
+  await room(H, { mode: 'infection' }, [[A, 'ANNA'], [B, 'BEN']]); await sides({ HOST: 0, ANNA: 1, BEN: 0 }); await run([H, A, B], 24);
+  await drop(H, A); await run([H, B], 60); await join(H, A, 'ANNA'); await run([H, A, B], 24);
+  const u = await unit(H, 'ANNA'), a = await ev(A, () => { const P = window.__frontline.G.player; return { team: P.team, guns: P.weapons.join(), fast: P.speedMul }; }), n = await ev(H, () => window.__frontline.G.units.filter((q) => q.team === 1).length);
+  check('C8: an infected player who reconnects is still infected', u.team === 1 && u.style === 'infected' && a.team === 1 && a.guns === 'knife' && a.fast === 1.25 && n === 1, { u, a, n });
+  await ev(A, () => window.__frontline.net.leave()); await sleep(60);
+  const s0 = await ev(H, () => { window.__step(60, 50); return window.__frontline.G.units.filter((q) => q.team === 1).length; }), s1 = await ev(H, () => { window.__step(160, 50); return window.__frontline.G.units.filter((q) => q.team === 1).length; });
+  check('C8: the only infected player left: someone else is infected, after a wait', s0 === 0 && s1 === 1, [s0, s1]);
+  await room(H, { mode: 'infection' }, [[A, 'ANNA'], [B, 'BEN']]); await sides({ HOST: 1, ANNA: 1, BEN: 0 }); await run([H, A, B], 12);
+  await ev(B, () => window.__frontline.net.leave()); await sleep(60); const e0 = await ev(H, () => { window.__step(60, 50); return window.__frontline.G.state; }), e1 = await ev(H, () => { for (let i = 0; i < 60; i++) window.__step(8, 50); return window.__frontline.G.state + ' ' + document.getElementById('endTitle').textContent; });
+  check('C8: the last survivor left: the infected win, after a wait', e0 === 'playing' && e1 === 'ended Victory', [e0, e1]);
+  // an infected joiner is as fast as an infected host, also after a respawn
+  await room(H, { mode: 'infection' }, [[A, 'ANNA']]); await sides({ HOST: 0, ANNA: 1 }); await run([H, A], 12);
+  await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'ANNA'); u.protectUntil = 0; F.damage(u, 999, null, { weapon: 'fall' }); }); await sleep(40); for (let i = 0; i < 5; i++) { for (const p of [H, A]) await ev(p, () => window.__step(16, 50)); await sleep(10); }
+  const f = await ev(A, () => { const P = window.__frontline.G.player; return { alive: P.alive, fast: P.speedMul, deaths: P.deaths }; });
+  check('C8: an infected joiner keeps the speed after a respawn', f.alive && f.deaths === 1 && f.fast === 1.25, f);
+  // a host change: ANNA (survivor) takes over, BEN (infected) comes back
+  await room(H, { mode: 'infection' }, [[A, 'ANNA'], [B, 'BEN']]); await sides({ HOST: 0, ANNA: 0, BEN: 1 }); await run([H, A, B], 24);
+  await ev(H, () => window.__frontline.net.leave()); await sleep(80); await ev(B, () => window.__frontline.net.leave()); await run([A], 40); await join(A, B, 'BEN'); await run([A, B], 24);
+  const h = await ev(A, () => { const G = window.__frontline.G; return { state: G.state, team: G.player.team, guns: G.player.weapons.join(), ben: (G.units.find((q) => q.name === 'BEN') || {}).team }; });
+  check('C8: a host change keeps who is infected', h.state === 'playing' && h.team === 0 && h.guns !== 'knife' && h.ben === 1, h);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

@@ -367,9 +367,10 @@ function lateJoin(r) {
   const cfg = S.liveCfg, mode = cfg.mode;
   if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); chat.add('', `${r.name} is spectating`, 'sys'); return; }
   const back = S.dropped[r.name];
-  if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = 0; else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
+  if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = back && back.team === 1 ? 1 : 0; /* DR-C8: a reconnect is no cure */ else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
   const [u] = makeRemoteUnits(mode, [r]);
   if (back) { u.kills = back.kills; u.deaths = back.deaths; u.gg = back.gg || 0; delete S.dropped[r.name]; }
+  if (mode === 'infection' && r.team === 1) restyleSoldier(u.soldier, 'infected', u.look.accent);
   spawnRemote(u, S.cb.pickSpawn(u), false);
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
   r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true });
@@ -670,12 +671,13 @@ function clientStart(m) {
   if (m.spec) { G.spectating = { i: 0, fp: false }; P.alive = false; P.x = 0; P.y = -50; P.z = 0; G.state = 'playing'; hud.notice(input.touch ? 'Spectating · tap: next player' : 'Spectating · click: next player · right-click: previous · V: their eyes / chase cam'); return; }
   G.spectating = null;
   if (!S.ready && !m.cfg.warmup) setReady(true); // DR-C17: playing counts as ready for the rematch, also after a late join or a host change (a warm-up doesn't)
-  spawnPlayer(m.sp.x, m.sp.y, m.sp.z, m.sp.yaw);
+  spawnPlayer(m.sp.x, m.sp.y, m.sp.z, m.sp.yaw); hookSpawned();
   if (m.late) { G.state = 'playing'; hud.notice('Joined a match in progress'); } // no deploy countdown when joining late
 }
+const hookSpawned = () => { const H = G.match.hook; if (H && H.onSpawn) H.onSpawn(G.player); }; // DR-C8: the mode's own spawn rules, as on the host (an infected joiner lost the speed at every respawn)
 function clientSpawn(m) {
   S.seq = m.seq;
-  spawnPlayer(m.x, m.y, m.z, m.yaw);
+  spawnPlayer(m.x, m.y, m.z, m.yaw); hookSpawned();
   if (G.state === 'dead') { G.state = 'playing'; hud.hideDeath(); }
 }
 function clientGive(m) {

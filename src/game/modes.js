@@ -5,7 +5,7 @@ import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
+import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES, INFECTION } from '../core/config.js';
 import { rand, pick, shuffle, chance } from '../core/util.js';
 import { supportHeight } from '../world/physics.js';
 import { kill } from '../entities/units.js';
@@ -84,6 +84,7 @@ const infection = {
   // patient zero: picked once the joiners' units exist, from everyone who plays (never a host who only watches)
   start(m, cfg) {
     if (G.mp && G.mp.live && G.mp.client) return;
+    if (cfg.hostTeam !== undefined) { if (cfg.hostTeam === 1) infect(G.player); return; } // DR-C8: a host change: everyone keeps their side as they come back (update() picks somebody if nobody is infected)
     const watch = !!(cfg.hostWatch && G.mp && G.mp.live && G.mp.host), first = pick(G.units.filter((u) => !(u.isPlayer && watch)));
     if (!first) return;
     if (first.remote) { first.team = 1; if (first.soldier) restyleSoldier(first.soldier, 'infected', first.look && first.look.accent); } // its start message carries team 1
@@ -102,6 +103,16 @@ const infection = {
       if (v.isPlayer) infNotice(); else { hud.notice(`${v.name} was infected`); play('radio'); }
     }
     if (!G.units.some((u) => u.team === 0)) return 'end';
+  },
+  // DR-C8: a side can also empty because people leave. No survivors: over. Nobody infected: someone new is.
+  update(dt) {
+    const m = G.match; let n = 0; for (const u of G.units) if (u.team === 1) n++;
+    m.oneSide = n && n < G.units.length ? 0 : (m.oneSide || 0) + dt;
+    if (m.oneSide < INFECTION.grace) return;
+    if (n) return 'end';
+    const u = G.units.length > 1 && pick(G.units.filter((q) => q.alive)); if (!u) return;
+    m.oneSide = 0; infect(u);
+    if (u.isPlayer) { giveWeapons(['knife']); infNotice(); } else { hud.notice(`${u.name} was infected`); play('radio'); }
   },
   score() {
     const s = G.units.filter((u) => u.team === 0).length;
