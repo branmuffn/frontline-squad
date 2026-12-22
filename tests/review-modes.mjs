@@ -42,6 +42,16 @@ await T('DR-A1 the respawn countdown runs at 2:00 of a match too', () => {
 }, (r) => { const run = (l) => l.every((t) => /^Respawn in \d/.test(t)) && new Set(l).size === 3, out = (l) => l.every((t) => t === 'No lives left');
   return run(r.ffa) && run(r.survival) && run(r.zombies) && out(r['survival last life']) && out(r['zombies last life']); });
 
+// A2: the HUD wrote the infinity sign over the round clock on every frame
+await T('DR-A2 Search & Destroy shows the round clock and the bomb countdown', () => {
+  const F = window.__frontline, G = F.G; K.go({ mode: 'snd', count: 4 });
+  const see = () => { const l = new Set(); for (let i = 0; i < 60; i++) { K.step(1); l.add(K.$('scT').textContent); } return [...l]; };
+  const o = { round: see() }, P = G.player; // plant: hold E on a site
+  let site = null; for (const u of G.bots) if (u.team === P.team) { const g = G.match.hook.botGoal(u); if (g) site = g; }
+  K.put(P, site); F.input.keys[G.profile.settings.keys.interact] = true; K.step(200); F.input.keys[G.profile.settings.keys.interact] = false;
+  o.planted = !!G.match.hook.netState()[4]; o.bomb = see(); K.go({ mode: 'ffa', limits: { ffa: { time: 0 } } }); o.noLimit = see(); return o;
+}, (r) => r.round.every((t) => +t > 80 && +t <= 100) && r.planted && r.bomb.every((t) => +t > 25 && +t <= 35) && r.noLimit.join() === '∞');
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));

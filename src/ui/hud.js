@@ -257,7 +257,7 @@ export function updateHud(dt) {
   const m = G.match, P = G.player; if (!m || !P) return;
   const rt = G.realTime;
   if (m.mode === 'zombies') { if (rt > (cache.svT || 0)) { cache.svT = rt + 0.4; scoreChanged(); } }
-  else if (m.mode !== 'survival') set('scT', 'text', m.timed ? fmtTime(m.time) : '∞');
+  else if (m.mode !== 'survival') { if (!(m.hook && m.hook.ownClock)) set('scT', 'text', m.timed ? fmtTime(m.time) : '∞'); } // DR-A2: Search & Destroy writes its own round clock (score().t)
   else { set('scB', 'text', String(m.remaining ?? 0)); if (m.waveState === 'intermission') set('scSub', 'html', waveBreakText(m, G.now)); else if (rt > (cache.svT || 0)) { cache.svT = rt + 0.5; scoreChanged(); } }
   if (m.mode !== 'survival' && m.mode !== 'zombies') { if (rt > (cache.scT2 || 0)) { cache.scT2 = rt + 0.4; scoreChanged(); } }
   // timers
