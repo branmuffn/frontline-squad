@@ -149,9 +149,18 @@ async function room(mode, sameTeam) {
 { // Search & Destroy, the joiner on the other side
   const { H, C, run, seen } = await room('snd', false), me = await ev(C, () => window.__frontline.G.player.team);
   const wipe = (team) => ev(H, (t) => { const F = window.__frontline; for (const u of F.G.units) if (u.team === t && u.alive) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); } }, team);
-  const l1 = await seen(); await wipe(1 - me); await run(500); const l2 = await seen();
+  const l1 = await seen(); await wipe(me); await run(500); const l2 = await seen();
   check('DR-A10 a joiner is told its own side at every round start', me === 1 && l1.join() === 'Round 1: Defend A and B' && l2.filter((t) => /^Round/.test(t)).join() === 'Round 2: Attack: plant at A or B', { me, l1, l2 });
+  const won = l2.filter((t) => /won/.test(t)); // the host's own words must stay on the host's screen
+  check('DR-A25 a joiner who lost the round is not told "Your team won the round"', won.length === 1 && /^TASK FORCE won the round/.test(won[0]), won);
   // ---- snd room
+  await H.close(); await C.close();
+}
+
+{
+  const { H, C, run, seen } = await room('zombies', true); await seen();
+  await ev(H, () => { const F = window.__frontline, P = F.G.player; P.protectUntil = 0; F.damage(P, 9999, null, { weapon: 'fall' }); }); await run(240); const l = await seen(), down = await ev(H, () => !!window.__frontline.G.player.downed);
+  check('DR-A25 when the host goes down, joiners read the host\'s name, not "You\'re down!"', down && l.some((t) => /^ALPHA is down/.test(t)) && !l.some((t) => /You.re down|YOU is/.test(t)), { down, l });
   await H.close(); await C.close();
 }
 

@@ -100,7 +100,7 @@ export const koth = {
   update(dt) {
     const m = G.match; if (!hill) return;
     if (isClient()) return;
-    if (G.now > hillMove) { placeHill(hillI + 1); hud.banner('The hill moved', 'Follow the beam', 'wave'); G.mp && G.mp.bcast && G.mp.bcast({ t: 'bn', a: 'The hill moved', b: 'Follow the beam' }); }
+    if (G.now > hillMove) { placeHill(hillI + 1); hud.banner('The hill moved', 'Follow the beam', 'wave'); } // 'wave' also sends it to joiners (DR-A25: it went twice)
     const [a, b] = presence(hill), lead = a > 0 && b === 0 ? 0 : b > 0 && a === 0 ? 1 : -1;
     if (hill.owner !== lead) { hill.owner = lead; tintZone(hill); }
     if (lead >= 0) { hillAcc += dt; if (hillAcc >= 1) { hillAcc -= 1; m.teamScores[lead]++; hud.scoreChanged(); } }
@@ -158,9 +158,9 @@ function showSitePrompt() { sdPrompt = sitePrompt(); if (sdPrompt) hud.prompt(sd
 function endRound(winner, why) {
   const m = G.match; if (sd.state === 'over') return;
   sd.state = 'over'; sd.next = G.now + SND.gap; m.teamScores[winner]++;
-  const msg = `${teamName(winner)} won the round`;
-  hud.banner(msg, why, mine(winner) ? 'streak' : 'wave'); play(mine(winner) ? 'streak' : 'deny', null, { important: true });
-  if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: `${TEAMS[winner].name} won the round`, b: why });
+  const msg = `${teamName(winner)} won the round`; // DR-A25: not shared, "Your team" is only true on this side
+  hud.banner(msg, why); play(mine(winner) ? 'streak' : 'deny', null, { important: true });
+  if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: `${TEAMS[winner].name} won the round`, b: why, s: 'wave' });
   hud.scoreChanged();
 }
 export const snd = {
@@ -197,7 +197,7 @@ export const snd = {
         u.plantT = on ? (u.plantT || 0) + dt : 0;
         if (u.plantT >= SND.plant) {
           bomb = { x: u.x, y: u.y, z: u.z, at: G.now + SND.fuse, def: 0, planter: u, site: s.name }; bomb.mesh = bombMesh(bomb); u.plantT = 0;
-          hud.banner('Bomb planted', `Site ${s.name} · ${SND.fuse} s`, 'wave'); play('radio', null, { important: true }); if (G.mp && G.mp.bcast) G.mp.bcast({ t: 'bn', a: 'Bomb planted', b: `Site ${s.name}` });
+          hud.banner('Bomb planted', `Site ${s.name} · ${SND.fuse} s`, 'wave'); play('radio', null, { important: true });
           break;
         }
       }
