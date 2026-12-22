@@ -5,7 +5,7 @@ import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIE
 import { $, esc, clamp } from '../core/util.js';
 import { saveProfile, resetSettings, KEY_LABELS, DEFAULT_KEYS, exportProfile, importProfile, applyQuality, detectQuality } from '../core/storage.js';
 import { input } from '../core/input.js';
-import { touchCapable } from '../core/touch.js';
+import { touchCapable, phoneGraphics } from '../core/touch.js';
 import { MAP_LIST } from '../world/maps/index.js';
 import { rankProgress, rankFor } from '../game/progression.js';
 import { badgeSVG } from './badges.js';
@@ -544,7 +544,7 @@ export function initMenus(callbacks) {
   $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; try { navigator.clipboard.writeText(c); $('xhMsg').textContent = 'Copied ' + c; } catch (e) { $('xhMsg').textContent = c; } });
   $('xhApply').addEventListener('click', () => { const r = hud.readCrosshairCode($('xhCode').value); if (!r) { $('xhMsg').textContent = 'That isn’t a crosshair code (it looks like FX1-eaf2e4-9-2-10-7).'; return; }
     const s = G.profile.settings; s.crosshair = r.color; s.xh = r.xh; saveProfile(); cb.onSetting('crosshair'); $('xhCode').blur(); refreshSettings(); $('xhMsg').textContent = 'Crosshair applied.'; });
-  $('resetSettings').addEventListener('click', () => { resetSettings(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality']) cb.onSetting(k); refreshSettings(); });
+  $('resetSettings').addEventListener('click', () => { resetSettings(); phoneGraphics(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality']) cb.onSetting(k); refreshSettings(); });
   $('resume').addEventListener('click', () => cb.onResume());
   $('freeLook').addEventListener('click', () => cb.onFreeLook());
   $('relock').addEventListener('click', () => { input.freeLook = false; cb.onResume(); });

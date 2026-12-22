@@ -133,6 +133,7 @@ export function saveProfile() {
 }
 
 export function resetSettings() {
-  G.profile.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); G.profile.settings.qv = 1;
+  const { touchGuide, touchTipN } = G.profile.settings; // DR-E4: tips already seen aren't settings
+  G.profile.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), qv: 1, touchGuide, touchTipN };
   saveProfile();
 }

@@ -4,7 +4,7 @@
 // Buttons press the player's bound keys and the mouse handlers, so every action goes through the same code as the
 // keyboard (main.js onKeyDown / onKeyUp). Multiplayer sends state, not inputs, so touch and desktop players mix freely.
 import { G, isLive } from './state.js';
-import { saveProfile } from './storage.js';
+import { saveProfile, applyQuality, detectQuality } from './storage.js';
 import { hideQuick } from '../ui/chat.js';
 import { input, binding } from './input.js';
 import { WEAPONS, AUTO_FIRE } from './config.js';
@@ -53,6 +53,14 @@ export function wantTouch(s = G.profile.settings) {
   if (s.touch === 'on') return true;
   if (s.touch === 'off') return false;
   return touchCapable() && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+
+// Phones and tablets, once: Balanced graphics at 2x sharpness (auto resolution steps down if the frame rate drops).
+// v1 used Battery saver, which Brian found too blurry on a Pixel 7 (2026-11-14); v2 replaces it. Changeable in Settings.
+// Runs at the start and (DR-E4) right after "Reset to defaults", so a reset lands on the phone's own defaults.
+export function phoneGraphics(s = G.profile.settings) {
+  if ((s.touchV || 0) >= 2 || !wantTouch(s)) return;
+  applyQuality(s, 'balanced'); s.pixelMax = 2; s.quality = detectQuality(s); s.touchV = 2; saveProfile();
 }
 
 function keyDown(action) { const c = binding(action); if (!c) return; input.keys[c] = true; input.h.onKeyDown(c, FAKE); }

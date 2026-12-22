@@ -37,6 +37,18 @@ await ev(HELP);
   check('DR-E3 crosshair sliders and tick boxes stay in hand; value, number and code follow', eq(r, { v: [true, 10, '10', 10, true, 12, '12', 12, true, 15, '15', 15], dot: [true, false] }), r);
 }
 //--next
+//--phone
+{ // a phone, 915x412
+  const P = await open({ stub: true, w: 915, h: 412, touch: true }), pev = (f, a) => P.page.evaluate(f, a); await pev(HELP);
+  { // DR-E4: Reset to defaults on a phone
+    const r = await pev(() => { const g = () => { const s = F.G.profile.settings; return [s.quality, s.pixelMax, s.renderScale, s.touchV]; }, s = F.G.profile.settings, out = { first: g() };
+      s.touchGuide = 1; s.touchTipN = 3; s.sens = 2; $('openSettings').click(); q('#qualSel [data-v=max]').click(); $('resetSettings').click();
+      const n = F.G.profile.settings; out.reset = g(); out.tips = [n.touchGuide, n.touchTipN]; out.sens = n.sens; q('#qualSel [data-v=battery]').click(); out.pick = g(); $('settingsDone').click(); return out; });
+    check('DR-E4 phone: Reset gives the first-visit graphics, keeps seen tips, and the next choice will stick', eq(r.reset, r.first) && r.first[1] === 2 && eq(r.tips, [1, 3]) && r.sens === 1 && r.pick[0] === 'battery' && r.pick[3] === 2, r);
+  }
+  //--next phone
+  check('no page errors (phone)', P.errors.length === 0, P.errors.slice(0, 3)); await P.browser.close();
+}
 check('no page errors', errors.length === 0, errors.slice(0, 3));
 await browser.close();
 console.log(bad.length ? 'FAILED: ' + bad.join('; ') : 'ALL OK review-menus'); process.exitCode = bad.length ? 1 : 0;
