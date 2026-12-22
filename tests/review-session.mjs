@@ -313,6 +313,16 @@ T3.C26 = async () => {
   await ev(A, () => window.__frontline.net.leave()); await sleep(80); const e = await endScreen(H), c1 = await career(H); check('C26: a warm-up never counts', String(c0) === String(c1) && e.title === 'Warm-up over', { c0, c1, e });
 };
 
+// C13: co-op range: the host opens the gun rack (B). Everyone else's range goes on; picking and closing work as before.
+T3.C13 = async () => {
+  const key = (p, c) => ev(p, (c) => document.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true, cancelable: true })), c), vis = (p) => ev(p, () => !document.getElementById('armory').classList.contains('hidden'));
+  await room(H, { mode: 'range' }, [[A, 'ANNA']]); const x = () => ev(A, () => [...window.__frontline.net.session.proxies.values()].filter((q) => / mover/.test(q.name)).map((q) => q.x.toFixed(2)).join());
+  await key(H, 'KeyB'); await run([H, A], 80); const open = await vis(H), x0 = await x(); await run([H, A], 80); const x1 = await x();
+  check('C13: the range goes on while the host picks guns', open && x0 !== '' && x0 !== x1, { open, x0, x1 });
+  await key(H, 'KeyB'); await run([H, A], 8); const s = await ev(H, () => ({ open: !document.getElementById('armory').classList.contains('hidden'), state: window.__frontline.G.state, paused: !!window.__frontline.G.netPaused }));
+  check('C13: closing the rack puts the host back in the game', !s.open && s.state === 'playing' && !s.paused, s);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

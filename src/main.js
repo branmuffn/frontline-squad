@@ -126,7 +126,7 @@ function applySetting(k) {
 function deploy(cfg) {
   if (!(G.mp && G.mp.live && G.mp.client)) G.spectating = null;
   if (cfg.mode === 'range') cfg = { ...cfg, map: 'range', count: 0 }; // the range is its own map
-  lastCfg = cfg; G.netPaused = false; clearPings(); stopEditor();
+  lastCfg = cfg; G.netPaused = false; armoryOpen = false; clearPings(); stopEditor();
   initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music);
   setScene(null); stinger('start'); // no music in a match, just the cue
   const veh = G.profile.lobby.vehicles; if (G.mp) G.profile.lobby.vehicles = !!cfg.vehicles; // multiplayer: the host's lobby setting
@@ -143,7 +143,8 @@ function deploy(cfg) {
 let armoryOpen = false;
 function openArmory() {
   if (G.state !== 'playing' || !G.player.alive) return;
-  armoryOpen = true; G.pausedFrom = G.state; G.state = 'paused';
+  armoryOpen = true; G.pausedFrom = G.state;
+  if (G.mp && G.mp.live) G.netPaused = true; else G.state = 'paused'; // DR-C13: in multiplayer the match goes on behind the rack, as behind the pause menu
   clearInput(); toggleBoard(false);
   showArmory(); exitLock();
 }
