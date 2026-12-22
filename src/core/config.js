@@ -465,7 +465,7 @@ export const STREAKS = [
     how: 'Press {streak} to set a turret down just in front of you. It shoots any enemy it can see for 35 seconds.' },
   { kills: 4, id: 'cuav', name: 'COUNTER-UAV', desc: 'Jams enemy radar', duration: 25, auto: true,
     how: 'Starts on its own. For 25 seconds enemy players only see static on their radar.' },
-  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press E: a random reward (refill, armour, or another killstreak).' },
+  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press {use}: a random reward (ammo and health, or another killstreak).' },
   { kills: 9, id: 'chopper', name: 'ATTACK CHOPPER', desc: 'Gunship helicopter circles and hunts', duration: 40, how: 'Press {streak}. A helicopter circles the map for 40 seconds and shoots enemies it sees. It can be shot down.' },
   { kills: 11, id: 'air', name: 'AIRSTRIKE', desc: 'Bombs in a line where you look', how: 'Look along the line you want hit and press {streak}. Jets drop six bombs along it.' },
   { kills: 15, id: 'gunship', name: 'GUNSHIP', desc: 'Heavy cannon from above', duration: 30, how: 'Press {streak}. For 30 seconds a gunship fires heavy rounds at enemies out in the open.' },

@@ -235,6 +235,12 @@ await T('DR-A23 vests change a survivor\'s speed in Infection, the infected stay
   lo.vest = keep; return o;
 }, (r) => r.light === 1.07 && r.standard === 1 && r.heavy === 0.93 && r.infected === '1,true,1.25');
 
+// A24: the care package help promised armour (there is none) and always said E
+await T('DR-A24 care package help names your Use key and no armour', () => {
+  const F = window.__frontline, k = F.G.profile.settings.keys, o = [], text = () => { K.$('openStreaks').click(); const t = [...document.querySelectorAll('#streakCards p')].map((p) => p.textContent).find((s) => /crate/i.test(s)); K.$('streaksDone').click(); return t; };
+  if (F.G.state !== 'menu') K.quit(); F.ui.showScreen('menu'); k.interact = 'KeyP'; o.push(text()); F.input.touch = true; o.push(text()); F.input.touch = false; k.interact = 'KeyE'; o.push(text()); return o;
+}, (r) => /press P:/.test(r[0]) && /tap Use:/.test(r[1]) && /tap Streak/.test(r[1]) && /press E:/.test(r[2]) && !r.some((t) => /armou?r|[{}]/.test(t)));
+
 // ---- end solo
 await browser.close();
 

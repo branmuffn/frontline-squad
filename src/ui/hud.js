@@ -32,7 +32,7 @@ const TOUCH_NAMES = { interact: 'Use', streak: 'Streak', grenade: 'Grenade', rel
 export const keyName = (action) => input.touch ? (TOUCH_NAMES[action] || '') : codeName(binding(action));
 export const pressWord = () => (input.touch ? 'Tap' : 'Press');
 // Killstreak "how to" text: "press {streak}" becomes "press F" on computers, "tap Streak" on phones.
-export const howText = (t) => input.touch ? t.replace(/\b([Pp])ress \{streak\}/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' Streak').replace(/\bpress E\b/g, 'tap Use') : t.replace('{streak}', keyName('streak'));
+export const howText = (t) => input.touch ? t.replace(/\b([Pp])ress \{streak\}/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' Streak').replace(/\bpress \{use\}/g, 'tap Use') : t.replace('{streak}', keyName('streak')).replace('{use}', keyName('interact')); // {use}: DR-A24, it always said E
 // Menu texts written for keyboards: phones drop the key hints (computers see the text unchanged).
 export const phoneText = (t) => input.touch ? t.replace(/ Press B for the weapon menu\./g, ' Tap Weapons (top right) for the weapon menu.').replace(/ \(B\)/g, ' (Weapons button)').replace(/ \((key 4|V)\)/g, '') : t;
 
