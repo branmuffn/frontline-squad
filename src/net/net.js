@@ -4,7 +4,7 @@
 // drops, deaths and respawns are decided by the host.
 import { G } from '../core/state.js';
 import { input } from '../core/input.js';
-import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook } from '../core/config.js';
+import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook, NET_LIMITS } from '../core/config.js';
 import { makeUnit, isEnemy, noise, damage, nameOf, setName } from '../entities/units.js';
 import { swipe, restyleSoldier, makeSoldier, setSoldierGun, startDeath, disposeSoldier, animateSoldier, setFlash } from '../entities/soldier.js';
 import { spawnPlayer, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
@@ -103,7 +103,7 @@ export async function hostAccept(reply) {
 }
 function addLink(L) {
   if (!S.host || S.remotes.length >= maxPlayers() - 1) { L.send({ t: 'full', why: 'Room is full.' }); setTimeout(() => L.close(), 500); return; }
-  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {} };
+  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {}, at: Date.now() };
   if (L.pc) setTimeout(() => routeOf(L.pc).then((k) => { r.route = k; refreshUi(); bcast({ t: 'lobby', p: players(), cfg: S.cfg }); }), 1500);
   S.remotes.push(r);
   L.onmsg = (m) => hostMsg(r, m);
@@ -153,6 +153,7 @@ function watchdog() {
   if (S.host) {
     for (const r of S.remotes.slice()) {
       if (awake && t - r.link.heard > SILENT()) { dropRemote(r, 'lost'); r.link.close(); continue; }
+      if (awake && !r.hello && t - r.at > NET_LIMITS.helloSecs * 1000) { dropRemote(r, 'left'); r.link.close(); continue; } // DR-D7: never said who it is: free the seat
       if (S.live && r.hello && r.ack && r.unit && !r.go && t - (r.startT || t) > 4000 && (r.resends || 0) < 4) { r.resends = (r.resends || 0) + 1; r.startT = t; resendStart(r); }
     }
   } else if (S.client && S.link) {
@@ -512,6 +513,7 @@ S.send = (o) => { if (S.link) S.link.send(o); };
 function hostMsg(r, m) {
   const u = r.unit;
   if (m.t !== 'st' && m.t !== 'sh') heard(r.line, now()); // DR-D6: the ordered channel (positions and tracers go another way)
+  if (!r.hello && !['hello', 'pi', 'po', 'bye'].includes(m.t)) return; // DR-D7: hello is the first thing the game sends; until then nobody in the room can see (or kick) this one
   switch (m.t) {
     case 'hello':
       if (r.hello) return; // DR-D4: once per connection (a rejoin is a new one); each repeat used to add another soldier

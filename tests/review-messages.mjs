@@ -6,6 +6,7 @@
 //  - DR-D4: a repeated hello never adds a second soldier
 //  - DR-D5: text as a position is ignored
 //  - DR-D6: hits come no faster than the gun can fire, with room for 3 s of them arriving at once after a lag spike
+//  - DR-D7: a connection that never says hello can't chat or vote, and doesn't keep its seat
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -206,6 +207,27 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
     check('DR-D4: hello five more times: no extra soldiers, the player keeps their own', b === a && same, { a, b, same });
   }
   await close();
+}
+
+// ---- DR-D7: a connection that never says hello ----
+{
+  const { H, C, close } = await room({ mode: 'tdm', map: 'yard' }, ['BRAVO'], true);
+  const Z = await mk(), invite = await ev(H, () => window.__frontline.net.hostInvite());
+  await ev(Z, () => { const js = JSON.stringify; JSON.stringify = function (o, ...a) { return o && o.t === 'hello' ? '{"t":"x"}' : js.call(JSON, o, ...a); }; }); // its hello never goes out
+  const reply = await ev(Z, (c) => window.__frontline.net.joinManual('ZED', c), invite); await ev(H, (r) => window.__frontline.net.hostAccept(r), reply);
+  for (let i = 0; i < 60 && !(await ev(Z, () => !!window.__frontline.net.session.link)); i++) await sleep(50);
+  const links = () => ev(H, () => window.__frontline.net.session.remotes.map((r) => r.hello)), log = (p) => ev(p, () => document.getElementById('mpChatLog').textContent);
+  await fromJoiner(Z, { t: 'chat', m: 'not in the list' }); await ev(H, () => window.__step(60)); await fromJoiner(Z, { t: 'chat', m: '/votekick BRAVO' });
+  const l = [await log(H), await log(C)];
+  check('DR-D7: no chat and no votes from a connection that never said hello', (await links()).join() === 'true,false' && !l.some((t) => /not in the list|vote/.test(t)), l);
+  await fromJoiner(C, { t: 'chat', m: 'hi from bravo' });
+  check('DR-D7: a player who joined normally chats as before', /BRAVO hi from bravo/.test(await log(H)));
+  // the host's one-second check gives the seat back; here the clock on that link is put 30 s back instead of waiting
+  await ev(H, () => { for (const r of window.__frontline.net.session.remotes) if (r.at) r.at -= 30000; }); await sleep(2300);
+  const early = await links(); // ... but not while the host has only just come (back) to the page
+  await ev(H, () => { const o = Date.now; Date.now = () => o() + 20000; for (const r of window.__frontline.net.session.remotes) r.link.heard = Date.now(); }); await sleep(2300);
+  check('DR-D7: its seat is free again after a while, the others stay', (await links()).join() === 'true', { early, now: await links() });
+  await Z.close(); await close();
 }
 
 await browser.close();
