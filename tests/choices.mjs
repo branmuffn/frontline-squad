@@ -118,9 +118,9 @@ await T('11A 19A Match rules and the lobby say what a match with no limits and a
   K.$('matchOpts').classList.add('hidden'); Object.assign(L, JSON.parse(keep));
   window.__NET_OPTS = { nobroker: true }; F.openMp(); K.$('mpHost').click(); const set = (id, v) => { K.$(id).value = v; K.$(id).dispatchEvent(new Event('change', { bubbles: true })); }, lob = () => (K.$('mpRuleNote').classList.contains('hidden') ? '' : K.$('mpRuleNote').textContent);
   set('mpMode', 'zombies'); o.lobby = [lob()]; set('mpMode', 'snd'); o.lobby.push(lob()); set('mpMode', 'tdm'); o.lobby.push(lob()); set('mpScore', '0'); set('mpTime', '0'); o.lobby.push(lob()); K.$('mpBack').click(); K.$('mpBack').click(); return o;
-}, (r) => { const no = 'With no limits the match only ends when you quit, and quitting gives no XP.', w = 'f the host leaves, the new host starts again from ';
-  return ['ffa', 'tdm'].every((m) => JSON.stringify(r[m]) === JSON.stringify(['', '', no, ''])) && r.gungame[0] + r.infection[0] + r.sandbox[0] === '' && r.snd[0] === 'Multiplayer: i' + w + 'round 1. The score stays.'
-    && r.survival[0] === 'Multiplayer: i' + w + 'wave 1.' && r.zombies[0] === r.survival[0] && JSON.stringify(r.lobby) === JSON.stringify(['I' + w + 'wave 1.', 'I' + w + 'round 1. The score stays.', '', no]); });
+}, (r) => { const no = 'No limits: it ends only when you quit, with no XP.', w = 'f the host leaves, the new host restarts at wave 1.', s = 'f the host leaves: round 1 again, the score stays.';
+  return ['ffa', 'tdm'].every((m) => JSON.stringify(r[m]) === JSON.stringify(['', '', no, ''])) && r.gungame[0] + r.infection[0] + r.sandbox[0] === '' && r.snd[0] === 'Multiplayer: i' + s
+    && r.survival[0] === 'Multiplayer: i' + w && r.zombies[0] === r.survival[0] && JSON.stringify(r.lobby) === JSON.stringify(['I' + w, 'I' + s, '', no]); });
 
 // ---- more
 

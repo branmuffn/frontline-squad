@@ -943,7 +943,7 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 .mpp-chips button:disabled, .mpp-maps button:disabled { cursor: default; }
 .mpp-chips button:disabled:not(.sel), .mpp-maps button:disabled:not(.sel) { opacity: 0.55; }
 .mpp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
-#mppRules { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; } #mppRules .mp-botrules { grid-column: 1 / -1; }
+#mppRules { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; } #mppRules .mp-botrules { grid-column: 1 / -1; position: relative; } #mppRules .mp-botrules #mpRuleNote { position: absolute; top: 0; right: 0; white-space: nowrap; }
 .mpp-fields select { width: 100%; min-width: 0; }
 #mppPlayers .mp-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; } #mppPlayers .mp-players li { margin: 0; }
 #mppPlayers .mp-manual { margin-top: 8px; }

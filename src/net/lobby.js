@@ -62,7 +62,7 @@ function fillSettings(cfg) {
     $(id).innerHTML = LM[k].map((v) => opt(v, k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No limit' : String(v)) : (v === 0 ? 'No limit' : v + ' min'), v === +cur[k])).join('');
   }
   $('mpScoreLabel').textContent = scoreLimitLabel(cfg.mode);
-  const note = ruleNote(cfg.mode, { score: +cur.score, time: +cur.time }); $('mpRuleNote').textContent = note; $('mpRuleNote').classList.toggle('hidden', !note);
+  const note = ruleNote(cfg.mode, { score: +cur.score, time: +cur.time }); $('mpRuleNote').textContent = note; $('mpRuleNote').classList.toggle('hidden', !note); placeNote();
   $('mpPick').value = cfg.pickups === false ? '0' : '1'; $('mpBig').value = cfg.big ? '1' : '0'; $('mpPower').value = cfg.power === false ? '0' : '1'; $('mpPower').disabled = !host; $('mpBig').disabled = !host;
   $('mpBotRules').innerHTML = BOT_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${cfg.bots && cfg.bots[k] === false ? '' : 'on'}" aria-pressed="${!(cfg.bots && cfg.bots[k] === false)}"${host ? '' : ' disabled'}>${label}</button>`).join('');
   $('mpTeamRow').classList.toggle('hidden', !['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode)); // Brian 2026-11-19: Versus / Co-op in every team mode
@@ -119,7 +119,13 @@ function phoneLayout() {
     if (first) box.prepend(node); else box.append(node);
     return [node, mark];
   });
-  tilesKey = ''; placeManual(); refreshPhone();
+  tilesKey = ''; placeManual(); placeNote(); refreshPhone();
+}
+// phones: the rule line shares the line of the words "Bots may", so it takes no height (its own row where bots have no rules)
+function placeNote() {
+  if (!phoneMoved) return;
+  const bots = $('mp').querySelector('.mp-botrules'), dest = bots.classList.contains('hidden') ? $('mppRules') : bots;
+  if ($('mpRuleNote').parentNode !== dest) dest.append($('mpRuleNote'));
 }
 // the copy-paste codes: under Players in a room on a phone; where they were otherwise (the first screen needs them)
 function placeManual() { // phones: the copy-paste codes sit in the Join a room card (Brian's K11-C) or, in a room, on Players
