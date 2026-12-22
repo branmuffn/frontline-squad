@@ -251,6 +251,20 @@ T1.C15 = async () => {
   check('C15: a watcher left alone is told the host closed the room', a.scr === 'mp' && !a.reconnecting && /host closed the room/i.test(a.status) && !/undefined/.test(a.banner), a);
 };
 
+// C22: flag captures and captured zones are told to joiners, once, not only to the host.
+const listen = (p) => ev(p, () => { window.__seen = []; window.__last = {}; for (const id of ['banner', 'notice']) window.__last[id] = document.getElementById(id).textContent.trim(); });
+const hear = async (ps, n) => { for (let i = 0; i < n; i += 4) { for (const p of ps) await ev(p, () => { window.__step(4, 33); for (const id of ['banner', 'notice']) { const t = document.getElementById(id).textContent.trim(); if (t && t !== window.__last[id]) { window.__last[id] = t; window.__seen.push(t); } } }); await sleep(4); } return Promise.all(ps.map((p) => ev(p, () => window.__seen))); };
+T3.C22 = async () => {
+  await room(H, { mode: 'ctf' }, [[A, 'ANNA'], [B, 'BEN']]); for (const p of pages) await listen(p); // ANNA is on team 1, BEN on the host's
+  const f = await ev(H, () => { const G = window.__frontline.G, f = G.match.hook.netState().map((q) => ({ x: q[2], y: q[3], z: q[4] })); Object.assign(G.player, f[1]); return f; }); await hear(pages, 16);
+  await ev(H, (q) => Object.assign(window.__frontline.G.player, q), f[0]); const s = await hear(pages, 60), n = s.map((l) => l.filter((t) => /captured/.test(t)));
+  check('C22: a flag capture is told to everyone, from their side', n.every((l) => l.length === 1) && /^Flag captured/.test(n[0]) && /^Enemy captured/.test(n[1]) && /^Flag captured/.test(n[2]), n);
+  await room(H, { mode: 'dom' }, [[A, 'ANNA']]); for (const p of [H, A]) await listen(p);
+  const stand = () => ev(H, () => { const F = window.__frontline; Object.assign(F.G.player, F.zones(3)[0]); }); await stand(); let z = []; for (let i = 0; i < 6; i++) { await stand(); z = await hear([H, A], 40); }
+  check('C22: a captured zone is told to everyone', z.every((l) => l.filter((t) => /captured A/.test(t)).length === 1) && /Your team/.test(z[0]) && !/Your team/.test(z[1]), z);
+  await join(H, B, 'BEN'); await listen(B); const [b] = (await hear([B, H], 20)); check('C22: a late joiner is not told what was captured before', !b.some((t) => /captured/.test(t)), b);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

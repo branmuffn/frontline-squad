@@ -45,6 +45,7 @@ function makeZone(p, name, r) {
   const lab = letter(name, '#ffffff'); lab.position.y = 3.2; g.add(lab);
   G.scene.add(g); return { ...p, name, r, g, ring, beam, lab, owner: -1, prog: 0 };
 }
+const tellZone = (z) => { hud.notice(`${teamName(z.owner)} captured ${z.name}`); play(mine(z.owner) ? 'streak' : 'deny', null, { important: true }); };
 function tintZone(z) { const c = new THREE.Color(z.owner < 0 ? 0xdedede : TEAMS[z.owner].hex); z.ring.material.color.copy(c); z.beam.material.color.copy(c); }
 function disposeZones(list) { for (const z of list) disposeObject(z.g); list.length = 0; }
 const inZone = (u, z) => u.alive && Math.hypot(u.x - z.x, u.z - z.z) < z.r && Math.abs(u.y - z.y) < 2.5;
@@ -73,7 +74,7 @@ export const dom = {
       z.prog = Math.max(-1, Math.min(1, z.prog + dir * dt * 0.22 * Math.min(3, a + b)));
       if (Math.abs(z.prog) >= 1 && z.owner !== lead) z.owner = lead;
       else if (z.owner >= 0 && z.owner !== lead && Math.abs(z.prog) < 0.5) z.owner = -1; // neutralised
-      if (z.owner !== was) { tintZone(z); if (z.owner >= 0) { hud.notice(`${teamName(z.owner)} captured ${z.name}`); play(mine(z.owner) ? 'streak' : 'deny', null, { important: true }); } }
+      if (z.owner !== was) { tintZone(z); if (z.owner >= 0) tellZone(z); }
     }
     domAcc += dt;
     if (domAcc >= 2) { domAcc -= 2; for (const z of dz) if (z.owner >= 0) m.teamScores[z.owner]++; hud.scoreChanged(); }
@@ -85,7 +86,7 @@ export const dom = {
     return z ? { x: z.x + Math.sin(u.id) * 1.5, y: z.y, z: z.z + Math.cos(u.id) * 1.5 } : null;
   },
   netState() { return dz.map((z) => [z.owner, Math.round(z.prog * 100)]); },
-  netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); } z.prog = p / 100; }); },
+  netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); if (o >= 0 && dz.known) tellZone(z); } z.prog = p / 100; }); dz.known = true; }, // DR-C22: joiners hear it too (not what was already captured when they came in)
   score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${limitText(m.scoreLimit)} · ` + dz.map((z) => `${z.name} ${z.owner < 0 ? '–' : mine(z.owner) ? 'ours' : 'theirs'}`).join(' · ') }; },
   radar(ctx) { radarZones(ctx, dz); },
   result: teamResult('points'),

@@ -149,6 +149,7 @@ function makeFlag(team, base) {
 }
 function flagHome(f) { f.state = 'home'; f.carrier = null; f.x = f.base.x; f.y = f.base.y; f.z = f.base.z; }
 const ctfName = (t) => (t === G.player.team ? 'Your' : 'Enemy');
+const tellCapture = (t, ts) => { hud.banner(t === G.player.team ? 'Flag captured' : 'Enemy captured', `${TEAMS[0].name} ${ts[0]} : ${ts[1]} ${TEAMS[1].name}`); play(t === G.player.team ? 'streak' : 'deny', null, { important: true }); };
 const ctf = {
   setup() { disposeFlags(); flags = [0, 1].map((t) => makeFlag(t, flagBase(t))); },
   cleanup: disposeFlags,
@@ -159,7 +160,8 @@ const ctf = {
     }
   },
   netState() { return flags.map((f) => [f.state === 'home' ? 0 : f.state === 'carried' ? 1 : 2, f.carrier ? f.carrier.id : 0, Math.round(f.x * 50) / 50, Math.round(f.y * 50) / 50, Math.round(f.z * 50) / 50]); },
-  netApply(s, find) { s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has the ${ctfName(f.team).toLowerCase()} flag`); }); },
+  netApply(s, find, ts) { const old = G.match.teamScores; s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has the ${ctfName(f.team).toLowerCase()} flag`);
+    if (was === 'carried' && f.state === 'home' && ts && ts[1 - i] > old[1 - i]) tellCapture(1 - i, ts); }); }, // DR-C22: joiners hear about captures too
   update() {
     const m = G.match;
     if (G.mp && G.mp.live && G.mp.client) { for (const f of flags) { if (f.state === 'carried' && f.carrier) { f.x = f.carrier.x; f.y = f.carrier.y + 0.6; f.z = f.carrier.z; } f.mesh.position.set(f.x, f.y, f.z); f.cloth.rotation.y = Math.sin(G.realTime * 3 + f.team) * 0.25; } return; }
@@ -180,8 +182,7 @@ const ctf = {
       if (c && own.state === 'home' && Math.hypot(c.x - own.base.x, c.z - own.base.z) < 1.6 && Math.abs(c.y - own.base.y) < 1.6) {
         m.teamScores[c.team]++; flagHome(f);
         m.finalEvent = { killer: c, victim: c, at: G.now, weapon: 'flag', label: 'Winning capture' };
-        hud.banner(c.team === G.player.team ? 'Flag captured' : 'Enemy captured', `${TEAMS[0].name} ${m.teamScores[0]} : ${m.teamScores[1]} ${TEAMS[1].name}`);
-        play(c.team === G.player.team ? 'streak' : 'deny', null, { important: true });
+        tellCapture(c.team, m.teamScores);
         if (c.isPlayer) c.capt = (c.capt || 0) + 1;
         hud.scoreChanged();
         if (m.teamScores[c.team] >= m.scoreLimit) return 'end';

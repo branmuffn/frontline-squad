@@ -895,7 +895,7 @@ function onSnap(m) {
 }
 function applyMatch(f) {
   const m = G.match; if (!m || !f) return;
-  if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)));
+  if (f.ms && m.hook && m.hook.netApply) m.hook.netApply(f.ms, (id) => (id === S.uid ? G.player : S.proxies.get(id)), f.ts); // f.ts: the new team scores (m.teamScores still has the old ones)
   m.time = f.time; m.teamScores = f.ts; m.points = f.pts; m.wave = f.wave; m.round = f.round; m.remaining = f.rem; m.lives = f.lives;
   m.waveState = f.ws; if (Number.isFinite(f.nwa)) m.nextWaveAt = f.nwa; m.roundState = f.rs; m.insta = f.insta; m.doubleUntil = f.dbl; m.killsTotal = f.kt;
   const key = JSON.stringify([f.ts, f.pts, f.wave, f.round, f.rem, f.lives, f.insta > G.now, f.dbl > G.now]);
