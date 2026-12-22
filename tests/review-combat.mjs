@@ -61,6 +61,14 @@ await page.evaluate(() => {
   check('B3 throwing a grenade ends yours', r.meAfterThrow === 0, r.meAfterThrow);
 }
 
+{ // B7: the knife needs a clear line
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}, P = go({ count: 1 }), b = G.bots[0], c = clear(5); b.dummy = true; tap('Digit3'); __step(60);
+    const stab = (gap = 1.4) => { b.health = 100; put(P, c.x, 0, c.z); put(b, c.x, 0, c.z - gap, Math.PI); __step(1); F.input.h.onMouseDown(0); __step(15); const hit = b.health < 100; __step(60); return hit; };
+    out.open = stab(); wall(c.x - 3, c.x + 3, 0, 4, c.z - 0.65, c.z - 0.4); out.wall = stab(); unwall();
+    wall(c.x - 3, c.x + 3, 0, 1.2, c.z - 0.65, c.z - 0.4); out.overLowWall = stab(); unwall(); return out; });
+  check('B7 knife: hits in the open and over a low wall, not through a full one', r.open && r.overLowWall && !r.wall, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

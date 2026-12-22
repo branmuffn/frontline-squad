@@ -44,6 +44,12 @@ await page.evaluate(() => {
   check('B3 a jeep gunner who fires loses spawn protection', r.fired && !r.protected, r);
 }
 
+{ // B7: a driver can still be stabbed (their own vehicle is no wall)
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, P = go({ map: 'radar', count: 1 }, {}, { vehicles: true }), v = V('jeep'), b = G.bots[0], c = clear(7); park(v, c.x, c.z); F.enterVehicle(b, v, 0); b.vRoute = null; __step(2);
+    tap('Digit3'); __step(60); b.health = 100; b.protectUntil = 0; put(P, b.x - 1.4, 0, b.z, -Math.PI / 2); __step(1); F.input.h.onMouseDown(0); __step(15); return { inJeep: b.vehicle === v || !b.alive, hp: r2(b.health) }; });
+  check('B7 a jeep driver can still be stabbed', r.inJeep && r.hp < 100, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

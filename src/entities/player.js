@@ -8,7 +8,7 @@ import { updateDeathCam, endDeathCam } from '../game/killcam.js';
 import { ladderBlocked } from './units.js';
 import { applyGear } from './gear.js';
 import { playerVehicle, exitVehicle } from './vehicles.js';
-import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, stepSound, inWater } from '../world/physics.js';
+import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, stepSound, inWater, losClear } from '../world/physics.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise } from './units.js';
 import { updateViewmodel, vmFire, vmLand, ejectShell, vmModel } from './viewmodel.js';
@@ -278,6 +278,12 @@ function meleeStart(heavy) {
   play('knife');
 }
 
+// DR-B7: a clear line from the eye to the chest or the head (the target's own vehicle isn't a wall)
+function canStab(u) {
+  const o = cam(); G.ignoreDyn = u.vehicle ? u.vehicle.dyn : null;
+  const ok = losClear(o.x, o.y, o.z, u.x, u.y + u.h * 0.6, u.z) || losClear(o.x, o.y, o.z, u.x, u.y + u.h - 0.17, u.z);
+  G.ignoreDyn = null; return ok;
+}
 function meleeResolve() {
   const w = WEAPONS.knife, heavy = P.meleeHeavy, range = w.range + (heavy ? 0.3 : 0);
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -287,7 +293,7 @@ function meleeResolve() {
     const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz);
     if (d > range + u.r || Math.abs(u.y - P.y) > 1.4) continue;
     if ((dx * fx + dz * fz) / (d || 1) < 0.5) continue;
-    if (d < bd) { bd = d; best = u; }
+    if (d < bd && canStab(u)) { bd = d; best = u; }
   }
   if (best) {
     const dx = best.x - P.x, dz = best.z - P.z, d = Math.hypot(dx, dz) || 1;
