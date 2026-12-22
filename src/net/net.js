@@ -450,8 +450,9 @@ function removeRemoteUnit(r) {
 // Host ends (endMatch hook) or quits: tell everyone
 export function hostEnded(reason) {
   if (!S.host || !S.live) return;
+  if (S.lastKill) S.onKill(...S.lastKill); // DR-C6: the kill that ends the match goes out before the end, and the end carries the final kills and deaths
   const f = G.match && G.match.finalEvent;
-  bcast({ t: 'end', reason, m: matchFields(), fk: f && f.killer && f.victim ? { k: f.killer.id, v: f.victim.id, t: r3(f.at), w: f.weapon, h: f.headshot ? 1 : 0, l: f.label || '' } : null });
+  bcast({ t: 'end', reason, m: matchFields(), sc: G.units.map((u) => [u.id, u.kills, u.deaths]), fk: f && f.killer && f.victim ? { k: f.killer.id, v: f.victim.id, t: r3(f.at), w: f.weapon, h: f.headshot ? 1 : 0, l: f.label || '' } : null });
   S.live = false;
 }
 export function hostAbort(warm) { if (S.host && S.live) { bcast({ t: 'abort', w: warm ? 1 : 0 }); S.live = false; for (const r of S.remotes) if (r.unit) removeRemoteUnit(r); } }
@@ -481,6 +482,7 @@ S.hurt = (victim, dmg, info, attacker) => {
   if (attacker && attacker.remote && attacker.rec && attacker !== victim && info.explosive) attacker.rec.link.send({ t: 'hm', k: victim.health <= 0 ? 'kill' : 'hit' });
 };
 S.onKill = (credited, victim, info) => {
+  S.lastKill = null;
   bcast({ t: 'kill', k: credited ? credited.id : 0, v: victim.id, kn: credited ? (credited.isPlayer ? S.name : nameOf(credited)) : undefined, vn: victim.isPlayer ? S.name : nameOf(victim), w: info.weapon, h: !!info.headshot, ra: r2(victim.respawnAt || 0) });
 };
 S.shot = (u, wid, mx, my, mz, ex, ey, ez) => {
@@ -646,7 +648,9 @@ function clientMsg(m) {
     case 'bn': hud.banner(m.a, (m.b || '').replace('{use}', hud.keyName('interact'))); if (m.s) play(m.s, null, { important: true }); break;
     case 'pu': { const H = G.match.hook; if (H && H.netPowerup) H.netPowerup(m); break; }
     case 'end': {
-      applyMatch(m.m); S.live = false;
+      applyMatch(m.m);
+      for (const [id, k, d] of m.sc || []) { const u = unitById(id); if (u) { u.kills = k; u.deaths = d; } } // DR-C6
+      S.live = false;
       const f = m.fk, k = f && unitById(f.k), v = f && unitById(f.v);
       G.match.finalEvent = k && v ? { killer: k, victim: v, at: f.t, weapon: f.w, headshot: !!f.h, label: f.l || '' } : null;
       endMatch(m.reason); break;

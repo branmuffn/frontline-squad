@@ -116,6 +116,25 @@ T1.C5 = async () => {
   check('C5: ending the warm-up starts the real match', r.live && !r.warm && r.mode === 'gungame', r);
 };
 
+// C6: free for all to 10, HOST and ANNA both on 9, ANNA with fewer deaths. The winning kill must reach everybody, once.
+T1.C6 = async () => {
+  const end = (p) => ev(p, () => { const F = window.__frontline, G = F.G; return { state: G.state, title: document.getElementById('endTitle').textContent, board: G.units.map((u) => [u === G.player ? F.net.session.name : u.name, u.kills, u.deaths].join(' ')).sort().join(', '), xp: [...G.match.xp.values()].filter((e) => e.label === 'Elimination').reduce((a, e) => a + e.count, 0) }; });
+  const last = async (winner) => { // winner lands the last kill, on BEN
+    await room(H, { mode: 'ffa', limits: { ffa: { score: 10, time: 10 } } }, [[A, 'ANNA'], [B, 'BEN']]);
+    await ev(H, (w) => { const F = window.__frontline, G = F.G, u = (n) => G.units.find((q) => (q.isPlayer ? 'HOST' : q.name) === n); for (const q of G.units) q.protectUntil = 0;
+      window.__kills = 0; const l = u('BEN').rec.link, s = l.send.bind(l); l.send = (o) => { if (o.t === 'kill') window.__kills++; s(o); };
+      Object.assign(u('HOST'), { kills: 9, deaths: 3 }); Object.assign(u('ANNA'), { kills: 9, deaths: 0 }); }, winner); await run([H, A, B], 24);
+    await ev(H, (w) => { const F = window.__frontline, G = F.G, u = (n) => G.units.find((q) => (q.isPlayer ? 'HOST' : q.name) === n); F.damage(u('BEN'), 999, u(w), { weapon: 'm4', claim: true }); }, winner);
+    await sleep(60); await run([H, A, B], 24); for (const p of pages) await ev(p, () => { for (let i = 0; i < 300 && window.__frontline.G.state === 'finale'; i++) window.__step(4, 50); });
+    return [await end(H), await end(A), await end(B), await ev(H, () => window.__kills)];
+  };
+  const [h, a, b, n] = await last('HOST');
+  check('C6: one winner, the same final board for all', h.title === 'Victory' && a.title === 'Defeat' && b.title === 'Defeat' && h.board === a.board && a.board === b.board && /BEN 0 1/.test(b.board), { h, a, b });
+  check('C6: the last kill is sent once', n === 1, n);
+  const [h2, a2] = await last('ANNA');
+  check('C6: a joiner who lands the winning kill wins, with its XP', a2.title === 'Victory' && h2.title === 'Defeat' && a2.xp === 1 && a2.board === h2.board, { h2, a2 });
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
