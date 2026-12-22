@@ -6,6 +6,7 @@ import { G } from '../core/state.js';
 import { rayWorld, rayUnits } from '../world/physics.js';
 import { isEnemy } from '../entities/units.js';
 import { play } from '../engine/audio.js';
+import { disposeObject } from '../engine/dispose.js';
 import * as chat from './chat.js';
 
 const KINDS = { enemy: ['ENEMY', '#ff5a4a'], here: ['HERE', '#ffd34d'], danger: ['DANGER', '#ff9a3a'] };
@@ -31,14 +32,15 @@ export function showPing(p) { // { x, y, z, k, n }
   chat.add(p.n || '', `${label.charAt(0) + label.slice(1).toLowerCase()}${p.k === 'enemy' ? ' spotted' : ''} · ${callout(p.x, p.y, p.z)} · ${d} m`, 'ally', true);
   play('ping', null, { important: true });
 }
+const drop = (m) => disposeObject(m.s); // DR-F8: every way a marker goes frees its picture (a rematch and the double tap only took it out of the scene)
 export function updatePings() {
   for (let i = marks.length - 1; i >= 0; i--) {
     const m = marks[i], P = G.player, d = P ? Math.hypot(m.s.position.x - P.x, m.s.position.z - P.z) : 10, k = Math.max(1, d / 14);
     m.s.scale.set(2.4 * k, 0.9 * k, 1); m.s.material.opacity = Math.min(1, (m.until - G.now) / 1.2);
-    if (G.now > m.until || G.now < m.born) { G.scene.remove(m.s); m.s.material.map.dispose(); m.s.material.dispose(); marks.splice(i, 1); }
+    if (G.now > m.until || G.now < m.born) { drop(m); marks.splice(i, 1); }
   }
 }
-export function clearPings() { for (const m of marks) G.scene.remove(m.s); marks.length = 0; }
+export function clearPings() { for (const m of marks) drop(m); marks.length = 0; }
 export function doPing() {
   const P = G.player; if (!P || !P.alive || !G.world) return;
   const cam = G.camera, d = new THREE.Vector3(); cam.getWorldDirection(d);
@@ -47,7 +49,7 @@ export function doPing() {
   const dbl = G.realTime - lastTap < 0.4; lastTap = G.realTime;
   const p = u ? { x: u.unit.x, y: u.unit.y, z: u.unit.z, k: 'enemy' } : w ? { x: w.x, y: w.y, z: w.z, k: dbl ? 'danger' : 'here' } : null;
   if (!p) return;
-  if (dbl && marks.length) { const m = marks.pop(); G.scene.remove(m.s); } // the double tap replaces the single one
+  if (dbl && marks.length) { drop(marks.pop()); } // the double tap replaces the single one
   p.n = G.mp && G.mp.live ? G.mp.name : 'YOU';
   showPing(p);
   if (G.mp && G.mp.live) G.mp.ping({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), k: p.k });

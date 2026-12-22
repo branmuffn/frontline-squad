@@ -28,6 +28,14 @@ export function rbox(w, h, d, r = 0.015, segs = 2) { // rounded box: extruded ro
 }
 export const sphere = (r, ws = 10, hs = 8) => new THREE.SphereGeometry(r, ws, hs);
 export const cyl = (r1, r2, h, s = 10) => new THREE.CylinderGeometry(r1, r2, h, s);
+// DR-F6: every look is built from the same body part shapes, only placed and coloured differently, so buildBody() makes
+// each shape (with its normals) once and keeps it. Builder.add() copies out of it and never changes or frees it.
+const kept = (make, parts = new Map()) => (...a) => {
+  const k = JSON.stringify(a); let g = parts.get(k);
+  if (!g) { const raw = make(...a); g = raw.index ? raw.toNonIndexed() : raw; g.computeVertexNormals(); g.computeBoundingBox(); g.userData.kept = true; parts.set(k, g); }
+  return g;
+};
+const KEPT = { capsule: kept(capsule), lathe: kept(lathe), rbox: kept(rbox), sphere: kept(sphere), cyl: kept(cyl) };
 
 // ---------- skeleton layout ----------
 const B = { pose: 0, hips: 1, thighL: 2, kneeL: 3, thighR: 4, kneeR: 5, torso: 6, head: 7, shL: 8, elL: 9, shR: 10, elR: 11 };
@@ -42,22 +50,24 @@ const restWorld = (() => { // bone -> mesh-space rest translation
 
 // ---------- geometry assembly ----------
 export class Builder {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.si = []; this.sw = []; this.idx = []; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.runs = []; } // runs: bone, number of points (every point follows one bone)
   // geo in bone-local space via (x,y,z, rx,ry,rz, sx,sy,sz); colour hex; shade = top/bottom contrast
   add(bone, geo, hex, t = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], o = {}) {
     const m = new THREE.Matrix4().compose(V3(t[0] + restWorld[bone][0], t[1] + restWorld[bone][1], t[2] + restWorld[bone][2]),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2])), V3(s[0], s[1], s[2]));
-    const nm = new THREE.Matrix3().getNormalMatrix(m), g = geo.index ? geo.toNonIndexed() : geo;
-    g.computeVertexNormals();
-    const p = g.attributes.position, n = g.attributes.normal, base = this.pos.length / 3, c = lin(hex);
-    g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      let k = 1 - (o.ao ?? 0.22) * (1 - (y1 > y0 ? (v.y - y0) / (y1 - y0) : 1)); // soft contact darkening towards the bottom of each part
-      if (o.noise) { const h = Math.sin(v.x * 91 + v.y * 57 + v.z * 133 + bone * 7) * 43758.5453; const f = h - Math.floor(h); if (f > 1 - o.noise[0]) k *= o.noise[1]; }
-      v.applyMatrix4(m); this.pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); this.nor.push(v.x, v.y, v.z);
+    const nm = new THREE.Matrix3().getNormalMatrix(m), keep = !!geo.userData.kept, g = geo.index ? geo.toNonIndexed() : geo;
+    if (!keep) { g.computeVertexNormals(); g.computeBoundingBox(); }
+    const p = g.attributes.position, c = lin(hex), tint = o.tint ? lin(o.tint[1]) : null;
+    const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
+    // plain numbers in this loop (thousands of points per soldier): the same sums as Vector3's, in the same order
+    const pa = p.array, na = g.attributes.normal.array, M = m.elements, N = nm.elements;
+    for (let i = 0, j = 0; i < p.count; i++, j += 3) {
+      const x = pa[j], y = pa[j + 1], z = pa[j + 2], a = na[j], b = na[j + 1], d = na[j + 2];
+      let k = 1 - (o.ao ?? 0.22) * (1 - (y1 > y0 ? (y - y0) / (y1 - y0) : 1)); // soft contact darkening towards the bottom of each part
+      if (o.noise) { const h = Math.sin(x * 91 + y * 57 + z * 133 + bone * 7) * 43758.5453; const f = h - Math.floor(h); if (f > 1 - o.noise[0]) k *= o.noise[1]; }
+      this.pos.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]);
+      const nx = N[0] * a + N[3] * b + N[6] * d, ny = N[1] * a + N[4] * b + N[7] * d, nz = N[2] * a + N[5] * b + N[8] * d, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      this.nor.push(nx * l, ny * l, nz * l);
       let cr = c.r, cg = c.g, cb = c.b;
       if (this.camo && hex === this.camo.base) { // smooth 3-D blotches in rest space, so the pattern flows across parts
         const P = this.pos, L = P.length, px = P[L - 3], py = P[L - 2], pz = P[L - 1];
@@ -65,21 +75,22 @@ export class Builder {
         const cc = q > 0.9 ? this.camo.cols[0] : q < -1.0 && this.camo.cols[1] ? this.camo.cols[1] : null;
         if (cc) { cr = cc.r; cg = cc.g; cb = cc.b; }
       }
-      if (o.tint) { const h = Math.sin(i * 12.9898 + bone * 78.233) * 43758.5453; if (h - Math.floor(h) < o.tint[0]) { const t2 = lin(o.tint[1]); cr = t2.r; cg = t2.g; cb = t2.b; } }
+      if (o.tint) { const h = Math.sin(i * 12.9898 + bone * 78.233) * 43758.5453; if (h - Math.floor(h) < o.tint[0]) { cr = tint.r; cg = tint.g; cb = tint.b; } }
       this.col.push(cr * k, cg * k, cb * k);
-      this.si.push(bone, 0, 0, 0); this.sw.push(1, 0, 0, 0);
     }
-    for (let i = 0; i < p.count; i++) this.idx.push(base + i);
-    if (g !== geo) g.dispose(); geo.dispose();
+    this.runs.push(bone, p.count);
+    if (!keep) { if (g !== geo) g.dispose(); geo.dispose(); }
   }
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    g.setIndex(this.idx);
+    const n = this.pos.length / 3, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), idx = new (n > 65536 ? Uint32Array : Uint16Array)(n);
+    for (let r = 0, i = 0; r < this.runs.length; r += 2) for (const end = i + this.runs[r + 1]; i < end; i++) { si[i * 4] = this.runs[r]; sw[i * 4] = 1; idx[i] = i; }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(V3(0, 0.85, 0), 1.5);
     return g;
   }
@@ -87,6 +98,7 @@ export class Builder {
 
 // opts: uniform, accent, helmet, skin, noHelmet, style ('soldier' | 'zombie' | 'infected')
 function buildBody(o, hi) {
+  const { capsule, lathe, rbox, sphere, cyl } = KEPT; // DR-F6: the shapes made once, not the makers above
   const b = new Builder(), RS = hi ? 12 : 6, CS = hi ? 3 : 1;
   if (o.pattern && o.pattern.length) b.camo = { base: o.uniform, cols: o.pattern.map(lin) }; // multiplayer skins: two-tone blotch camo on the uniform
   const zombie = o.style === 'zombie', infected = o.style === 'infected', human = !zombie && !infected;
@@ -176,12 +188,22 @@ function buildBody(o, hi) {
   return b.geometry();
 }
 
+// DR-F6: looks are kept for the next soldier that wears them (about 1 MB each), and nothing ever dropped them. Each one
+// now counts the soldiers wearing it; past the limit the ones unused the longest go, never one that is being worn.
+// 48 is more than Survival can make (43), so no look is built twice in one match; between matches 24 stay.
+const LOOKS_MAX = 48, LOOKS_BETWEEN = 24;
 const cache = new Map();
+export function trimLooks(max = LOOKS_BETWEEN) {
+  for (const [key, c] of cache) {
+    if (cache.size <= max) return;
+    if (c.worn <= 0) { cache.delete(key); c.hi.dispose(); c.lo.dispose(); }
+  }
+}
 function bodyGeometry(o) {
   const key = [o.uniform, o.accent, o.helmet, o.skin, !!o.noHelmet, o.style || 'soldier', (o.pattern || []).join(','), o.body, o.face, o.hair, o.hairStyle, !!o.beard, o.vest, o.belt].join('|');
   let c = cache.get(key);
-  if (!c) { c = { hi: buildBody(o, true), lo: buildBody(o, false) }; cache.set(key, c); }
-  return c;
+  if (!c) { c = { hi: buildBody(o, true), lo: buildBody(o, false), worn: 0 }; trimLooks(LOOKS_MAX - 1); } else cache.delete(key);
+  cache.set(key, c); c.worn++; return c; // last in the map = used last
 }
 
 // ---------- world guns (merged, vertex coloured, cached) ----------
@@ -337,7 +359,7 @@ export function setFlash(s, amount, color = 0x9a2a1c) {
 export function restyleSoldier(s, style, accent) {
   s.opts = { ...s.opts, style, accent: accent ?? s.opts.accent, noHelmet: style !== 'soldier' || s.opts.noHelmet };
   s.style = style;
-  s.geo = bodyGeometry(s.opts);
+  const old = s.geo; s.geo = bodyGeometry(s.opts); old.worn--;
   s.mesh.geometry = s.far ? s.geo.lo : s.geo.hi;
 }
 
@@ -452,6 +474,7 @@ function deathPose(s, u, dt) {
 export function disposeSoldier(s) {
   G.scene.remove(s.root);
   s.mats.body.dispose(); // geometry is cached and shared
+  if (!s.gone) { s.gone = true; s.geo.worn--; } // DR-F6
   // PF-3 follow-up (2026-12-10): three.js gives each skeleton its own bone texture on the GPU at its first draw; without
   // this, one per removed soldier piled up (7 per team-mode rematch in tests/gpumem.mjs)
   s.root.traverse((o) => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
