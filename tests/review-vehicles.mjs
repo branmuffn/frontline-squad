@@ -81,6 +81,13 @@ await page.evaluate(() => {
   check('B18 same count at 20, 30 and 144 fps', [144, 30, 20].every((f) => Math.abs(r[f].shots - 13) <= 1 && Math.abs(r[f].gap - r[60].gap) < 0.006), r);
 }
 
+{ // B4: a bot rider on Cascade Gorge gets free of the rock on its route (it used to stand still for 87 of 90 s)
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    for (const id of [5, 6]) { const P = go({ map: 'gorge', count: 1 }, {}, { vehicles: true }, { passive: true, god: true }), v = F.vehicles.find((q) => q.vid === id), b = G.bots[0]; put(P, -6, 0, -28); F.enterVehicle(b, v, 0); b.vRoute = G.world.def.vehicleRoutes[id === 5 ? 0 : 1]; b.vWp = 0; let still = 0, dist = 0;
+      for (let s = 0; s < 18; s++) { b.vTarget = null; b.vtAt = 1e9; const x = v.x, z = v.z; __step(60); const m = Math.hypot(v.x - x, v.z - z); dist += m; if (m < 0.8) still++; } out[v.type + id] = { still, dist: Math.round(dist), riding: b.vehicle === v }; } return out; });
+  check('B4 both Gorge ATVs keep moving (18 s)', Object.values(r).every((o) => o.riding && o.still < 10 && o.dist > 45), r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

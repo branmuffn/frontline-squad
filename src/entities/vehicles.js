@@ -696,14 +696,15 @@ function botGunner(u, v, dt, t) {
 }
 function botDriver(u, v, dt, t) {
   const r = u.vRoute; if (!r) { drive(v, dt, 0, 0, true); return; }
-  // stuck: back up with the wheel turned the other way
-  if (Math.abs(v.speed) < 0.8) u.vStuck = (u.vStuck || 0) + dt; else u.vStuck = 0;
-  if (u.vStuck > 1.4) { u.vReverseUntil = G.now + 1.2; u.vStuck = 0; }
+  const gunnerBusy = t && v.seats[1] && Math.hypot(t.x - v.x, t.z - v.z) < 45;
+  // stuck: back up with the wheel turned the other way. DR-B4: judged by the ground covered (v.speed stays at 2 to 3 m/s
+  // while pushing along a wall), then on to the next waypoint instead of back to the same rock
+  if (!(Math.hypot(v.x - u.vAx, v.z - u.vAz) < 1.1)) { u.vAx = v.x; u.vAz = v.z; u.vAt = G.now; }
+  else if (G.now - u.vAt > 1.4) { u.vAt = u.vReverseUntil = G.now + 1.2; if (!gunnerBusy) u.vWp++; }
   const wp = r.pts[u.vWp % r.pts.length], dx = wp[0] - v.x, dz = wp[1] - v.z;
   if (Math.hypot(dx, dz) < 5) u.vWp++;
   const diff = wrapA(Math.atan2(-dx, -dz) - v.yaw), steer = clamp(diff * 2.2, -1, 1);
   if (G.now < (u.vReverseUntil || 0)) { drive(v, dt, -1, -steer, false); return; }
-  const gunnerBusy = t && v.seats[1] && Math.hypot(t.x - v.x, t.z - v.z) < 45;
   const thr = gunnerBusy ? (Math.abs(v.speed) > 3 ? -1 : 0) : Math.abs(diff) > 1.1 && v.speed > 7 ? -1 : 1;
   drive(v, dt, thr, steer, false);
   runOver(v, u);
