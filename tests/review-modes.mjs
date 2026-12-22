@@ -29,6 +29,19 @@ await T('DR-A7 the vehicle panel is gone in the next match', () => {
   return { ...o, stuck: K.$('hud').classList.contains('in-vehicle'), panel: !K.$('vehHud').classList.contains('hidden') };
 }, (r) => r.drove && r.state === 'menu' && !r.stuck && !r.panel);
 
+// A1: 99 meant "no respawn", but it is also just 99 s on the match clock
+await T('DR-A1 the respawn countdown runs at 2:00 of a match too', () => {
+  const G = window.__frontline.G, out = {}; G.profile.settings.killcam = false;
+  for (const mode of ['ffa', 'survival', 'zombies']) for (const last of [false, true]) {
+    if (mode === 'ffa' && last) continue;
+    const P = K.go({ mode }); G.now = 120; G.match.nextSpawnAt = 1e9; if (last) G.match.lives = 1; K.fall(P);
+    const seen = []; for (let i = 0; i < 3; i++) { K.step(20); seen.push(K.$('deathTimer').textContent); }
+    out[mode + (last ? ' last life' : '')] = seen;
+  }
+  G.profile.settings.killcam = true; return out;
+}, (r) => { const run = (l) => l.every((t) => /^Respawn in \d/.test(t)) && new Set(l).size === 3, out = (l) => l.every((t) => t === 'No lives left');
+  return run(r.ffa) && run(r.survival) && run(r.zombies) && out(r['survival last life']) && out(r['zombies last life']); });
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));

@@ -682,7 +682,7 @@ function onKillEv(m) {
     if (P.alive) { P.alive = false; P.health = 0; P.deaths++; P.streak = 0; }
     onPlayerDeath(); P.lastKiller = k; G.state = 'dead';
     P.respawnAt = m.ra < 0 ? G.now + 1.6 : m.ra; // host clock (ours is synced to it); the host sends the spawn
-    hud.showDeath(k || killer, { weapon: m.w, headshot: m.h }, m.ra < 0 ? 99 : m.ra); // a killer who just left still shows by name
+    hud.showDeath(k || killer, { weapon: m.w, headshot: m.h }, m.ra); // a killer who just left still shows by name
     if (m.ra > 1e8) hud.waitRound(); // Search & Destroy: out until the next round
     onDeathCam(P, k, { weapon: m.w, headshot: m.h });
   } else if (v.proxy && v.alive) proxyDie(v, k);
