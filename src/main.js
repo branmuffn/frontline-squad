@@ -34,7 +34,7 @@ import { updateStreaks, useStreak, grantStreak, checkStreak } from './entities/s
 import { startMatch, updateMatch, abandonMatch, pickSpawn, endMatch, redeployCosts } from './game/match.js';
 import { initHud, updateHud, toggleBoard, setFps, setWeapon as setWeaponHud } from './ui/hud.js';
 import { setNameStyle, WEAPONS, ALL_GUNS } from './core/config.js';
-import { initMenus, showScreen, showPause, showArmory, showLoadout } from './ui/menus.js';
+import { initMenus, showScreen, showPause, showArmory, showLoadout, escBack } from './ui/menus.js';
 import * as physics from './world/physics.js';
 import * as nav from './world/nav.js';
 import { toggleColliderDebug, syncColliderDebug } from './world/debugcol.js';
@@ -244,6 +244,7 @@ let finaleVM = false;
 function editorReload() { const P = G.player, p = { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }; loadMap('custom', true); G.world.nav = null; Object.assign(P, p); }
 function openEditor() { G.profile.lobby.map = 'custom'; deploy({ mode: 'sandbox', map: 'custom', skill: 5, count: 0, editor: true }); }
 function onKeyDown(code, e) {
+  if (code === 'Escape' && !e.repeat && !e.isComposing && (!isLive() || G.netPaused) && !armoryOpen && escBack()) { e.preventDefault(); return; }
   if (editorOn() && isLive() && !e.repeat && editorKey(code, editorReload, () => { stopEditor(); deploy({ mode: 'ffa', map: 'custom', skill: 5, count: 5 }); })) { e.preventDefault(); return; }
   if (G.state === 'finale') { if (!e.repeat && code !== 'Tab') skipKillcam(); return; }
   if (G.spectating && code === 'KeyV' && !e.repeat) { spectateToggleView(); return; }

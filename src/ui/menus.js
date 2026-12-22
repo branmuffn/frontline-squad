@@ -29,6 +29,17 @@ export function showScreen(id) {
   if (id === 'menu') refreshMenu();
   enterScreen(id); // DR-E7: the keyboard focus moves along
 }
+// Esc in the menus (choice 23A): out of a text box first, then shut an open pop-up, then what the screen's Back button does.
+// Not in the pause and end screens, nor inside a multiplayer room (there it would leave the room). True = Esc was used.
+export function escBack() {
+  const at = document.activeElement;
+  if (at && at.matches('.screen input:not([type=range]):not([type=checkbox]), .screen textarea')) { at.blur(); return true; }
+  const pop = ['xhPop', 'matchOpts', 'botOpts'].map($).find((p) => !p.closest('.hidden'));
+  if (pop) { pop.querySelector('.pop-x').click(); $({ xhPop: 'xhEdit', matchOpts: 'matchRulesBtn', botOpts: 'botRulesBtn' }[pop.id]).focus(); return true; } // the focus goes back to the button that opened it
+  const id = ['streaks', 'loadout', 'settings', 'career', 'controls', 'mp'].find((s) => !$(s).classList.contains('hidden'));
+  if (!id || (id === 'mp' && $('mp').querySelector('.panel').dataset.state !== 'choose')) return false;
+  $(id).querySelector('.back-top').click(); return true;
+}
 const open = (id, from) => { back = from || 'menu'; showScreen(id); };
 
 // ---------- map previews (collider-only build) ----------

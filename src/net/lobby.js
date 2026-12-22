@@ -249,7 +249,7 @@ export function initLobby(cb) {
   };
   $('mpJoin').addEventListener('click', () => join(false));
   $('mpWatch').addEventListener('click', () => join(true));
-  $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); e.stopPropagation(); });
+  $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); });
   for (const id of ['mpMode', 'mpMap', 'mpDiff', 'mpZdiff', 'mpCount', 'mpTeams', 'mpVeh', 'mpScore', 'mpTime', 'mpPick', 'mpBig', 'mpPower', 'mpHostPlay']) $(id).addEventListener('change', () => { if (net.session.host) readSettings(); });
   $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; keepFocus(readSettings)(); });
   $('mpCopyCode').addEventListener('click', (e) => copy($('mpRoomCode').textContent, e.target));
@@ -285,8 +285,8 @@ export function initLobby(cb) {
     net.leave(); setState('choose'); status('');
     $('mpInviteOut').value = $('mpReplyOut').value = '';
   });
-  // stop the game's key bindings from firing while typing
-  for (const el of $('mp').querySelectorAll('input, textarea')) el.addEventListener('keydown', (e) => e.stopPropagation());
+  // stop the game's key bindings from firing while typing; Esc goes through: it leaves the box (menus.js escBack)
+  for (const el of $('mp').querySelectorAll('input, textarea')) el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   setInterval(() => {
     const el = $('netPing'), on = !!(G.mp && G.mp.live);
     el.classList.toggle('hidden', !on);

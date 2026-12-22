@@ -96,6 +96,19 @@ await T('16A a free seat in an enemy\'s jeep is refused, in a teammate\'s it isn
   v.seats[1] = null; foe.vehicle = null; K.put(foe, { x: v.x + 30, y: 0, z: v.z }); F.enterVehicle(pal, v, 0); by(); o.palPrompt = K.$('prompt').textContent; K.key('KeyE'); o.pal = P.vehicle === v && P.seat === 1; return o;
 }, (r) => r.prompt === 'Enemies are in this jeep' && r.foe.join() === 'false,false,false' && !r.gunner && /Man the jeep gun/.test(r.palPrompt) && r.pal);
 
+// 23A: Esc did nothing in the menus. Now it does what the screen's Back button does, a text box and a pop-up first
+await T('23A Esc goes back in the menus, and closes a pop-up or leaves a text box first', () => {
+  const F = window.__frontline, G = F.G, o = {}, esc = () => { K.key('Escape'); return K.screen(); };
+  F.ui.showScreen('menu'); o.menu = esc();
+  for (const [btn, name] of [['openSettings', 'settings'], ['openStreaks', 'streaks'], ['openCareer', 'career'], ['openControls', 'controls'], ['openLoadout', 'loadout'], ['deploy', 'loadout']]) { if (!K.$(btn)) { o[btn] = 'missing'; continue; } K.$(btn).click(); const was = K.screen(); o[btn] = [was === name, esc()].join(); }
+  K.$('matchRulesBtn').click(); esc(); o.rules = [K.$('matchOpts').classList.contains('hidden'), K.screen(), document.activeElement.id].join();
+  K.$('botRulesBtn').click(); esc(); o.bots = [K.$('botOpts').classList.contains('hidden'), K.screen()].join();
+  F.openMp(); o.mp = K.screen(); K.$('mpCode').focus(); o.box = [esc(), document.activeElement === document.body].join(); o.mpBack = esc();
+  F.openMp(); document.querySelector('#mp .panel').dataset.state = 'host'; o.room = esc(); document.querySelector('#mp .panel').dataset.state = 'choose'; esc(); // in a room: nothing (it would close the room)
+  K.go({ mode: 'ffa' }); K.pause(); o.pause = K.screen(); K.$('pauseSettings').click(); o.fromPause = [K.screen(), esc(), G.state].join(); o.stay = [esc(), G.state].join(); // the pause menu stays (Resume is a click)
+  F.endMatch('time'); K.step(400, 50); o.end = [K.screen(), esc()].join(); return o;
+}, (r) => r.menu === 'menu' && ['openSettings', 'openStreaks', 'openCareer', 'openControls', 'openLoadout', 'deploy'].every((k) => r[k] === 'true,menu' || r[k] === 'missing') && r.rules === 'true,menu,matchRulesBtn' && r.bots === 'true,menu' && r.mp === 'mp' && r.box === 'mp,true' && r.mpBack === 'menu' && r.room === 'mp' && r.pause === 'pause' && r.fromPause === 'settings,pause,paused' && r.stay === 'pause,paused' && r.end === 'end,end');
+
 // ---- more
 
 await browser.close();
