@@ -299,16 +299,22 @@ function showSetTab(t = setTab) {
   const body = document.querySelector('#settings .pbody'); if (body) body.scrollTop = 0;
 }
 const CROSS = ['#eaf2e4', '#7dff9a', '#ffd34d', '#5fd0ff', '#ff6b6b'];
-function refreshXh() {
-  const s = G.profile.settings, x = s.xh, clone = $('xhClone');
+// DR-E3: while a slider or tick box is in use only the preview and the code are redrawn; rebuilding the rows threw away
+// the slider under the thumb after its first step
+function paintXh() {
+  const s = G.profile.settings, clone = $('xhClone');
   if (!clone.firstChild) clone.innerHTML = '<i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><b></b>';
   clone.style.setProperty('--ch', s.crosshair); hud.applyCrosshair(clone); hud.applyCrosshair();
   clone.querySelectorAll('i, b').forEach((e) => { e.style.background = s.crosshair; });
+  if (document.activeElement !== $('xhCode')) $('xhCode').value = hud.crosshairCode();
+}
+function refreshXh() {
+  const x = G.profile.settings.xh;
   $('xhRows').innerHTML = [['len', 'Length', 2, 20], ['thick', 'Thickness', 1, 6], ['gap', 'Gap', -4, 16]].map(([k, l, a, b]) => `<label class="xrow"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="1" value="${x[k]}"><output>${x[k]}</output></label>`).join('');
   $('xhChk').innerHTML = [['dot', 'Centre dot'], ['outline', 'Outline'], ['dyn', 'Opens with spread']].map(([k, l]) => `<label class="toggle"><input type="checkbox" data-k="${k}" ${x[k] ? 'checked' : ''}><span>${l}</span></label>`).join('');
-  $('xhRows').querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { x[i.dataset.k] = +i.value; saveProfile(); refreshXh(); }));
-  $('xhChk').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { x[i.dataset.k] = i.checked; saveProfile(); refreshXh(); }));
-  if (document.activeElement !== $('xhCode')) $('xhCode').value = hud.crosshairCode();
+  $('xhRows').querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { x[i.dataset.k] = +i.value; i.nextElementSibling.textContent = i.value; saveProfile(); paintXh(); }));
+  $('xhChk').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { x[i.dataset.k] = i.checked; saveProfile(); paintXh(); }));
+  paintXh();
 }
 function refreshSettings() {
   const s = G.profile.settings;

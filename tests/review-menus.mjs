@@ -29,6 +29,13 @@ await ev(HELP);
   check('DR-E2 the pause menu, its Settings and the weapon menu leave keys alone', r.menu && eq([r.pause, r.code, r.all, r.vol, r.armKeys], [[], [], false, false, []]), r);
   check('DR-E2 in the match game keys are still held back, Esc still pauses, B still opens and shuts the weapon menu', eq(r.live, ['Tab', 'Space', 'ArrowRight', 'KeyA']) && eq(r.live2, ['Tab', 'Space', 'KeyA']) && r.save && r.state === 'paused' && r.again === 'playing' && r.esc === 'paused' && r.arm && r.armShut === 'playing', r);
 }
+{ // DR-E3: a crosshair slider survives its own drag
+  const r = await ev(() => { F.ui.showScreen('menu'); $('openSettings').click(); q('#setTabs [data-tab=gameplay]').click(); $('xhEdit').click();
+    const s = q('#xhRows input[data-k=len]'), c = q('#xhChk input[data-k=dot]'), v = []; s.focus();
+    for (const x of [10, 12, 15]) { s.value = x; s.dispatchEvent(new Event('input', { bubbles: true })); v.push(s.isConnected, F.G.profile.settings.xh.len, s.parentElement.querySelector('output').textContent, +$('xhCode').value.split('-')[2]); }
+    c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); const dot = [c.isConnected, F.G.profile.settings.xh.dot]; $('xhX').click(); $('settingsDone').click(); return { v, dot }; });
+  check('DR-E3 crosshair sliders and tick boxes stay in hand; value, number and code follow', eq(r, { v: [true, 10, '10', 10, true, 12, '12', 12, true, 15, '15', 15], dot: [true, false] }), r);
+}
 //--next
 check('no page errors', errors.length === 0, errors.slice(0, 3));
 await browser.close();
