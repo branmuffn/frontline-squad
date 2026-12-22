@@ -50,6 +50,16 @@ await page.evaluate(() => {
   check('B7 a jeep driver can still be stabbed', r.inJeep && r.hp < 100, r);
 }
 
+{ // B10: vehicles stop grenades; one that lands on a jeep rides along; one that is driven over isn't stuck inside
+  const r = await page.evaluate(() => { const F = window.__frontline, out = {}, P = go({ map: 'radar' }, {}, { vehicles: true }), v = V('jeep'), c = clear(7); park(v, c.x, c.z, 0, Math.PI / 2); put(P, c.x, 0, c.z + 6);
+    F.throwGrenade(P, c.x, 0.8, c.z + 2.4, 0, 1, -14, 3); let g = F.grenades[0], inside = 0, minZ = 9; for (let i = 0; i < 60; i++) { __step(1); minZ = Math.min(minZ, g.z - c.z); if (Math.abs(g.z - c.z) < 1.02 && g.y > 0.33 && g.y < 1.27) inside++; } out.side = { inside, minZ: r2(minZ) };
+    F.grenades.length = 0; F.throwGrenade(P, c.x, 2.2, c.z, 0, -2, 0, 9); g = F.grenades[0]; __step(120); const top = r2(g.y); for (let i = 0; i < 20; i++) park(v, c.x + i * 0.15, c.z, 0, Math.PI / 2); out.onTop = { top, moved: r2(g.x - c.x), y: r2(g.y) };
+    F.grenades.length = 0; park(v, c.x, c.z + 5, 0, Math.PI / 2); F.throwGrenade(P, c.x, 0.9, c.z, 0, -2, 0, 9); g = F.grenades[0]; park(v, c.x, c.z, 0, Math.PI / 2); __step(90); out.drivenOver = r2(g.y); F.grenades.length = 0; return out; });
+  check('B10 a parked jeep stops a grenade', r.side.inside === 0 && r.side.minZ > 1, r.side);
+  check('B10 a grenade on the bonnet rides along', r.onTop.top > 1.3 && r.onTop.moved > 2.5, r.onTop);
+  check('B10 a grenade a jeep drives over is not trapped in the hull', r.drivenOver < 0.32, r.drivenOver);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

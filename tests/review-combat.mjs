@@ -85,6 +85,14 @@ await page.evaluate(() => {
   check('B9 a frag thrown at a wall you touch works', !r.frag.inWall && r.frag.bot < 100, r.frag);
 }
 
+{ // B10: a closed boxcar door stops a grenade, an open doorway doesn't
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, P = go({ map: 'gorge', mode: 'ffa' }), d = G.world.doors[0], out = {};
+    const far = (s) => { F.grenades.length = 0; F.throwGrenade(P, d.x, d.y + 1.2, d.z + s * 0.6, 0, 1, -s * 12, 3); let m = -9; for (let i = 0; i < 40; i++) { __step(1); const g = F.grenades[0]; if (g) m = Math.max(m, -s * (g.z - d.z)); } return r2(m); };
+    d.target = 0; __step(80); out.closed = [far(1), far(-1)]; d.target = 1; __step(80); out.open = [far(1), far(-1)]; return out; });
+  check('B10 closed door stops grenades from both sides', r.closed.every((m) => m < 0.1), r);
+  check('B10 open doorway lets them through', r.open.every((m) => m > 1), r.open);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
