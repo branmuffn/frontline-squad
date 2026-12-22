@@ -147,7 +147,7 @@ export function enterVehicle(u, v, seat) {
   if (seat === undefined) seat = v.seats.findIndex((s) => !s);
   if (!seatOk(v, seat) || v.seats[seat]) return false;
   v.seats[seat] = u; u.vehicle = v; u.seat = seat; u.vx = u.vz = u.vy = 0; u.prone = false;
-  if (u.isPlayer) { u.adsT = 0; play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7 }); }
+  if (u.isPlayer) { u.adsT = 0; u.cookStart = -1; /* DR-B24: keep the grenade, stop cooking it */ play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7 }); }
   placeOccupant(v, u);
   return true;
 }

@@ -158,6 +158,11 @@ await page.evaluate(() => {
   check('B22 back from the dead: no seat reserved', r && r.dead && r.back && r.seatStillHeld === false, r);
 }
 
+{ // B24: cooking a frag, then getting in
+  const r = await page.evaluate(() => { const P = go({ map: 'radar' }, {}, { vehicles: true }, { infAmmo: false }), v = V('jeep'), c = clear(7); park(v, c.x, c.z); put(P, c.x + 1.9, 0, c.z); __step(1); const n = P.grenades; key('KeyG'); __step(5); const cooking = P.cookStart >= 0; tap('KeyE'); __step(300); const inV = P.vehicle === v; key('KeyG', true); tap('KeyE'); __step(10); return { cooking, inV, hp: r2(P.health), left: P.grenades - n }; });
+  check('B24 no blast after the ride, grenade kept', r.cooking && r.inV && r.hp === 100 && r.left === 0, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
