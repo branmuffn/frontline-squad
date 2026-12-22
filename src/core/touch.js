@@ -4,7 +4,7 @@
 // Buttons press the player's bound keys and the mouse handlers, so every action goes through the same code as the
 // keyboard (main.js onKeyDown / onKeyUp). Multiplayer sends state, not inputs, so touch and desktop players mix freely.
 import { G, isLive } from './state.js';
-import { saveProfile } from './storage.js';
+import { saveProfile, applyQuality, detectQuality } from './storage.js';
 import { hideQuick } from '../ui/chat.js';
 import { input, binding } from './input.js';
 import { WEAPONS, AUTO_FIRE } from './config.js';
@@ -53,6 +53,14 @@ export function wantTouch(s = G.profile.settings) {
   if (s.touch === 'on') return true;
   if (s.touch === 'off') return false;
   return touchCapable() && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+
+// Phones and tablets, once: Balanced graphics at 2x sharpness (auto resolution steps down if the frame rate drops).
+// v1 used Battery saver, which Brian found too blurry on a Pixel 7 (2026-11-14); v2 replaces it. Changeable in Settings.
+// Runs at the start and (DR-E4) right after "Reset to defaults", so a reset lands on the phone's own defaults.
+export function phoneGraphics(s = G.profile.settings) {
+  if ((s.touchV || 0) >= 2 || !wantTouch(s)) return;
+  applyQuality(s, 'balanced'); s.pixelMax = 2; s.quality = detectQuality(s); s.touchV = 2; saveProfile();
 }
 
 function keyDown(action) { const c = binding(action); if (!c) return; input.keys[c] = true; input.h.onKeyDown(c, FAKE); }
@@ -134,7 +142,8 @@ function onDown(e) {
   const p = { role: el.dataset.t, el, x: e.clientX, y: e.clientY, cx: 0, cy: 0, t0: G.realTime, long: false };
   // Only the stick moves you (Brian, 2026-11-15): a left thumb anywhere else on the left side turns, like the right side,
   // which leaves the right thumb free for Fire. A touch keeps its job until it lifts (slide off the stick = still moving).
-  if (p.role === 'move' && !onStick(p.x, p.y)) p.role = 'look';
+  // DR-E14: one thumb owns the stick; a second finger that brushes it waits ('spare') and only takes over if the first lifts.
+  if (p.role === 'move') p.role = !onStick(p.x, p.y) ? 'look' : touchWith('move') ? 'spare' : 'move';
   ptrs.set(e.pointerId, p);
   el.classList.add('down');
   const P = G.player;
@@ -239,6 +248,8 @@ function press(p) {
 function release(p, cancel) {
   const r = p.role, P = G.player;
   if (r === 'move') {
+    const q = touchWith('spare');
+    if (q) { q.role = 'move'; q.cx = p.cx; q.cy = p.cy; stickTo(q); return; }
     input.moveX = input.moveY = 0;
     for (const a of ['forward', 'back', 'left', 'right', 'sprint']) setKey(a, false);
     stick.classList.remove('sprint'); knob.style.transform = '';
@@ -277,7 +288,7 @@ function stickTo(p) {
 }
 
 function releaseAll() {
-  for (const p of ptrs.values()) { p.el.classList.remove('down'); if (!p.wait) release(p); }
+  for (const p of ptrs.values()) { p.el.classList.remove('down'); if (!p.wait) release(p, true); } // cancelled, not lifted (DR-E15: a thumb on Crouch at a pause left you crouched)
   ptrs.clear();
   input.fire = false; input.moveX = input.moveY = 0;
 }
@@ -294,7 +305,8 @@ export function autoReach(w) {
   return Math.min(F.range, mn >= want ? f1 : f0 + (f1 - f0) * (1 - want) / (1 - mn));
 }
 // a thumb is on Fire (no array copy: this runs every frame; PF-4)
-function fireHeld() { for (const q of ptrs.values()) if (q.role === 'fire') return true; return false; }
+const fireHeld = () => !!touchWith('fire');
+function touchWith(role) { for (const q of ptrs.values()) if (q.role === role) return q; return null; }
 function autoFire(P, alive) {
   const s = G.profile.settings, w = alive && P.weapons ? WEAPONS[P.weapons[P.slot]] : null;
   const manual = fireHeld();
@@ -338,7 +350,8 @@ export function touchTick() {
   autoFire(P, alive);
   for (const p of ptrs.values()) {
     if (p.wait && !alive) { p.wait = false; p.dropped = true; } // PH-7: died holding a button: its tap is dropped (it acted on lift, even after respawning)
-    if (p.role === 'crouch' && !p.long && alive && !P.vehicle && G.realTime - p.t0 > LONG) {
+    if (p.role === 'crouch' && P && !P.alive) p.dropped = true; // DR-E15: a Crouch held through death isn't a press in the next life
+    if (p.role === 'crouch' && !p.long && !p.dropped && alive && !P.vehicle && G.realTime - p.t0 > LONG) {
       p.long = true; p.wait = false; keyUp('crouch'); if (!P.prone) tap('prone');
     }
     if (p.wait && p.role === 'nade' && G.realTime - p.t0 > AUTO_FIRE.nadeHold) { p.wait = false; press(p); } // held still: cook

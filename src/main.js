@@ -3,8 +3,8 @@ import { aimAssistFactor, enemyUnderCrosshair } from './entities/aimassist.js';
 import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
-import { loadProfile, saveProfile, applyQuality, detectQuality, setMapIds } from './core/storage.js';
-import { initTouch, setTouch, wantTouch, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
+import { loadProfile, saveProfile, setMapIds } from './core/storage.js';
+import { initTouch, setTouch, wantTouch, phoneGraphics, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
 import { $ } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
 import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js';
@@ -57,10 +57,7 @@ let wantResume = false, lastCfg = null;
 function boot() {
   if (!window.WebGLRenderingContext) throw new Error('WebGL is not available in this browser.');
   setMapIds(MAP_LIST.map((d) => d.id)); loadProfile();
-  // Phones and tablets, once: Balanced graphics at 2x sharpness (auto resolution steps down if the frame rate drops).
-  // v1 used Battery saver, which Brian found too blurry on a Pixel 7 (2026-11-14); v2 replaces it. Changeable in Settings.
-  const st0 = G.profile.settings;
-  if ((st0.touchV || 0) < 2 && wantTouch(st0)) { applyQuality(st0, 'balanced'); st0.pixelMax = 2; st0.quality = detectQuality(st0); st0.touchV = 2; saveProfile(); }
+  phoneGraphics(); // phones and tablets, once: their own graphics defaults
   initRenderer($('game'));
   onGraphicsLost(graphicsLost);
   initFx();
@@ -255,7 +252,8 @@ function onKeyDown(code, e) {
   if (!(isLive() || G.state === 'paused')) return;
   if (code === 'F9') { e.preventDefault(); toggleColliderDebug(); return; }
   if (G.state === 'dead' && !e.repeat && code !== 'Escape' && !matches('scoreboard', code) && skipKillcam()) return;
-  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code) || Object.values(G.profile.settings.keys).includes(code)) e.preventDefault();
+  // DR-E2: only in the running match: in the pause menu and the screens opened from it, keys do their normal job
+  if (isLive() && !G.netPaused && (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code) || Object.values(G.profile.settings.keys).includes(code))) e.preventDefault();
   if (armoryOpen && (code === 'Escape' || matches('armory', code))) { onArmory({ action: 'close' }); return; }
   if (code === 'Escape' && input.freeLook && isLive()) { pause(false); return; }
   if (G.mp && G.mp.live && isLive() && !G.netPaused && !e.repeat && (code === 'Enter' || matches('chat', code) || matches('teamChat', code))) { e.preventDefault(); clearInput(); toggleBoard(false); const teams = !!(G.match && G.match.teams); chat.open((t, tm) => net.sendChat(t, tm), matches('teamChat', code) && teams, teams); return; }

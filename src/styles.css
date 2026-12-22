@@ -21,6 +21,9 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font); font-
 .hidden { display: none !important; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+h1:focus, h2:focus { outline: none; } /* DR-E7: a new screen's title gets the focus for screen readers; nothing to see */
+/* DR-E6: the main buttons have a cut corner (clip-path), which also cut off a ring drawn outside: theirs goes inside. Keyboard only. */
+.btn-primary:focus-visible { outline: 2px solid #18160f; outline-offset: -5px; }
 kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 3px; font: 600 14px var(--font); color: var(--ink); background: var(--panel-3); text-align: center; }
 
 /* ---------- loader ---------- */
@@ -584,6 +587,8 @@ body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #m
 #toast .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin: 0; }
 #toast button { padding: 6px 12px; font-size: 13px; }
 #toast.hidden { display: none; }
+/* DR-E5: never over a match (it covered the ammo box and Aim on phones, and a locked mouse can't close it); it waits for the next menu */
+body:not(.in-menu) #toast { display: none; }
 
 @media (max-height: 800px) { .menu-col { gap: 6px; padding-top: 10px; padding-bottom: 8px; } }
 /* crosshair editor */
@@ -762,7 +767,8 @@ body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px
   /* other screens (Brian, 2026-11-15: "fits in one screen, no overhang"): the panel fits the screen; its title row
      (with Back) and its buttons stay put and only the middle part scrolls, as ONE scroll area (lists inside it don't
      scroll on their own, which made Career hard to scroll). */
-  body.touch .screen { padding: 6px 10px; }
+  /* DR-E20: clear of a camera cut-out or rounded edge at the sides, like the main menu and the match controls (0 on other phones) */
+  body.touch .screen { padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px)); }
   body.touch .panel.fit { overflow: hidden; }
   body.touch .panel.fit > .pbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
   body.touch .panel.fit > .pbody .scroll-list { max-height: none !important; overflow: visible !important; }
@@ -836,7 +842,7 @@ body.touch .panel.fit > .ptitle::before { content: ''; position: absolute; top: 
 }
 body.touch .keys kbd { white-space: nowrap; flex: none; }
 /* Phone pop-ups never run off the screen: they keep inside it and scroll if they must. */
-body.touch .bot-pop { bottom: 8px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
+body.touch .bot-pop { bottom: 8px; right: max(clamp(12px, 3vw, 40px), env(safe-area-inset-right, 0px)); max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
 body.touch #matchOpts > div { margin-bottom: 4px; }
 body.touch #xhPop { top: 8px; left: 8px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
 body.touch #xhPrev { height: 56px; margin: 4px 0 6px; }

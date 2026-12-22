@@ -11,15 +11,16 @@ import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 import { goFullscreen } from '../core/touch.js';
 import { copyText } from '../ui/clip.js';
+import { keepFocus, markSel } from '../ui/focus.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
 const MP_COUNTS = { ffa: [0, 1, 2, 3, 5, 7, 9], tdm: [0, 2, 3, 4, 5, 6], ctf: [0, 2, 3, 4, 5, 6], dom: [0, 2, 3, 4, 5, 6], koth: [0, 2, 3, 4, 5, 6], snd: [0, 2, 3, 4, 5], gungame: [0, 1, 2, 3, 5, 7, 9], infection: [0, 3, 5, 7, 9, 11] };
-let saved = null, show = null;
+let saved = null, show = null, known = false; // known: this device has a saved name
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function load() {
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; }
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; known = !!localStorage.getItem(KEY); } catch { saved = {}; }
   saved.name = saved.name || 'PLAYER' + Math.floor(Math.random() * 90 + 10);
   saved.cfg = Object.assign({ mode: 'survival', map: 'yard', difficulty: 'normal', count: 5, sameTeam: false }, saved.cfg || {});
   if (!(saved.cfg.skill >= 1 && saved.cfg.skill <= 10)) saved.cfg.skill = skillFor(saved.cfg.difficulty);
@@ -145,8 +146,8 @@ function refreshPhone() {
     $('mpMapTiles').innerHTML = maps.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}><canvas width="192" height="104"></canvas><span>${esc(MAPS[v].name)}</span></button>`).join('');
     $('mpMapTiles').querySelectorAll('button').forEach((b) => previewInto(b.querySelector('canvas'), b.dataset.v));
   }
-  $('mpModeChips').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === mode));
-  $('mpMapTiles').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === map));
+  $('mpModeChips').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === mode));
+  $('mpMapTiles').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === map));
   $('mpMapLine').classList.toggle('hidden', mode === 'range'); // the range is its own map
   refreshTabs();
 }
@@ -209,7 +210,7 @@ export function initLobby(cb) {
   $('mpCopyLink').addEventListener('click', (e) => copy(location.href.split('#')[0] + '#join=' + $('mpRoomCode').textContent.trim(), e.target));
   $('mpCopyLink').classList.toggle('hidden', !/^https?:/.test(location.protocol));
   const jm = /#join=([A-Z0-9]{5})/i.exec(location.hash);
-  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (localStorage.getItem(KEY)) $('mpJoin').click(); else status('Type your name, then press Join.', 'ok'); }, 300);
+  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (known) $('mpJoin').click(); /* DR-E19: not read here, site data may be blocked */ else status('Type your name, then press Join.', 'ok'); }, 300);
   load();
   net.setUi({
     status,
@@ -243,7 +244,7 @@ export function initLobby(cb) {
   });
   $('mpPlayers').addEventListener('click', (e) => { const b = e.target.closest('.kick'); if (b) net.kick(+b.dataset.slot); });
   $('mpReady').addEventListener('click', () => { goFullscreen(); net.setReady(!net.session.ready); updateStart(); });
-  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { net.sendChat(e.target.value); e.target.value = ''; } });
+  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !chat.composing(e)) { net.sendChat(e.target.value); e.target.value = ''; } });
   // Join plays, Watch spectates (SP1, Brian 2026-11-15: two buttons instead of a Spectate box that was easy to tick)
   const join = (watch) => {
     const code = $('mpCode').value.trim().toUpperCase();
@@ -259,7 +260,7 @@ export function initLobby(cb) {
   $('mpWatch').addEventListener('click', () => join(true));
   $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); e.stopPropagation(); });
   for (const id of ['mpMode', 'mpMap', 'mpDiff', 'mpZdiff', 'mpCount', 'mpTeams', 'mpVeh', 'mpScore', 'mpTime', 'mpPick', 'mpBig', 'mpPower', 'mpHostPlay']) $(id).addEventListener('change', () => { if (net.session.host) readSettings(); });
-  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; readSettings(); });
+  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; keepFocus(readSettings)(); });
   $('mpCopyCode').addEventListener('click', (e) => copy($('mpRoomCode').textContent, e.target));
   $('mpInvite').addEventListener('click', async () => {
     if (!net.session.host) { setState('host'); fillSettings(saved.cfg); net.hostOpen(name(), { ...saved.cfg }, G.profile.skin); }
