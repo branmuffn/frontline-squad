@@ -45,7 +45,7 @@ import { spectateStep, spectateCycle, spectateToggleView, spectateToggleFree } f
 import { updateGear, useEquipment } from './entities/gear.js';
 import { openCrate } from './entities/streaks.js';
 import { updateDoors, doorInteract } from './world/doors.js';
-import { updateVehicles, vehicleInteract, enterVehicle, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
+import { updateVehicles, quietEngines, vehicleInteract, enterVehicle, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
 import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
@@ -356,6 +356,7 @@ function loop(t) {
     if (Math.abs(G.camera.fov - 62) > 0.1) { G.camera.fov = 62; G.camera.updateProjectionMatrix(); }
   }
   if (G.mapGroup) { const cl = G.mapGroup.getObjectByName('clouds'); if (cl) cl.material.map.offset.x += dt * 0.0015; }
+  if (!isLive()) quietEngines(); // DR-B16: updateVehicles doesn't run now; the next live frame starts them again
   updateFx(dt); updatePings(); editorTick(); touchTick();
   render(isLive() && G.player && (G.player.alive || killcamActive()) || (G.state === 'paused' && G.player && G.player.alive) || (G.state === 'finale' && finaleVM === true));
   perfTick();

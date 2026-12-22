@@ -594,6 +594,7 @@ function engineSound(v) {
   v.engine.f.frequency.setTargetAtTime(300 + sp * 700, t, 0.1);
   v.engine.g.gain.setTargetAtTime(0.11 * (0.55 + sp * 0.6) / (1 + d * d * 0.012), t, 0.08);
 }
+export function quietEngines() { for (const v of vehicles) stopEngine(v); } // DR-B16: pause, replay, end screen (main loop)
 function stopEngine(v) { if (!v.engine) return; try { v.engine.o.stop(); v.engine.o2.stop(); if (v.engine.lfo) v.engine.lfo.stop(); v.engine.g.disconnect(); } catch (e) { /* already stopped */ } v.engine = null; }
 
 // ---------- geometry queries used by physics ----------

@@ -110,6 +110,12 @@ await page.evaluate(() => {
   check('B13 god mode survives the wreck, without it you die', r.god.in && r.god.alive && r.god.out && !r.normal.alive, r);
 }
 
+{ // B16 (F4): no engine tone in the pause menu or on the end screen; it comes back on resume
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}, q = ride('jeep'); key('KeyW'); __step(30); out.driving = !!q.v.engine;
+    key('KeyW', true); key('Escape'); __step(10); out.paused = [G.state, !!q.v.engine]; G.state = 'playing'; F.ui.showScreen(null); __step(5); out.resumed = !!q.v.engine; F.endMatch('time'); __step(10); out.ended = [G.state, !!q.v.engine]; return out; });
+  check('B16 engine: on while driving, off paused, on again, off at the end', r.driving && r.paused[0] === 'paused' && !r.paused[1] && r.resumed && r.ended[0] === 'ended' && !r.ended[1], r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
