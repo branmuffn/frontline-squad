@@ -62,6 +62,15 @@ await T('DR-A3 Use picks up guns and opens care packages in Search & Destroy', (
   K.put(P, site); F.worldprops.dropWeapon('m249', P.x, P.y, P.z, null, true); K.step(3); o.plantHint = K.$('prompt').textContent; K.key('KeyE'); K.step(2); o.tookOnSite = P.weapons.includes('m249'); return o;
 }, (r) => /RPG/.test(r.prompt) && r.gun && r.dropped === 1 && r.left === 0 && /plant/.test(r.plantHint) && !r.tookOnSite);
 
+// A4: Pause, Redeploy kept the enemy flag in your hands at a spawn next to your own base
+await T('DR-A4 Redeploy leaves a carried flag behind', () => {
+  const G = window.__frontline.G, P = K.go({ mode: 'ctf', map: 'outpost' }), H = G.match.hook;
+  const f = H.netState()[1], at = { x: f[2], y: f[3], z: f[4] }; for (const b of G.bots) b.alive = false; // nobody near the flag
+  K.put(P, at); K.step(3); const o = { had: H.isCarrier(P) };
+  K.pauseThen('redeploy'); K.step(30); const n = H.netState()[1];
+  return { ...o, state: G.state, still: H.isCarrier(P), flag: n[0], moved: Math.hypot(n[2] - at.x, n[4] - at.z), away: Math.hypot(P.x - at.x, P.z - at.z), score: G.match.teamScores.join() };
+}, (r) => r.had && r.state === 'playing' && !r.still && r.flag === 2 && r.moved < 2 && r.away > 10 && r.score === '0,0');
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));

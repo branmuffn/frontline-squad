@@ -2,7 +2,7 @@ import { restyleSoldier, setFlash } from '../entities/soldier.js';
 import { saveProfile } from '../core/storage.js';
 import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Phase 5 modes as hooks on top of the shared match flow (match.js calls these when present).
-// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
+// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onRedeploy(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES } from '../core/config.js';
@@ -138,15 +138,17 @@ function makeFlag(team, base) {
 }
 function flagHome(f) { f.state = 'home'; f.carrier = null; f.x = f.base.x; f.y = f.base.y; f.z = f.base.z; }
 const ctfName = (t) => (t === G.player.team ? 'Your' : 'Enemy');
+function dropFlag(v) { // the flag stays where its carrier died or redeployed from
+  for (const f of flags) if (f.carrier === v) {
+    f.state = 'dropped'; f.carrier = null; f.x = v.x; f.y = v.y; f.z = v.z; f.dropAt = G.now;
+    hud.notice(`${ctfName(f.team)} flag dropped`);
+  }
+}
 const ctf = {
   setup() { disposeFlags(); flags = [0, 1].map((t) => makeFlag(t, flagBase(t))); },
   cleanup: disposeFlags,
-  onKill(c, v) {
-    for (const f of flags) if (f.carrier === v) {
-      f.state = 'dropped'; f.carrier = null; f.x = v.x; f.y = v.y; f.z = v.z; f.dropAt = G.now;
-      hud.notice(`${ctfName(f.team)} flag dropped`);
-    }
-  },
+  onKill(c, v) { dropFlag(v); },
+  onRedeploy: dropFlag, // DR-A4: Redeploy used to carry the flag home (on Dust Outpost straight onto the base: a capture)
   netState() { return flags.map((f) => [f.state === 'home' ? 0 : f.state === 'carried' ? 1 : 2, f.carrier ? f.carrier.id : 0, Math.round(f.x * 50) / 50, Math.round(f.y * 50) / 50, Math.round(f.z * 50) / 50]); },
   netApply(s, find) { s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has the ${ctfName(f.team).toLowerCase()} flag`); }); },
   update() {
