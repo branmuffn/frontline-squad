@@ -198,6 +198,21 @@ T1.C9 = async () => {
   await drop(H, B); await join(H, B, 'BEN'); await run([H, A, B], 12); check('C9: someone who was alive comes back alive', (await unit(H, 'BEN')).alive, await unit(H, 'BEN'));
 };
 
+// C19: a join that is given up (Back) and fails only later must not touch the room the player is in by then.
+T1.C19 = async () => {
+  await room(H, { mode: 'ffa' }, [], false);
+  await ev(A, () => { const net = window.__frontline.net; window.__NET_OPTS.fakeRooms = { DEADX: 'down' }; net.joinCode('ANNA', 'DEADX').catch(() => {}); net.leave(); net.hostOpen('ANNA', { mode: 'ffa', map: 'yard', skill: 5, count: 0, bots: {} }); }); await sleep(60);
+  const s = (await me(A)).status; check('C19: the error of a join you left stays out of your new room', /Room ready/.test(s), s);
+  // ANNA loses the host in the lobby and rejoins by herself; while that try hangs she presses Back and joins another room
+  await join(H, A, 'ANNA'); const inv = await ev(H, () => window.__frontline.net.hostInvite());
+  await ev(A, (code) => { const net = window.__frontline.net; window.__rep = null;
+    window.__NET_OPTS.fakeRooms = { get KQXPA() { queueMicrotask(() => { net.leave(); net.joinManual('ANNA', code).then((r) => { window.__rep = r; }); }); return 'down'; } }; // runs before the failure arrives
+    net.session.joined = { code: 'KQXPA', spec: false }; net.session.link.close(); }, inv);
+  const rep = await until(A, () => window.__rep, 8000); await ev(H, (r) => window.__frontline.net.hostAccept(r), rep || ''); await until(A, () => !!window.__frontline.net.session.link); await sleep(80);
+  const a = await ev(A, () => { const S = window.__frontline.net.session; return { link: !!S.link, joined: S.joined, status: document.getElementById('mpStatus').textContent }; });
+  check('C19: an old rejoin does not come back to life in another room', a.link && !a.joined && /^Connected/.test(a.status), a);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

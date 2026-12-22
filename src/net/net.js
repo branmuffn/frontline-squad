@@ -214,7 +214,7 @@ export async function joinCode(name, code, skin, spec) {
   status('Joining room ' + code.toUpperCase() + '…');
   // second look, point 4: once the host answers, say so; the route can take up to 20 s to open
   const tok = S.tok, p = joinRoom(code, (step) => { if (step === 'found' && S.tok === tok && !S.link) status('Found the room, connecting… this can take up to 20 s.'); }); S.pending = p;
-  let L; try { L = await p; } catch (e) { if (p.cancel) p.cancel(); status(e.message, 'warn'); throw e; } // MP-4: destroy the PeerJS peer of a failed join
+  let L; try { L = await p; } catch (e) { if (p.cancel) p.cancel(); if (S.tok === tok) status(e.message, 'warn'); throw e; } // MP-4: destroy the PeerJS peer of a failed join. DR-C19: no word about a join we already left
   if (S.tok !== tok) { L.close(); throw new Error('Cancelled.'); } // MP-3: left meanwhile (Quit, Back): don't slip back in
   attach(L);
 }
@@ -224,8 +224,10 @@ function rejoin(tries) {
   status(`Lost the host. Reconnecting… (${tries}/5)`, 'warn');
   setTimeout(() => {
     if (!S.client || S.link || S.joined !== j) return; // left, or already back
-    joinCode(name, j.code, j.skin, j.spec).then(() => { if (wasReady) setReady(true); refreshUi(); })
-      .catch(() => { if (!S.client) return; if (tries < 5) { S.joined = j; rejoin(tries + 1); } else { status('Lost the host. Press Back, then Join again.', 'warn'); refreshUi(); } });
+    const run = joinCode(name, j.code, j.skin, j.spec), tok = S.tok;
+    run.then(() => { if (wasReady) setReady(true); refreshUi(); })
+      .catch(() => { if (!S.client || S.tok !== tok) return; // DR-C19: we're in another room by now
+         if (tries < 5) { S.joined = j; rejoin(tries + 1); } else { status('Lost the host. Press Back, then Join again.', 'warn'); refreshUi(); } });
   }, 1500);
 }
 // lost the host mid-match (MP-1): rejoin the same room code; the host lets us back in with our score (lateJoin). If the
@@ -240,8 +242,9 @@ function liveRejoin(code, tries, saved, sc = S.succ) { // sc: carried along, sin
   if (tries === 1) hud.banner('Connection lost', 'Reconnecting…', 'wave');
   setTimeout(() => {
     if (!S.client || S.link || !S.reconnecting) return; // quit meanwhile, or already back
-    joinCode(name, code, skin, spec).then(() => refreshUi()).catch((e) => {
-      if (!S.client || !S.reconnecting) return;
+    const run = joinCode(name, code, skin, spec), tok = S.tok;
+    run.then(() => refreshUi()).catch((e) => {
+      if (!S.client || !S.reconnecting || S.tok !== tok) return; // DR-C19
       if (e && e.type === 'peer-unavailable' && sc && sc.code && G.match) { S.succ = sc; S.reconnecting = false; if (migrate(saved)) return; }
       if (tries < LIVE_REJOIN.tries) { liveRejoin(code, tries + 1, saved, sc); return; }
       S.reconnecting = false; S.live = false; clearProxies(); cb.abort('Lost the connection to the host.'); refreshUi();
@@ -357,7 +360,7 @@ function migrate(saved) {
       if (S.link || !S.reconnecting) return;
       if (tries++ > 8) { S.reconnecting = false; if (S.client) { clearProxies(); S.cb.abort('Couldn’t reach the new host.'); refreshUi(); } return; }
       S.liveCtx = { retry: () => setTimeout(go, 1500), last: false }; // MP-6: 'Room is full' from the new host: try again (go caps the tries)
-      joinCode(me, sc.code, skin, spec).catch(() => setTimeout(go, 1500)); // MP-3: a spectator comes back as a spectator
+      const run = joinCode(me, sc.code, skin, spec), tok = S.tok; run.catch(() => { if (S.tok === tok) setTimeout(go, 1500); }); // DR-C19. MP-3: a spectator comes back as a spectator
     };
     setTimeout(go, 1800);
   }
