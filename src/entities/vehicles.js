@@ -586,9 +586,12 @@ function engineSound(v) {
     o.connect(f); o2.connect(f); f.connect(g); g.connect(masterNode()); o.start(); o2.start();
     v.engine = { o, o2, f, g };
   }
-  if (v.spec.fly && !v.engine.lfo) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 11; lg.gain.value = 0.06; lfo.connect(lg); lg.connect(v.engine.g.gain); lfo.start(); v.engine.lfo = lfo; v.engine.o.type = 'triangle'; }
+  if (v.spec.fly && !v.engine.lfo) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 11; lg.gain.value = 0.06; lfo.connect(lg); lg.connect(v.engine.g.gain); lfo.start(); v.engine.lfo = lfo; v.engine.lg = lg; v.engine.o.type = 'triangle'; }
   const L = G.camera.position, d = Math.hypot(L.x - v.x, L.y - v.y, L.z - v.z), sp = v.spec.fly ? Math.min(1, (v.rotorSpeed || 0) / 30) : Math.abs(v.speed) / JEEP.maxF;
-  if (v.engine.lfo) { v.engine.lfo.frequency.setTargetAtTime(4 + sp * 8, ctx.currentTime, 0.2); }
+  if (v.engine.lfo) {
+    v.engine.lfo.frequency.setTargetAtTime(4 + sp * 8, ctx.currentTime, 0.2);
+    v.engine.lg.gain.setTargetAtTime(0.06 * Math.min(1, (1 + 144 * 0.012) / (1 + d * d * 0.012)), ctx.currentTime, 0.08); // DR-F5: the throb fades like the engine does; full out to 12 m (the pilot's own camera)
+  }
   const t = ctx.currentTime;
   v.engine.o.frequency.setTargetAtTime(42 + sp * 70, t, 0.08); v.engine.o2.frequency.setTargetAtTime(21 + sp * 35, t, 0.08);
   v.engine.f.frequency.setTargetAtTime(300 + sp * 700, t, 0.1);

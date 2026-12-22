@@ -116,6 +116,15 @@ await page.evaluate(() => {
   check('B16 engine: on while driving, off paused, on again, off at the end', r.driving && r.paused[0] === 'paused' && !r.paused[1] && r.resumed && r.ended[0] === 'ended' && !r.ended[1], r);
 }
 
+{ // F5: the rotor throb fades with distance; near the pilot's camera it is as loud as it was
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, P = go({ map: 'gorge', count: 1 }, {}, { vehicles: true }), v = V('heli'), b = G.bots[0], out = {}; F.enterVehicle(b, v, 0); b.vRoute = null; b.dummy = true; __step(3); let last = 0.06; const px = P.x, pz = P.z, g = v.engine && v.engine.lg && v.engine.lg.gain;
+    if (g) { const f = g.setTargetAtTime.bind(g); g.setTargetAtTime = (x, ...a) => { last = x; return f(x, ...a); }; }
+    // the game's own sound code, with the camera d metres away: move the helicopter, not the listener
+    for (const d of [5, 11, 30, 80]) { put(P, px, 8, pz); __step(1); const c = G.camera.position; Object.assign(v, { x: c.x + d, y: c.y, z: c.z, vx: 0, vy: 0, vz: 0 }); b.dummy = true; __step(1); const e = G.camera.position; out[d] = { at: r2(Math.hypot(e.x - v.x, e.y - v.y, e.z - v.z)), throb: Math.round(last * 1e4) / 1e4 }; } return out; });
+  check('F5 throb unchanged up to 11 m', r[5].throb === 0.06 && r[11].throb === 0.06, r);
+  check('F5 throb fades further out', r[30].throb < 0.02 && r[80].throb < 0.004, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
