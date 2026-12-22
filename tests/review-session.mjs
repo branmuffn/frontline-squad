@@ -347,6 +347,16 @@ T1.C18 = async () => {
   check('C18: the match after a warm-up starts once', n === 1 && h.live, { n, h });
 };
 
+// C21: ANNA is kicked while she waits in the lobby: the first screen with the reason, not a room with a working Ready button.
+T1.C21 = async () => {
+  await room(H, { mode: 'ffa' }, [[B, 'BEN']], false); await ev(A, () => { window.__frontline.net.leave(); window.__frontline.openMp(); }); const inv = await ev(H, () => window.__frontline.net.hostInvite());
+  await ev(A, (c) => { document.getElementById('mpReplyOut').value = ''; document.getElementById('mpInviteIn').value = c; document.getElementById('mpReply').click(); }, inv); const rep = await until(A, () => document.getElementById('mpReplyOut').value);
+  await ev(H, (r) => window.__frontline.net.hostAccept(r), rep); await until(A, () => !!window.__frontline.net.session.slot); await sleep(40);
+  const st = () => ev(A, () => ({ role: window.__frontline.net.session.role, panel: document.querySelector('#mp .panel').dataset.state, status: document.getElementById('mpStatus').textContent })), a0 = await st();
+  await ev(H, () => window.__frontline.net.kick(window.__frontline.net.session.remotes.find((r) => r.name !== 'BEN').slot)); await sleep(80); const a1 = await st();
+  check('C21: kicked in the lobby: back to the first screen, with the reason', a0.panel === 'client' && a1.role === null && a1.panel === 'choose' && /removed you/.test(a1.status), { a0, a1 });
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

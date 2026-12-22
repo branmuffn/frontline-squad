@@ -613,7 +613,7 @@ function clientMsg(m) {
       if (S.reconnecting && S.liveCtx && m.why === 'Room is full.') { S.liveCtx.full = true; return; } // mid-match reconnect: our old copy may still hold the seat; onclose tries again
       if (S.reconnecting) { S.reconnecting = false; S.liveCtx = null; S.why = m.why; S.joined = null; status(m.why, 'warn'); clearProxies(); S.cb.abort(m.why); refreshUi(); return; } // refused for good (version, removed): end the match with the reason
       S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
-    case 'kicked': status('The host removed you from the room.', 'warn'); { const was = S.live; S.live = false; leave(true); if (was) S.cb.abort('The host removed you from the room.'); else refreshUi(); } return;
+    case 'kicked': S.live = false; leave(true); S.cb.abort('The host removed you from the room.'); refreshUi(); return; // DR-C21: also from the lobby or the end screen: back to the first screen, with the reason
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
     case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg;
       { const me = (S.lobby || []).find((p) => p.slot === S.slot); if (me && me.name) S.name = me.name; } // DR-C3: the host may have renamed us (BOB2); the take-over list uses that name
