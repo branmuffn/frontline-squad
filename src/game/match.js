@@ -342,6 +342,7 @@ function finishEnd(reason) {
   G.state = 'ended';
   const P = G.player;
   let result, title, detail;
+  if (G.spectating) G.units = G.units.filter((u) => u !== P); // DR-C12: a watcher isn't on the final board
   if (m.hook && m.hook.result) ({ result, title, detail } = m.hook.result());
   else if (m.mode === 'ffa') {
     const ranks = [...G.units].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
@@ -360,6 +361,7 @@ function finishEnd(reason) {
     result = 'survival'; title = 'Overrun';
     detail = `You held out until wave ${m.wave} with ${m.points.toLocaleString()} points.`;
   }
+  if (G.spectating || m.warmup) { result = 'draw'; title = m.warmup ? 'Warm-up over' : 'Match over'; if (m.warmup) detail = 'Nothing here counts toward XP or Career.'; } // DR-C12, DR-C26
   const summary = finishMatch(result);
   hud.endMatch();
   stopAmbience();

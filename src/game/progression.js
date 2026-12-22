@@ -61,7 +61,7 @@ export function awardKill(victim, info, victimStreak) {
 // Called once when a match ends normally. Returns a summary for the end screen.
 export function finishMatch(result) {
   const m = G.match, pr = G.profile, c = pr.career, p = G.player;
-  if (m.mode === 'sandbox' || m.mode === 'range') return { xpBefore: pr.xp, xpAfter: pr.xp, lines: [], total: 0, newBest: false }; // count for nothing
+  if (m.mode === 'sandbox' || m.mode === 'range' || m.warmup || G.spectating) return { xpBefore: pr.xp, xpAfter: pr.xp, lines: [], total: 0, newBest: false }; // count for nothing (DR-C12: nor does watching; DR-C26: nor a warm-up)
   if (m.mode !== 'survival') award('complete', 'Match completed', XP.complete, true);
   if (result === 'victory') award('win', 'Victory', XP.win, true);
   const xpBefore = pr.xp;

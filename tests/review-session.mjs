@@ -297,6 +297,22 @@ T3.C25 = async () => {
   await ev(H, () => { window.__frontline.G.player.team = 1; }); await run([H, A], 12); const h = (await unit(A, 'HOST')).style; check('C25: an infected host looks infected', h === 'infected', h);
 };
 
+// C12: a watcher and a host who only watches: no match, no win, no XP in Career, a neutral end screen without themselves on
+// the board. The players' match counts as before. D11: a joiner's time played counts.
+const career = (p) => ev(p, () => { const q = window.__frontline.G.profile; return [q.xp, q.career.matches, q.career.wins, q.career.seconds]; });
+const endScreen = (p) => ev(p, () => { for (let i = 0; i < 300 && window.__frontline.G.state === 'finale'; i++) window.__step(4, 50); return { title: document.getElementById('endTitle').textContent, detail: document.getElementById('endDetail').textContent, board: document.getElementById('endBoard').textContent }; });
+T3.C12 = async () => {
+  await room(H, { mode: 'ctf', hostWatch: true }, [[A, 'ANNA'], [B, 'WES', true]]); const c0 = [await career(H), await career(B), await career(A)];
+  await ev(H, () => { window.__frontline.G.match.teamScores = [1, 5]; window.__frontline.endMatch('time'); }); await sleep(60); const e = [await endScreen(H), await endScreen(B), await endScreen(A)], c1 = [await career(H), await career(B), await career(A)];
+  check('C12: watching counts for nothing', String(c1.slice(0, 2)) === String(c0.slice(0, 2)) && e[0].title === 'Match over' && e[1].title === 'Match over' && /1.*5/.test(e[1].detail) && !/WES/.test(e[1].board), { c0, c1, e });
+  check('C12: playing still does', c1[2][1] === c0[2][1] + 1 && c1[2][2] === c0[2][2] + 1 && c1[2][0] > c0[2][0] && e[2].title === 'Victory', { c0, c1 });
+};
+// C26: the only friend leaves during the warm-up: no win, no career match, no XP.
+T3.C26 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']], false); await ev(H, () => window.__frontline.net.hostWarmup()); await sleep(40); await run([H, A], 40); await ev(H, () => { for (let i = 0; i < 9; i++) window.__step(8, 50); window.__frontline.G.player.kills = 2; }); const c0 = await career(H);
+  await ev(A, () => window.__frontline.net.leave()); await sleep(80); const e = await endScreen(H), c1 = await career(H); check('C26: a warm-up never counts', String(c0) === String(c1) && e.title === 'Warm-up over', { c0, c1, e });
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
