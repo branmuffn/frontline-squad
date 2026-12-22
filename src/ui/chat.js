@@ -1,5 +1,6 @@
 // Multiplayer text chat: one log shown in the lobby and (fading) on the HUD; T or Enter opens the in-match input.
 import { esc } from '../core/util.js';
+import { input } from '../core/input.js';
 let lines = [], fade = 0, sendFn = null, heard = 0;
 const el = (id) => document.getElementById(id);
 export function reset() { lines = []; heard = 0; render(); }
@@ -37,10 +38,13 @@ let closedT = 0;
 export const typingOrJustClosed = () => isOpen() || Date.now() - closedT < 400;
 function close() { closedT = Date.now(); const i = el('chatIn'); i.classList.add('hidden'); i.blur(); el('chatlog').classList.remove('typing'); clearTimeout(fade); fade = setTimeout(() => el('chatlog').classList.remove('fresh'), 6000); }
 export const closeChat = () => close();
+// DR-E17: Chinese, Japanese and Korean typing: the Enter (or Tab, Esc) that only picks a word belongs to the word, not to the
+// chat (229 = Safari's sign for it). Computers only: a phone keyboard can count every word as unfinished, and its Enter must send.
+export const composing = (e) => !input.touch && (!!e.isComposing || e.keyCode === 229);
 export function initChat() {
   const i = el('chatIn');
   i.addEventListener('keydown', (e) => {
-    e.stopPropagation();
+    e.stopPropagation(); if (composing(e)) return;
     if (e.key === 'Enter') { e.preventDefault(); const v = i.value; close(); if (v.trim() && sendFn) sendFn(v, curTeam); }
     else if (e.key === 'Tab') { e.preventDefault(); if (canSwitch) { curTeam = !curTeam; paintIn(); } }
     else if (e.key === 'Escape') { e.preventDefault(); close(); }

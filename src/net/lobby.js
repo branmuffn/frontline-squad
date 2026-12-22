@@ -244,7 +244,7 @@ export function initLobby(cb) {
   });
   $('mpPlayers').addEventListener('click', (e) => { const b = e.target.closest('.kick'); if (b) net.kick(+b.dataset.slot); });
   $('mpReady').addEventListener('click', () => { goFullscreen(); net.setReady(!net.session.ready); updateStart(); });
-  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { net.sendChat(e.target.value); e.target.value = ''; } });
+  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !chat.composing(e)) { net.sendChat(e.target.value); e.target.value = ''; } });
   // Join plays, Watch spectates (SP1, Brian 2026-11-15: two buttons instead of a Spectate box that was easy to tick)
   const join = (watch) => {
     const code = $('mpCode').value.trim().toUpperCase();

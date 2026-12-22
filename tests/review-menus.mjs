@@ -13,6 +13,10 @@ const HELP = () => {
   // chosen or not: every choice button must say the same to a screen reader as its look (class sel / on) says
   window.unsaid = (box) => { const all = [...document.querySelectorAll(box + ' button')], st = (b) => b.getAttribute('aria-pressed') || b.getAttribute('aria-selected'), look = (b) => b.classList.contains('sel') || b.classList.contains('on');
     return all.length && all.some(look) && all.every((b) => st(b) === String(look(b))) ? [] : [box]; };
+  // Enter in a chat box; w = { isComposing } or { keyCode: 229 } while a word is still being picked
+  window.enter = (el, w = {}) => { const e = new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true, cancelable: true }); for (const k in w) Object.defineProperty(e, k, { value: w[k] }); el.dispatchEvent(e); };
+  window.lobbyChat = () => { window.__NET_OPTS = { nobroker: true }; F.openMp(); $('mpHost').click(); const i = $('mpChatIn'), o = [], said = () => ($('mpChatLog').textContent.match(/ni hao/g) || []).length;
+    for (const w of [{ isComposing: true }, { keyCode: 229 }, {}]) { i.value = 'ni hao'; enter(i, w); o.push(said(), i.value); } $('mpBack').click(); $('mpBack').click(); return o; };
   window.leave = () => { if (F.G.state === 'paused') { $('quit').click(); $('quit').click(); } };
 };
 const { page, errors, browser } = await open({ stub: true, w: 1280, h: 720 });
@@ -89,6 +93,12 @@ await ev(HELP);
     b().click(); key('KeyN', document.body); o.push(k.reload); b().click(); key('KeyR', document.body); o.push(k.reload); $('settingsDone').click(); return o; });
   check('DR-E16 another Settings tab cancels "Press a key"; picking a key still works', eq(r, [true, 'Press a key…', false, false, 'KeyR', 'Tab', 'R', 'KeyN', 'KeyR']), r);
 }
+{ // DR-E17: the Enter that picks a Chinese / Japanese / Korean word doesn't send the chat
+  const r = await ev(() => { const o = [], i = $('chatIn'), up = () => !i.classList.contains('hidden'); play(); F.G.mp = { live: true }; key('KeyT', document.body); o.push(up()); i.value = 'ni hao';
+    for (const w of [{ isComposing: true }, { keyCode: 229 }, {}]) { enter(i, w); o.push(up()); } F.G.mp = null; key('Escape', document.body); leave(); return o; });
+  check('DR-E17 match chat stays open while a word is picked, a normal Enter sends and closes', eq(r, [true, true, true, false]), r);
+  const l = await ev(() => lobbyChat()); check('DR-E17 lobby chat: the same', eq(l, [0, 'ni hao', 0, 'ni hao', 1, '']), l);
+}
 //--next
 //--phone
 { // a phone, 915x412
@@ -126,6 +136,9 @@ await ev(HELP);
     check('DR-E15 Crouch held through death: you come back standing', c.state === 'playing' && eq([c.held, c.lifted], [[false, false, false], [false, false, false]]), c);
     check('DR-E15 pausing in the countdown with a thumb on Crouch: you start standing', c.paused === 'paused' && eq([c.resumed, c.after], [[false, false, false], [false, false, false]]), c);
     check('DR-E15 a tap still crouches, a long press still goes prone, a tap gets up', c.tap[0] && c.long[1] && !c.up[1], c);
+  }
+  { // DR-E17: phone keyboards mark ordinary words as unfinished, so there Enter always sends
+    const l = await pev(() => lobbyChat()); check('DR-E17 phone: Enter always sends', eq(l, [1, '', 2, '', 3, '']), l);
   }
   //--next phone
   check('no page errors (phone)', P.errors.length === 0, P.errors.slice(0, 3)); await P.browser.close();
