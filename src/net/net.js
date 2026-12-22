@@ -335,7 +335,7 @@ function scoreSnap() {
   return s;
 }
 function migrate(saved) {
-  const sc = S.succ, m = G.match; if (!sc || !m) return false;
+  const sc = S.succ, m = G.match; if (!sc || !m || !sc.order.length) return false; // DR-C15: nobody left to take over (only watchers)
   const keep = { time: m.time, ts: m.teamScores && m.teamScores.slice(), scores: saved || scoreSnap() };
   const me = S.name, first = sc.order[0] === me, cfg = { ...sc.cfg, hostWatch: false }, skin = S.skin, spec = S.spectate; // the new host was playing: they keep playing
   hud.banner('Host left', first ? 'You are taking over the match…' : `${sc.order[0]} is taking over…`);
@@ -623,7 +623,7 @@ function clientMsg(m) {
     case 'po': if (!Number.isFinite(m.c)) return; S.rtt = S.rtt ? S.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
     case 'closed': S.why = 'The host closed the room.'; S.joined = null; status(S.why, 'warn');
       if (S.reconnecting) { S.reconnecting = false; S.liveCtx = null; clearProxies(); S.cb.abort(S.why); refreshUi(); return; } // MP-6: closed while we were getting back in: say so, don't sit on a frozen map
-      if (S.live && S.succ && S.succ.code) { S.link = null; migrate(); return; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
+      if (S.live && S.succ && S.succ.code) { const L = S.link; S.link = null; if (migrate()) return; S.link = L; } if (S.live) { S.live = false; S.cb.abort('The host closed the room.'); } return;
     case 'start': clientStart(m); return;
     case 'succ': S.succ = m; return;
     case 'abort': if (S.live) { S.live = false; clearProxies(); S.cb.abort(m.w ? 'Warm-up over: press Ready, the match starts when everyone is ready.' : 'The host ended the match.'); } return;

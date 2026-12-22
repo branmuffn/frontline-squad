@@ -245,6 +245,12 @@ T1.C20 = async () => {
   check('C20: a late watcher follows the players to the new host', o && String(o.order) === 'ANNA' && a.role === 'host' && b.reconnecting && /ANNA is taking over/.test(b.banner), { o, b });
 };
 
+// C15: only a watcher in the room, and the host leaves: "The host closed the room", not "undefined is taking over".
+T1.C15 = async () => {
+  await room(H, { mode: 'ffa', count: 3 }, [[A, 'ANNA', true]]); await ev(H, () => window.__frontline.net.leave()); await sleep(80); await run([A], 8); const a = await me(A);
+  check('C15: a watcher left alone is told the host closed the room', a.scr === 'mp' && !a.reconnecting && /host closed the room/i.test(a.status) && !/undefined/.test(a.banner), a);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
