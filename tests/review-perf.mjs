@@ -66,6 +66,21 @@ await page.evaluate(() => {
   check('DR-F1b shadows from the first frame of a match', r.match.every(Boolean), r.match);
 }
 
+// ---- DR-F8: ping markers free their picture on a double tap and at a rematch
+{
+  const r = await page.evaluate(() => {
+    const F = window.__frontline, G = F.G, o = {}; let seen = new Set();
+    const start = () => { F.deploy({ mode: 'ffa', map: 'yard', skill: 1, count: 1 }); window.__step(80, 50); G.player.protectUntil = 1e9; G.player.pitch = -0.4; window.__step(2); };
+    const ping = () => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyH' })); G.scene.traverse((q) => { if (q.isSprite && q.renderOrder === 20) seen.add(q.material.map); }); };
+    const freed = () => { const a = [...seen]; seen = new Set(); return [a.length, a.filter((t) => window.__freed.has(t)).length]; };
+    start(); for (let i = 0; i < 4; i++) { ping(); window.__step(6); ping(); window.__step(130, 50); } o.double = freed(); // tap, tap: Danger replaces Here
+    ping(); window.__step(2); const up = [...seen][0]; o.upKept = !!up && !window.__freed.has(up); start(); o.rematch = freed();
+    return o;
+  });
+  check('DR-F8 double tap: both markers free their picture', r.double[0] === 8 && r.double[1] === 8, r);
+  check('DR-F8 a marker still up at a rematch is freed (and not before)', r.upKept && r.rematch[0] === 1 && r.rematch[1] === 1, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK review-perf');
 process.exitCode = fails.length ? 1 : 0;
