@@ -422,12 +422,12 @@ function hostWatch() {
   hud.notice(input.touch ? 'You are hosting and watching · tap: next player' : 'You are hosting and watching · click: next player · V: their eyes / chase cam');
 }
 const spawnOf = (u) => ({ x: u.x, y: u.y, z: u.z, yaw: u.yaw });
-const sendSpecStart = (r, cfg) => (r.out = false, r.link.send({ t: 'start', cfg, uid: 0, team: -1, spec: true, sp: { x: 0, y: 0, z: 0, yaw: 0 }, seq: 0, hostName: S.name }));
+const sendSpecStart = (r, cfg, late) => (r.out = false, r.link.send({ t: 'start', cfg, uid: 0, team: -1, spec: true, sp: { x: 0, y: 0, z: 0, yaw: 0 }, seq: 0, hostName: S.name, late }));
 // A joiner still in the lobby while the host plays (its start went missing) asks again; it drops straight in, like a
 // late joiner. Only players the host still counts as in the match (a unit, or watching): one who quit stays out.
 function resendStart(r) {
   if (!S.live || !r.hello) return;
-  if (r.spec) { if (!r.out) sendSpecStart(r, S.liveCfg); return; }
+  if (r.spec) { if (!r.out) { sendSpecStart(r, S.liveCfg, true); sendRoster(true); } return; } // the roster too: a start clears it, and nobody was to be seen
   if (!r.unit) return;
   r.link.send({ t: 'start', cfg: S.liveCfg, uid: r.unit.id, team: r.unit.team, sp: spawnOf(r.unit), seq: r.seq, hostName: S.name, late: true });
   sendRoster(true);
@@ -662,7 +662,8 @@ function clientMsg(m) {
     case 'gift': if (m.r === 'refill') refillPlayer(); else { grantStreak(m.r); hud.banner('Care package', m.r.toUpperCase()); } break;
     case 'hm': hud.hitMarker(m.k); play('hit', null, { important: true }); break;
     case 'gr': case 'rk': replaySpawn(m, unitById(m.o)); break;
-    case 'dr+': S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; drops[drops.length - 1].until = Infinity; /* DR-C11: the host says when it's gone ('dr-'); a late joiner's clock still jumps to the host's */ S.replay = false;
+    case 'dr+': if (drops.some((d) => d.key === m.k)) break; // told twice (a snapshot overtook our start, so we asked again: 'need')
+      S.replay = true; dropWeapon(m.id, m.p[0], m.p[1], m.p[2]); drops[drops.length - 1].key = m.k; drops[drops.length - 1].until = Infinity; /* DR-C11: the host says when it's gone ('dr-'); a late joiner's clock still jumps to the host's */ S.replay = false;
       if (m.up) tellPower(m.id); break;
     case 'dr-': { const d = drops.find((x) => x.key === m.k); if (d) removeDrop(d); break; }
     case 'give': clientGive(m); break;

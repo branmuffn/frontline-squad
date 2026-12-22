@@ -36,7 +36,9 @@ function addSentry(s) {
 const strike = (x, z, owner) => Array.from({ length: 6 }, (_, i) => { const a = rand(0, 6.28), r = rand(0, 6.5); return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, at: G.now + 1.6 + i * 0.55 + rand(0, 0.25), whistled: false, owner }; });
 // joiner side: mirrored strikes and sentries (visual only; the host applies all damage)
 export function netStreak(m, owner) {
-  if (m.t === 'mor') for (const [x, z, at] of m.s) streakState.shells.push({ x, z, at, whistled: false, owner: null, ghost: true });
+  const st = streakState, twice = m.t === 'sen' ? st.sentries : m.t === 'crate' ? st.crates : null; // the catch-up for a newcomer may come twice (net.js 'need')
+  if (m.p && twice && twice.some((q) => q.key === m.k)) return;
+  if (m.t === 'mor') for (const [x, z, at] of m.s) st.shells.some((q) => q.at === at && q.x === x) || st.shells.push({ x, z, at, whistled: false, owner: null, ghost: true });
   else if (m.t === 'sen' && m.p) { const [x, y, z, yaw] = m.p, sn = makeSentry(x, y, z, yaw, owner || G.player); sn.key = m.k; sn.until = m.u; sn.ghost = true; streakState.sentries.push(sn); }
   else if (m.t === 'sen') { const i = streakState.sentries.findIndex((q) => q.key === m.k); if (i >= 0) { explodeSentry(streakState.sentries[i]); streakState.sentries.splice(i, 1); } }
   else if (m.t === 'crate') { if (m.p) { const c = makeCrate(m.p[0], m.p[1], m.p[2], owner); c.key = m.k; c.ghost = true; if (m.l) c.fy = c.y; } else removeCrate(streakState.crates.find((q) => q.key === m.k)); }

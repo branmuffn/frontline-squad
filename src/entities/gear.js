@@ -101,7 +101,7 @@ export function useEquipment(P) {
   placeClaymore(P, x, y, z, P.yaw);
 }
 export function netClaymore(m, owner) { // joiner: mirrored from the host
-  if (m.p) placeClaymore(owner, m.p[0], m.p[1], m.p[2], m.p[3], m.k);
+  if (m.p) { if (!claymores.some((q) => q.key === m.k)) placeClaymore(owner, m.p[0], m.p[1], m.p[2], m.p[3], m.k); } // once, though the catch-up may come twice
   else { const c = claymores.find((q) => q.key === m.k); if (c) { const i = claymores.indexOf(c); claymores.splice(i, 1); disposeObject(c.mesh); if (m.x === 2) { explosion(c.x, c.y + 0.3, c.z, 0.8); play('explosion', { x: c.x, y: c.y, z: c.z }, { important: true, range: 120 }); } } }
 }
 function detonate(c) {

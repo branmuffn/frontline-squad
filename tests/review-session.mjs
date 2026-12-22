@@ -232,6 +232,18 @@ T2.C11 = async () => {
   check('C11: claymores, sentries and care packages too, also for a watcher', w.every((x) => x === '1,1,1'), w);
 };
 
+// Follow-up to C11: a snapshot can overtake the start (another channel). The page then asks for its start ('need'), as here.
+// What lies around must still be there once, and a watcher must still see the players.
+T2.need = async () => {
+  await room(H, { mode: 'ffa', power: false }, [[A, 'ANNA']]);
+  await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'ANNA'), l = u.rec.link; F.worldprops.dropWeapon('ak47', 4, 0, 3); F.placeClaymore(F.G.player, 5, 0, 5, 0); u.sready = ['sentry', 'care']; l.onmsg({ t: 'use', id: 'sentry', x: u.x + 1, z: u.z, yaw: 0 }); l.onmsg({ t: 'use', id: 'care', x: 6, z: 6 }); }); await run([H, A], 8);
+  const see = (p) => ev(p, () => { const F = window.__frontline, s = F.streakState; return [F.worldprops.drops.length, F.claymores.length, s.sentries.length, s.crates.length, F.G.units.filter((u) => !u.isPlayer).length].join(); });
+  const ask = async (spec) => { await join(H, B, 'BEN', spec); await ev(B, () => window.__frontline.net.session.link.send({ t: 'need' })); await sleep(60); await run([H, A, B], 16); return see(B); };
+  const p = await ask(false); await ev(B, () => window.__frontline.net.leave()); await sleep(60); const w = await ask(true);
+  check('C11 again: asking twice for the start shows nothing twice', p === '1,1,1,1,2', p);
+  check('C11 again: a watcher who asks twice still sees the players', w === '1,1,1,1,2', w);
+};
+
 // C16: BEN comes in while the host's tab is hidden: he is told why nothing moves, and when it goes on.
 T2.C16 = async () => {
   await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await hidden(H, true); await sleep(40); await join(H, B, 'BEN'); await run([A, B], 24);

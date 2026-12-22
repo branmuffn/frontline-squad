@@ -391,7 +391,7 @@ const zombies = {
   netGive(m) { zGive(m.id); play('pickup'); hud.notice(m.box ? `The box gave you ${WEAPONS[m.id].name}` : m.owned ? `${WEAPONS[m.id].name} ammo` : `Bought ${WEAPONS[m.id].name}`); },
   netItems: () => powerups.map(puMsg), // DR-C11: what already lies around, for someone who joins late
   netPowerup(m) {
-    if (m.a === '+') spawnPowerup(m.x, m.y, m.z, POWERUPS.find((p) => p[0] === m.id), m.k);
+    if (m.a === '+') powerups.some((p) => p.key === m.k) || spawnPowerup(m.x, m.y, m.z, POWERUPS.find((p) => p[0] === m.id), m.k);
     else { const i = powerups.findIndex((p) => p.key === m.k); if (i >= 0) { disposeObject(powerups[i].mesh); powerups.splice(i, 1); } }
   },
   clientUpdate() {
