@@ -342,8 +342,9 @@ function migrate(saved) {
     const cap = input.touch || myDevice() === 'phone' ? phoneBotCap(cfg) : null; if (cap !== null) cfg.count = cap;
     hostOpen(me, cfg, skin, sc.code);
     S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
-    S.cb.deploy(cfg);
-    const P = G.player, mine = keep.scores[me]; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; }
+    const mine = keep.scores[me];
+    S.cb.deploy(mine && mine.team < 2 ? { ...cfg, hostTeam: mine.team } : cfg); // DR-C4: the new host stays on their side (only this deploy: not in S.liveCfg)
+    const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; }
     G.match.time = keep.time; if (keep.ts) G.match.teamScores = keep.ts; G.state = 'playing';
     chat.add('', 'You are now the host. Others are reconnecting…', 'sys');
     if (cap !== null) chat.add('', `Phone host: bots set to ${cap}${G.match.teams ? ' a side' : ''} to keep it smooth.`, 'sys');

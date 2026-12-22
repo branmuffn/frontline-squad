@@ -92,6 +92,17 @@ T1.C3 = async () => {
   check('C3: a renamed player takes over, with its score', b.role === 'host' && b.live && k === 4, { b, k });
 };
 
+// C4: ANNA is on team 1 and leading when she takes over: same side, same score, sides still even, BEN still an enemy.
+T1.C4 = async () => {
+  await room(H, { mode: 'tdm', count: 3 }, [[A, 'ANNA'], [B, 'BEN']]);
+  const t0 = [(await me(A)).team, (await me(B)).team]; await ev(H, () => { window.__frontline.G.match.teamScores = [2, 7]; }); await run([H, A, B], 60);
+  await ev(B, () => window.__frontline.net.leave()); await sleep(60); await ev(H, () => window.__frontline.net.leave()); await sleep(80);
+  const a = await ev(A, () => { const G = window.__frontline.G, n = [0, 0]; for (const u of G.units) n[u.team]++; return { role: window.__frontline.net.session.role, team: G.player.team, ts: G.match.teamScores, sides: n, kept: Object.keys(window.__frontline.net.session.liveCfg).includes('hostTeam') }; });
+  check('C4: the new host stays on their side with the score, sides even', t0[0] === 1 && a.role === 'host' && a.team === 1 && String(a.ts) === '2,7' && String(a.sides) === '3,3' && !a.kept, { t0, a });
+  await ev(A, () => { window.__frontline.net.session.code = 'KQXPB'; }); await join(A, B, 'BEN'); await run([A, B], 24); const b = await unit(B, 'ANNA');
+  check('C4: a joiner sees the new host on that side too', b && b.team === 1, b);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
