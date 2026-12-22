@@ -71,6 +71,14 @@ await T('DR-A4 Redeploy leaves a carried flag behind', () => {
   return { ...o, state: G.state, still: H.isCarrier(P), flag: n[0], moved: Math.hypot(n[2] - at.x, n[4] - at.z), away: Math.hypot(P.x - at.x, P.z - at.z), score: G.match.teamScores.join() };
 }, (r) => r.had && r.state === 'playing' && !r.still && r.flag === 2 && r.moved < 2 && r.away > 10 && r.score === '0,0');
 
+// A6: Redeploy skipped the mode's spawn step, so an infected player lost their speed until the next death
+await T('DR-A6 an infected player keeps their speed after Redeploy', () => {
+  const F = window.__frontline, G = F.G, P = K.go({ mode: 'infection', count: 5 });
+  for (const b of G.bots) b.protectUntil = 1e9;
+  if (P.team !== 1) { P.protectUntil = 0; F.damage(P, 999, G.units.find((u) => u.team === 1), { weapon: 'knife', melee: true }); K.step(260); }
+  const before = P.speedMul; K.pauseThen('redeploy'); K.step(3); return { team: P.team, state: G.state, before, after: P.speedMul };
+}, (r) => r.team === 1 && r.state === 'playing' && r.before === 1.25 && r.after === 1.25);
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));

@@ -198,7 +198,7 @@ function redeploy() {
   if (G.state !== 'paused' || G.pausedFrom !== 'playing' || !P || !P.alive || G.now - P.lastHitAt < 4) return;
   G.state = 'playing';
   if (G.match.mode === 'survival') kill(P, null, { weapon: 'redeploy', noStreak: true });
-  else { const H = G.match.hook; if (H && H.onRedeploy) H.onRedeploy(P); const streak = P.streak, s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); P.streak = streak; }
+  else { const H = G.match.hook; if (H && H.onRedeploy) H.onRedeploy(P); const streak = P.streak, s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); P.streak = streak; if (H && H.onSpawn) H.onSpawn(P); } // DR-A6: a mode's own spawn setup (an infected player's speed)
   G.pausedFrom = G.state; G.state = 'paused';
   resume();
 }
