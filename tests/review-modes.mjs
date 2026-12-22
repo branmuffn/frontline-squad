@@ -9,16 +9,16 @@ import { open } from './harness.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), { chromium } = createRequire(import.meta.url)('playwright');
 const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8'), HTML = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
 const fail = [], only = process.argv[2]; // only = one solo finding, e.g. A16
-const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
+const t0 = Date.now(), check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id} (${((Date.now() - t0) / 1000).toFixed(0)} s)${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
 const { browser, page, errors } = await open({ stub: true, w: 640, h: 360 });
 const T = async (id, fn, good) => { if (only && !id.startsWith(`DR-${only} `)) return; let r; try { r = await page.evaluate(fn); } catch (e) { check(id, false, String(e.message).split('\n')[0]); return; } check(id, !!good(r), r); };
 await page.evaluate(() => {
   const F = window.__frontline, D = document;
   const key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
   window.K = {
-    key, $: (id) => D.getElementById(id), step: (n) => window.__step(n),
+    key, $: (id) => D.getElementById(id), step: (n, ms) => window.__step(n, ms),
     // a match that has started, bots standing still
-    go(o, frames = 200) { F.input.freeLook = true; F.deploy({ map: 'yard', skill: 1, count: 3, ...o }); window.__step(frames); for (const b of F.G.bots) { b.brain.stunUntil = 1e9; b.protectUntil = 0; } F.G.player.protectUntil = 1e9; return F.G.player; },
+    go(o, frames = 68) { F.input.freeLook = true; F.deploy({ map: 'yard', skill: 1, count: 3, ...o }); window.__step(frames, 50); for (const b of F.G.bots) { b.brain.stunUntil = 1e9; b.protectUntil = 0; } F.G.player.protectUntil = 1e9; return F.G.player; },
     pauseThen(id, clicks = 1) { F.input.freeLook = true; F.G.player.lastHitAt = -10; key('Escape'); for (let i = 0; i < clicks; i++) D.getElementById(id).click(); },
     quit() { K.pauseThen('quit', 2); },
     fall(u) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); },
@@ -62,7 +62,7 @@ await T('DR-A2 Search & Destroy shows the round clock and the bomb countdown', (
 await T('DR-A3 Use picks up guns and opens care packages in Search & Destroy', () => {
   const F = window.__frontline, G = F.G, st = F.streakState, P = K.go({ mode: 'snd', count: 4 }), o = {};
   F.worldprops.dropWeapon('rpg', P.x, P.y, P.z, null, true); K.step(3); o.prompt = K.$('prompt').textContent; K.key('KeyE'); K.step(2); o.gun = P.weapons.includes('rpg');
-  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); o.dropped = st.crates.length; if (st.crates[0]) K.put(P, st.crates[0]); K.step(2); K.key('KeyE'); K.step(2); o.left = st.crates.length;
+  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(80, 50); o.dropped = st.crates.length; if (st.crates[0]) K.put(P, st.crates[0]); K.step(2); K.key('KeyE'); K.step(2); o.left = st.crates.length;
   // on a site E still belongs to the bomb: a gun lying there stays on the floor
   let site = null; for (const u of G.bots) if (u.team === P.team) { const g = G.match.hook.botGoal(u); if (g) site = g; }
   K.put(P, site); F.worldprops.dropWeapon('m249', P.x, P.y, P.z, null, true); K.step(3); o.plantHint = K.$('prompt').textContent; K.key('KeyE'); K.step(2); o.tookOnSite = P.weapons.includes('m249'); return o;
@@ -132,7 +132,7 @@ await T('DR-A12 Counter-UAV from the Sandbox weapon menu jams at once', () => {
 await T('DR-A16 a care package never gives a reward you already hold', () => {
   const F = window.__frontline, st = F.streakState, P = K.go({ mode: 'sandbox', count: 0 }), got = [], real = Math.random;
   for (const roll of [0, 0.2, 0.4, 0.55, 0.7, 0.99]) {
-    st.ready.length = 0; st.ready.push('care', 'mortar'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); const c = st.crates[0]; K.put(P, c); st.uavUntil = 0; P.health = 40;
+    st.ready.length = 0; st.ready.push('care', 'mortar'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(80, 50); const c = st.crates[0]; K.put(P, c); st.uavUntil = 0; P.health = 40;
     Math.random = () => roll; try { K.key('KeyE'); } finally { Math.random = real; }
     got.push(st.ready.filter((x) => x !== 'mortar').join() || (st.uavUntil > 0 ? 'uav' : P.health === 100 ? 'refill' : 'nothing'));
   }
@@ -140,10 +140,10 @@ await T('DR-A16 a care package never gives a reward you already hold', () => {
 }, (r) => r.length === 6 && !r.includes('nothing') && ['refill', 'sentry', 'air', 'uav'].every((x) => r.includes(x)));
 
 // F10: opening your own care package asked for a sound that audio.js doesn't have
-await T('DR-F10 opening a care package makes a sound', () => {
+await T('DR-F10 opening a care package makes a sound', async () => {
   const F = window.__frontline, st = F.streakState, P = K.go({ mode: 'sandbox', count: 0 }), real = Math.random; let n = 0;
   F.G.profile.settings.volume = 0.6; let pr = (window.AudioContext || window.webkitAudioContext).prototype; while (!Object.prototype.hasOwnProperty.call(pr, 'createOscillator')) pr = Object.getPrototypeOf(pr);
-  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); K.put(P, st.crates[0]);
+  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(80, 50); K.put(P, st.crates[0]); await new Promise((r) => setTimeout(r, 1300)); // the 60-voice cap counts in real time
   const make = pr.createOscillator; pr.createOscillator = function (...a) { n++; return make.apply(this, a); }; Math.random = () => 0; try { K.key('KeyE'); } finally { Math.random = real; pr.createOscillator = make; }
   return { opened: !st.crates.length, tones: n };
 }, (r) => r.opened && r.tones >= 2);
@@ -152,6 +152,13 @@ await T('DR-F10 opening a care package makes a sound', () => {
   const a = fs.readFileSync(path.join(src, 'engine/audio.js'), 'utf8'), miss = [...new Set(js.flatMap((s) => [...s.matchAll(/\bplay\('(\w+)'/g)].map((m) => m[1])))].filter((k) => !new RegExp(`^\\s+${k}: \\(`, 'm').test(a) && !new RegExp(`\\b${k}: \\(d`).test(a));
   if (!only) check('DR-F10 no sound name without a sound', !miss.length, miss);
 }
+
+// A13: Match rules said "Kills to win" for modes that don't count kills
+await T('DR-A13 Match rules name what the score limit counts', () => {
+  const F = window.__frontline, o = {}; if (F.G.state !== 'menu') K.quit(); F.ui.showScreen('menu');
+  for (const m of ['ffa', 'tdm', 'ctf', 'dom', 'koth', 'snd']) { document.querySelector(`#modeSel [data-v="${m}"]`).click(); if (K.$('matchOpts').classList.contains('hidden')) K.$('matchRulesBtn').click(); o[m] = K.$('scoreLimLabel').textContent; }
+  document.querySelector('#modeSel [data-v="ffa"]').click(); K.$('matchOptsX').click(); return o;
+}, (r) => r.ffa === 'Kills to win' && r.tdm === 'Team score to win' && r.ctf === 'Captures to win' && r.dom === 'Points to win' && r.koth === 'Hill seconds to win' && r.snd === 'Rounds to win');
 
 // ---- end solo
 await browser.close();
@@ -201,6 +208,8 @@ if (!only) { // Search & Destroy, the joiner on the other side
   check('DR-A25 a joiner who lost the round is not told "Your team won the round"', won.length === 1 && /^TASK FORCE won the round/.test(won[0]), won);
   const s2 = await ev(C, set), kept = await ev(H, () => window.__frontline.G.player.streak);
   check('DR-A11 a joiner sees the old round\'s sentry and claymore go', s1.join() === '1,1' && s2.join() === '0,0' && kept === 3, { s1, s2, kept });
+  const lab = await ev(H, () => { window.__frontline.openMp(); const m = document.getElementById('mpMode'); m.value = 'snd'; m.dispatchEvent(new Event('change', { bubbles: true })); return document.getElementById('mpScoreLabel').textContent; });
+  check('DR-A13 the multiplayer lobby says it too', lab === 'Rounds to win', lab);
   // ---- snd room
   await H.close(); await C.close();
 }

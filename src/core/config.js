@@ -365,6 +365,8 @@ export const LIMITS = {
   dom: { score: [100, 150, 250, 0], time: [5, 10, 15, 20, 0] }, koth: { score: [60, 120, 180, 0], time: [5, 10, 15, 0] }, snd: { score: [2, 3, 4, 6] },
   gungame: { time: [5, 10, 15, 0] }, infection: { time: [3, 5, 8, 10] }, sandbox: { time: [0, 5, 10, 15] },
 };
+// label of the score limit in Match rules and the multiplayer lobby (DR-A13: every mode but two said "Kills to win")
+export const scoreLimitLabel = (mode) => ({ tdm: 'Team score to win', ctf: 'Captures to win', dom: 'Points to win', koth: 'Hill seconds to win', snd: 'Rounds to win' }[mode] || 'Kills to win');
 export const limitDefault = (mode, k) => k === 'score' ? (mode === 'tdm' ? -1 : MODES[mode].scoreLimit || 0) : Math.round((MODES[mode].time || 0) / 60);
 export const MODES = {
   ffa: {

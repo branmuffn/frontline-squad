@@ -1,7 +1,7 @@
 // Multiplayer lobby screen: host / join by room code, manual copy-paste codes, match settings, start.
 import { G } from '../core/state.js';
 import { $ } from '../core/util.js';
-import { LIMITS, limitDefault, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault, SKINS, RANKS } from '../core/config.js';
+import { LIMITS, limitDefault, scoreLimitLabel, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault, SKINS, RANKS } from '../core/config.js';
 import { rankFor } from '../game/progression.js';
 import { saveProfile } from '../core/storage.js';
 import { MAPS } from '../world/maps/index.js';
@@ -62,7 +62,7 @@ function fillSettings(cfg) {
     if (!LM[k].includes(+cur[k])) cur[k] = limitDefault(cfg.mode, k);
     $(id).innerHTML = LM[k].map((v) => opt(v, k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No limit' : String(v)) : (v === 0 ? 'No limit' : v + ' min'), v === +cur[k])).join('');
   }
-  $('mpScoreLabel').textContent = cfg.mode === 'tdm' ? 'Team score to win' : 'Kills to win';
+  $('mpScoreLabel').textContent = scoreLimitLabel(cfg.mode);
   $('mpPick').value = cfg.pickups === false ? '0' : '1'; $('mpBig').value = cfg.big ? '1' : '0'; $('mpPower').value = cfg.power === false ? '0' : '1'; $('mpPower').disabled = !host; $('mpBig').disabled = !host;
   $('mpBotRules').innerHTML = BOT_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${cfg.bots && cfg.bots[k] === false ? '' : 'on'}" aria-pressed="${!(cfg.bots && cfg.bots[k] === false)}"${host ? '' : ' disabled'}>${label}</button>`).join('');
   $('mpTeamRow').classList.toggle('hidden', !['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode)); // Brian 2026-11-19: Versus / Co-op in every team mode
