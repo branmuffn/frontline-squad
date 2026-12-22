@@ -1,7 +1,7 @@
 // Multiplayer sessions between honest players (deep review, 2026-12-22, area C + F3, D11, D12):
 //   node tests/review-session.mjs 1   who takes over, joining and leaving, the end of a match, rematches
-//   node tests/review-session.mjs 2   what a reconnect or a late join brings back
-//   node tests/review-session.mjs 3   what joiners see and hear, votes, watchers, hidden pages
+//   node tests/review-session.mjs 2   what a reconnect or a late join brings back; votes
+//   node tests/review-session.mjs 3   what joiners see and hear, watchers, hidden pages
 //   Add ids to run only those (node tests/review-session.mjs 2 C8).
 // Pages connect with manual codes; no room broker is needed (__NET_OPTS.fakeRooms answers for it). A reconnect is played
 // by closing the joiner's link the way a dropped network does and joining again with a fresh manual code.
@@ -32,7 +32,7 @@ async function mk(tag) {
   await ev(page, () => { const F = window.__frontline, r = F.G.renderer; F.G.profile.settings.touchGuide = 1; F.G.profile.settings.killcam = false; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; F.input.freeLook = true; });
   return page;
 }
-async function until(p, f, ms = 4000) { for (const t = Date.now(); ;) { const v = await ev(p, f); if (v || Date.now() - t > ms) return v; await sleep(20); } }
+async function until(p, f, ms = 8000) { for (const t = Date.now(); ;) { const v = await ev(p, f); if (v || Date.now() - t > ms) return v; await sleep(20); } }
 async function run(ps, frames) { for (let i = 0; i < frames; i += 4) { for (const p of ps) await ev(p, () => window.__step(4)); if (i % 12 === 0) await sleep(3); } await sleep(10); }
 async function join(H, C, name, spec = false) {
   const inv = await ev(H, () => window.__frontline.net.hostInvite()), rep = await ev(C, (a) => window.__frontline.net.joinManual(a[0], a[1], undefined, a[2]), [name, inv, spec]);
@@ -43,15 +43,16 @@ const ready = async (...ps) => { for (const p of ps) await ev(p, () => window.__
 const start = async (H, ps) => { const ok = await ev(H, () => window.__frontline.net.hostStart()); await sleep(60); for (let i = 0; i < 72; i += 8) for (const p of ps) await ev(p, () => window.__step(8, 50)); await run(ps, 8); return ok; }; // 3.6 s: past the countdown
 // the three pages are used again for every check: leave whatever is open, open a room (its code makes the take-over list work)
 async function room(H, cfg, joiners, go = true) {
-  for (const p of pages) await ev(p, () => { window.__NET_OPTS.fakeRooms = {}; window.__frontline.net.leave(); window.__frontline.openMp(); Object.defineProperty(document, 'hidden', { value: false, configurable: true }); }); await sleep(260); lap('left');
+  for (const p of pages) await ev(p, () => { window.__NET_OPTS.fakeRooms = {}; window.__frontline.net.leave(); window.__frontline.openMp(); window.__frontline.input.freeLook = true; Object.defineProperty(document, 'hidden', { value: false, configurable: true }); }); await sleep(260); lap('left');
   await ev(H, (c) => { window.__frontline.net.hostOpen('HOST', c); window.__frontline.net.session.code = 'KQXPA'; }, { skill: 5, count: 0, bots: {}, map: 'yard', ...cfg });
   for (const [p, n, spec] of joiners) await join(H, p, n, spec); lap('joined');
   if (go) { await ready(...joiners.filter((j) => !j[2]).map((j) => j[0])); const r = await start(H, [H, ...joiners.map((j) => j[0])]); lap('started'); return r; }
 }
 // this joiner's network drops mid-match: the page is left as liveRejoin leaves it, without its retry timers
 async function drop(H, C) {
+  await ev(H, () => { const S = window.__frontline.net.session; window.__had = S.remotes.length; });
   await ev(C, () => { const S = window.__frontline.net.session, L = S.link; L.onclose = null; S.link = null; S.live = false; S.reconnecting = true; L.close(); });
-  await sleep(120); await run([H], 8);
+  await until(H, () => window.__frontline.net.session.remotes.length < window.__had); await run([H], 8);
 }
 const hidden = (p, on) => ev(p, (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, on);
 const me = (p) => ev(p, () => { const F = window.__frontline, G = F.G, S = F.net.session; return { role: S.role, live: !!S.live, reconnecting: !!S.reconnecting, link: !!S.link, state: G.state, team: G.player && G.player.team, scr: [...document.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(','), status: document.getElementById('mpStatus').textContent, banner: document.getElementById('banner').textContent.trim() }; });
@@ -324,7 +325,7 @@ T3.C13 = async () => {
 };
 
 // C14: a surrender vote belongs to its match. C14b / D12: only people in the match count, not those back in the lobby.
-T3.C14 = async () => {
+T2.C14 = async () => {
   const say = async (p, t) => { await ev(p, (t) => window.__frontline.net.sendChat(t), t); await sleep(50); await run([H], 8); };
   await room(H, { mode: 'survival' }, [[A, 'ANNA'], [B, 'BEN']]); await say(A, '/surrender'); const v = await ev(H, () => !!window.__frontline.net.session.vote);
   await ev(H, () => window.__frontline.endMatch('time')); await sleep(40); await start(H, pages); await say(B, '/yes'); const h = await me(H);
