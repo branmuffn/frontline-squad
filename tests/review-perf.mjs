@@ -15,6 +15,27 @@ await page.evaluate(() => {
   document.getElementById('openSettings').click(); F.ui.showScreen('menu'); // builds the Settings page once
 });
 
+// ---- DR-F2: the cloud picture, the night lamps' glow and the sky-light helper go with their map
+{
+  const r = await page.evaluate(() => window.__real(() => {
+    const F = window.__frontline, G = F.G, left = [], geo = [];
+    for (let k = 0; k < 4; k++) {
+      for (const m of ['atomicnight', 'yard']) { // (the game starts on yard)
+        const mine = []; G.mapGroup.traverse((o) => { if (o.name === 'clouds') mine.push(['cloud picture', o.material.map], ['cloud material', o.material]); if (o.isSprite) mine.push(['lamp glow', o.material]); });
+        F.loadMap(m); for (const [n, x] of mine) if (!window.__freed.has(x)) left.push(n);
+        window.__step(1, 40);
+      }
+      geo.push(G.renderer.info.memory.geometries);
+    }
+    F.loadMap('atomicnight'); window.__step(1, 40);
+    const clouds = G.mapGroup.getObjectByName('clouds'), glow = []; G.mapGroup.traverse((o) => { if (o.isSprite) glow.push(o); });
+    return { left: [...new Set(left)], geo, now: !!clouds && !window.__freed.has(clouds.material.map) && glow.length === 6 && !window.__freed.has(glow[0].material) };
+  }));
+  check('DR-F2 clouds and lamp glow are freed with their map', r.left.length === 0, r.left);
+  check('DR-F2 shapes do not climb over map changes', r.geo[3] <= r.geo[1], r.geo);
+  check('DR-F2 the map on screen keeps its own', r.now, r);
+}
+
 // ---- DR-F1: the sun's shadow picture goes with its map, and the new map's shadows are drawn
 {
   const r = await page.evaluate(() => window.__real(() => {

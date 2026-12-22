@@ -21,6 +21,7 @@ function disposeGroup(g) {
     if (o.geometry) o.geometry.dispose();
     if (o.isMesh && o.material && o.material.vertexColors) o.material.dispose(); // sky only; shared materials stay cached
     if (o.isLight && o.shadow) o.shadow.dispose(); // DR-F1: the sun's shadow picture (2048 x 2048, 24 MB) stayed on the graphics chip at every map change
+    if (o.name === 'clouds' || o.isSprite) { const m = o.material; if (m.map) m.map.dispose(); m.dispose(); } // DR-F2: made per map too (cloud picture, night lamp glow)
   });
 }
 
@@ -48,7 +49,7 @@ export function loadMap(id, force) {
     envScene.add(sky.clone());
     const groundCol = new THREE.Color(def.hemi.ground).convertSRGBToLinear();
     const gp = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: groundCol, side: THREE.DoubleSide })); gp.rotation.x = -Math.PI / 2; gp.position.y = -2; envScene.add(gp);
-    G.envRT = pm.fromScene(envScene, 0.04); pm.dispose();
+    G.envRT = pm.fromScene(envScene, 0.04); pm.dispose(); gp.geometry.dispose(); gp.material.dispose(); // DR-F2
     G.scene.environment = G.envRT.texture; G.vmScene.environment = G.envRT.texture;
   } catch (e) { /* IBL is optional */ }
   group.add(new THREE.HemisphereLight(def.hemi.sky, def.hemi.ground, def.hemi.intensity));
