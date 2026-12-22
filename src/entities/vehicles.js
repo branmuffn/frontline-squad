@@ -6,7 +6,7 @@ import { mergeStatic } from '../engine/merge.js';
 import * as THREE from 'three';
 import { shared } from '../engine/dispose.js';
 import { G } from '../core/state.js';
-import { PHYS, WEAPONS } from '../core/config.js';
+import { PHYS, VEHICLE_CREDIT, WEAPONS } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
 import { input, down } from '../core/input.js';
 import { blocked, supportHeight, rayWorld, losClear } from '../world/physics.js';
@@ -189,10 +189,10 @@ export function damageVehicle(v, amount, attacker, kind = 'bullet') {
   // own team's fire doesn't hurt a crewed jeep (same rule as units)
   const crew = v.seats.find((s) => s);
   if (attacker && crew && attacker !== crew && !isEnemy(attacker, crew)) return;
-  v.hp -= amount; v.lastHitBy = attacker || v.lastHitBy;
+  v.hp -= amount; if (attacker) { v.lastHitBy = attacker; v.lastHitT = G.now; }
   if (attacker && attacker.isPlayer && kind === 'bullet') hud.hitMarker('hit');
   if (v.seats.includes(G.player)) G.shake = Math.min(0.05, (G.shake || 0) + amount * 0.0004);
-  if (v.hp <= 0) destroyVehicle(v, attacker || v.lastHitBy);
+  if (v.hp <= 0) destroyVehicle(v, v.lastHitBy && G.now - v.lastHitT < VEHICLE_CREDIT ? v.lastHitBy : null); // DR-B6
 }
 // called by grenades.explode
 export function explodeNearVehicles(x, y, z, R, maxD, owner) {
@@ -223,7 +223,7 @@ function destroyVehicle(v, attacker) {
   v.alive = false; v.deadAt = G.now; v.speed = 0;
   explosion(v.x, v.y + 1, v.z, 1.6);
   play('explosion', { x: v.x, y: v.y + 1, z: v.z }, { important: true, range: 180, ref: 14 });
-  for (const u of v.seats) if (u) { exitVehicle(u); if (u.alive) kill(u, attacker && attacker !== u ? attacker : null, { weapon: 'vehicle', explosive: true }); }
+  for (const u of v.seats) if (u) { exitVehicle(u); if (u.alive) kill(u, attacker && isEnemy(attacker, u) ? attacker : null, { weapon: 'vehicle', explosive: true }); }
   for (const u of G.units) { // blast around the wreck
     if (!u.alive) continue;
     const d = Math.hypot(u.x - v.x, u.y + 1 - (v.y + 1), u.z - v.z);

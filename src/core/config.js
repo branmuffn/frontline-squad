@@ -308,6 +308,7 @@ export const SOURCE_NAMES = { claymore: 'CLAYMORE', sticky: 'STICKY', claws: 'CL
 // explosion types: radius, max damage, visual size
 export const EXPLOSIONS = { sticky: { R: 6, D: 140, big: 0.9 }, frag: { R: 7, D: 135, big: 1 }, mortar: { R: 8, D: 170, big: 1.25 }, rpg: { R: 5.5, D: 150, big: 1 }, barrel: { R: 6.5, D: 140, big: 1.1 } };
 
+export const VEHICLE_CREDIT = 8; // s: a hit on a vehicle still earns the kills when it blows up (same as an assist, DR-B6)
 export const GRENADE = { fuse: 3.0, throwSpeed: 17, radius: 7, damage: 135, perLife: 2 };
 
 // Brian (2026-11-21): bots felt too accurate and instant. playerBias lowered (in free-for-all every bot used to prefer

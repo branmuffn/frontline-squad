@@ -95,6 +95,16 @@ await page.evaluate(() => {
   check('B5 out of it 10 m up: still a hard fall', r[10].inV && r[10].hp < 60, r[10]);
 }
 
+{ // B6: who gets the kill for a wreck
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    const run = (who, wait) => { const P = go({ mode: 'tdm', map: 'gorge', count: 3 }, {}, { vehicles: true }), v = F.vehicles[2], b = G.bots.find((q) => (q.team === P.team) === (who === 'mate')); for (const q of G.bots) q.dummy = true;
+      put(P, v.x + 9, v.y, v.z); F.damageVehicle(v, 500, P); F.enterVehicle(b, v, 0); b.vRoute = null; __step(wait * 60); const k = P.kills, s = G.match.teamScores[P.team]; F.damageVehicle(v, 999, null); return { dead: !b.alive, kills: P.kills - k, score: G.match.teamScores[P.team] - s }; };
+    out.mate = run('mate', 1); out.foe = run('foe', 1); out.foeLate = run('foe', 10); return out; });
+  check('B6 a teammate crashing a jeep you shot is not your kill', r.mate.dead && !r.mate.kills && !r.mate.score, r.mate);
+  check('B6 an enemy crashing a second after your hit is', r.foe.dead && r.foe.kills === 1 && r.foe.score === 1, r.foe);
+  check('B6 but not 10 s later', r.foeLate.dead && !r.foeLate.kills && !r.foeLate.score, r.foeLate);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
