@@ -103,17 +103,37 @@ function fromSaved(saved) {
 let mapIds = null;
 export function setMapIds(ids) { mapIds = ids.slice(); }
 
+// The browser tab and the installed game share one save, and both can be open. Whoever saved last used to put back the XP
+// and Career it had started with, so a match played in the other one was gone. Now a save first adds what the other one
+// earned since: `base` is the progress as this copy last read or wrote it, `lastRaw` the text it was in.
+let base = null, lastRaw = null;
+const progress = (p) => JSON.parse(JSON.stringify({ xp: p.xp, career: p.career, best: p.best }));
+const num = (v) => (Number.isFinite(v) ? v : 0);
+function join(own, other, was, top) { // counts add up; records (top) keep the higher one
+  for (const k of new Set([...Object.keys(own), ...Object.keys(other)])) {
+    const o = other[k], w = (was || {})[k];
+    if (o && typeof o === 'object') own[k] = join(own[k] || {}, o, w, top);
+    else if (typeof o === 'number' && num(o) !== num(w)) own[k] = top || k === 'bestStreak' ? (num(own[k]) === num(w) ? o : Math.max(num(own[k]), o)) : Math.max(0, num(own[k]) + num(o) - num(w));
+  }
+  return own;
+}
+function takeOther() {
+  let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+  if (!raw || raw === lastRaw || !base) return;
+  try { const o = progress(fromSaved(JSON.parse(raw))), p = G.profile; p.xp = Math.max(0, num(p.xp) + num(o.xp) - num(base.xp)); join(p.career, o.career, base.career, false); join(p.best, o.best, base.best, true); base = o; lastRaw = raw; } catch (e) { /* not readable: this copy's save replaces it */ }
+}
+
 export function loadProfile() {
   let p = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY); lastRaw = raw;
     if (raw) p = fromSaved(JSON.parse(raw));
     else {
       p = fromSaved({});
       p.best.ffa = Number(localStorage.getItem('frontline_solo_ops_best')) || 0; // carry over v1 high score
     }
   } catch (e) { /* storage blocked: play with defaults */ }
-  G.profile = p || fromSaved({});
+  G.profile = p || fromSaved({}); base = progress(G.profile);
   return G.profile;
 }
 
@@ -132,12 +152,13 @@ export function importProfile(text) {
   if (!valid) return { ok: false, msg: 'This file doesn\u2019t contain a Frontline profile. Nothing was changed.' };
   const p = fromSaved(saved);
   if (!(p.xp >= 0 && isFinite(p.xp))) p.xp = 0;
-  G.profile = p; saveProfile();
+  G.profile = p; saveProfile(true);
   return { ok: true, msg: 'Profile imported.' };
 }
 
-export function saveProfile() {
-  try { localStorage.setItem(KEY, JSON.stringify(G.profile)); } catch (e) { /* ignore */ }
+export function saveProfile(replace = false) { // replace: an import, which stands as it is
+  if (replace !== true) takeOther();
+  try { const raw = JSON.stringify(G.profile); localStorage.setItem(KEY, raw); lastRaw = raw; base = progress(G.profile); } catch (e) { /* ignore */ }
 }
 
 export function resetSettings() {

@@ -39,7 +39,7 @@ import * as physics from './world/physics.js';
 import * as nav from './world/nav.js';
 import { toggleColliderDebug, syncColliderDebug } from './world/debugcol.js';
 import { kcDebug } from './game/killcam.js';
-import { recordFrame, killcamActive, skipKillcam, finaleStep } from './game/killcam.js';
+import { recordFrame, killcamActive, skipKillcam, finaleStep, resetKillcam } from './game/killcam.js';
 import { finishFinale } from './game/match.js';
 import { unitFoley } from './entities/units.js';
 import { spectateStep, spectateCycle, spectateToggleView, spectateToggleFree } from './net/spectate.js';
@@ -93,6 +93,9 @@ function boot() {
   };
   window.addEventListener('pointerdown', firstGesture, true); window.addEventListener('keydown', firstGesture, true);
   window.addEventListener('beforeunload', (e) => { if (isLive() || G.state === 'paused') { e.preventDefault(); e.returnValue = ''; } });
+  // The match is decided before its last play is replayed: put away (or closed) during the replay, it still counts
+  const settle = () => { if (G.state === 'finale') { resetKillcam(); finaleVM = false; finishFinale(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); }); window.addEventListener('pagehide', settle);
   // handle for debugging from the console
   { const xf = document.getElementById('exitFull'), sync = () => xf.classList.toggle('hidden', !document.fullscreenElement);
     document.addEventListener('fullscreenchange', sync); sync();

@@ -5,7 +5,7 @@
 // GP-5: a bad import (unknown mode, map or Zombies difficulty, a huge or broken squad size) is reset to safe values
 // instead of breaking the menu at boot, the Loadout screen, or asking for hundreds of bots.
 import fs from 'fs';
-import { importProfile, exportProfile, setMapIds } from '../src/core/storage.js';
+import { importProfile, exportProfile, saveProfile, setMapIds } from '../src/core/storage.js';
 import { G } from '../src/core/state.js';
 import { MODES, LIMITS, limitDefault } from '../src/core/config.js';
 const fails = [], out = {};
@@ -56,6 +56,19 @@ const base = () => ({ settings: {}, xp: 100, career: { kills: 3 } });
   check('GP-5 valid ids are kept', ok.lobby.mode === 'koth' && ok.lobby.map === 'gorge' && ok.lobby.zdiff === 'nightmare' && ok.lobby.counts.tdm === 3, ok.lobby);
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   check('GP-5 main.js passes the map ids before loading the profile', /setMapIds\(MAP_LIST\.map\(\(d\) => d\.id\)\); loadProfile\(\)/.test(main), 'main.js boot()');
+}
+
+// Two copies open at once (browser tab and installed app, 2026-12-22): a save adds to the other one's progress, never undoes it
+{
+  const kept = {}; globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); } };
+  const K = 'frontline_solo_ops_v2', two = (f) => { const s = JSON.parse(kept[K]); f(s); kept[K] = JSON.stringify(s); };
+  load({ ...base(), career: { kills: 3, bestStreak: 4, medals: { headshot: 1 } }, best: { ffa: 5, survival: { easy: 10 } } });
+  two((s) => { s.xp += 50; s.career.kills += 2; s.career.bestStreak = 6; s.career.medals.headshot += 1; s.career.medals.spin = 1; s.best.ffa = 9; s.best.survival.easy = 30; }); // the other copy plays a match
+  const p = G.profile; p.xp += 7; p.career.kills += 1; p.best.tdm = 3; saveProfile(); const a = JSON.parse(kept[K]);
+  check('a second copy: XP and Career add up, records keep the best', a.xp === 157 && a.career.kills === 6 && a.career.bestStreak === 6 && a.career.medals.headshot === 2 && a.career.medals.spin === 1 && a.best.ffa === 9 && a.best.survival.easy === 30 && a.best.tdm === 3, a);
+  saveProfile(); saveProfile(); check('saving again adds nothing', JSON.parse(kept[K]).xp === 157, JSON.parse(kept[K]).xp);
+  two((s) => { s.xp = 9999; }); load(base()); check('an import replaces everything', JSON.parse(kept[K]).xp === 100, JSON.parse(kept[K]).xp);
+  kept[K] = '{broken'; G.profile.xp = 120; saveProfile(); check('an unreadable save is replaced', JSON.parse(kept[K]).xp === 120, kept[K].slice(0, 40)); delete globalThis.localStorage;
 }
 
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK storage');

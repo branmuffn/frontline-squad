@@ -69,7 +69,6 @@ export function finishMatch(result) {
   if (m.mode === 'sandbox' || m.mode === 'range' || m.warmup || G.spectating) return { xpBefore: pr.xp, xpAfter: pr.xp, lines: [], total: 0, newBest: false }; // count for nothing (DR-C12: nor does watching; DR-C26: nor a warm-up)
   if (m.mode !== 'survival') award('complete', 'Match completed', XP.complete, true);
   if (result === 'victory') award('win', 'Victory', XP.win, true);
-  const xpBefore = pr.xp;
   pr.xp += m.xpTotal;
   c.kills += kills; c.deaths += real(p.deaths); c.shots += m.stats.shots; c.hits += m.stats.hits; c.matches++;
   for (const k of ['headshots', 'knifeKills', 'grenadeKills']) c[k] += m.career[k];
@@ -86,5 +85,5 @@ export function finishMatch(result) {
     pr.best.wave = Math.max(pr.best.wave, real(m.wave));
   }
   saveProfile();
-  return { xpBefore, xpAfter: pr.xp, lines: [...m.xp.values()].sort((a, b) => b.xp - a.xp), total: m.xpTotal, newBest };
+  return { xpBefore: pr.xp - m.xpTotal, xpAfter: pr.xp, lines: [...m.xp.values()].sort((a, b) => b.xp - a.xp), total: m.xpTotal, newBest };
 }
