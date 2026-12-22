@@ -146,7 +146,8 @@ await page.evaluate(() => {
     const F = window.__frontline, A = window.AudioContext.prototype, co = A.createOscillator; window.__notes = 0; window.__pads = 0;
     A.createOscillator = function () { const o = co.apply(this, arguments), st = o.start; o.start = function () { window.__notes++; if (o.detune.value) window.__pads++; return st.apply(o, arguments); }; return o; }; // only the long chords are detuned
     window.__music = (v) => { const e = document.getElementById('set_music'); e.value = String(v); e.dispatchEvent(new Event('input')); };
-    F.G.state = 'menu'; F.ui.showScreen('settings'); window.__music(0); return !!document.getElementById('set_music');
+    // leave the last match the player's way, which starts the menu music (setting G.state by hand only did in the lab)
+    document.getElementById('endMenu').click(); F.ui.showScreen('settings'); window.__music(0); return !!document.getElementById('set_music');
   });
   const wait = (ms) => page.waitForTimeout(ms), n = () => page.evaluate(() => { const r = [window.__notes, window.__pads]; window.__notes = window.__pads = 0; return r; });
   await page.mouse.click(3, 3); await wait(200); // the first tap starts the sound
