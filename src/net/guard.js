@@ -1,7 +1,7 @@
 // Host-side checks on what joiners send (Duet find pass, 2026-12: MP-11). The host owns everything with consequences
 // (CLAUDE.md), so a joiner's message is a request: these say whether it's believable. Pure functions on plain data, so
 // node can test them (tests/guard.mjs); net.js, netveh.js and modes.js call them. `t` is the host's clock in seconds.
-import { WEAPONS, GRENADE } from '../core/config.js';
+import { WEAPONS, GRENADE, NET_LIMITS } from '../core/config.js';
 
 const weapon = (id) => (typeof id === 'string' && Object.hasOwn(WEAPONS, id) ? WEAPONS[id] : null);
 const fin = (a, n) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(Number.isFinite);
@@ -17,10 +17,10 @@ export function hitMax(wid, mode) {
 }
 
 // token bucket: `perSec` on average, at most `burst` at once. b is a little state object kept by the caller.
-export function rate(b, t, perSec, burst) {
+export function rate(b, t, perSec, burst, cost = 1) {
   b.tk = Math.min(burst, (b.tk ?? burst) + Math.max(0, t - (b.t ?? t)) * perSec); b.t = t;
-  if (b.tk < 1) return false;
-  b.tk -= 1; return true;
+  if (b.tk < cost) return false;
+  b.tk -= cost; return true;
 }
 
 // Per life: what a joiner may throw / fire. It starts with GRENADE.perLife (+1 for the Grenadier belt) and one load of
@@ -33,7 +33,7 @@ export function hostGave(u, msg) {
   if (msg.t === 'pk' && msg.k === 'ammo') { s.gMax += 1; s.loads++; }
   else if (msg.t === 'gift' && msg.r === 'refill') { s.gMax += 2; s.loads++; }
   else if (msg.t === 'resupply') { s.gMax += Math.min(3, +msg.g || 2); s.loads++; }
-  else if (msg.t === 'give') s.loads++;
+  else if (msg.t === 'give') { s.loads++; if (msg.id) (u.given || (u.given = new Set())).add(msg.id); } // given: kept for the whole match (DR-D6)
 }
 const NADES = ['frag', 'flash', 'smoke', 'sticky'];
 const full = (w) => w.mag + Math.ceil(w.reserve * 1.5); // a full launcher with the Bandolier belt
@@ -69,6 +69,20 @@ export const stateOk = (m) => Number.isFinite(m.n) && near([m.x, m.y, m.z], 1e4)
 
 // 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
+
+// DR-D6: hits had a size limit but no pace. The bucket holds seconds of firing, and each hit costs what it takes the gun:
+// the time between two shots (one shared cooldown for all guns, player.js nextFire) over the most hits one shot can make:
+// its pellets, or everyone in line for the rail gun (up to 16, ballistics.js; every other bullet stops in the first body).
+// Launchers never claim a hit (the host runs their blast). `quiet`: how long the line was silent just before (below).
+export const hitCost = (wid) => { if (wid === 'roadkill') return NET_LIMITS.roadkill; const w = weapon(wid); return !w || w.projectile ? Infinity : w.rate / (w.pen === 'rail' ? 16 : w.pellets || 1); };
+export function hitPaced(u, wid, t, quiet = 0) { const s = ng(u); return rate(s.b.h || (s.b.h = {}), t, NET_LIMITS.hitAvg, NET_LIMITS.hitBurst + quiet, hitCost(wid)); }
+// A joiner's ordered messages come at least once a second (pings). After a hiccup, theirs or the host's, everything held
+// up arrives in one bunch: remember how long the silence was, for the 5 s after it. q is a little state object per link.
+export function heard(q, t) { if (t - (q.t ?? t) > 1.5) { q.gap = Math.min(60, t - q.t); q.at = t; } q.t = t; }
+export const quietFor = (q, t) => (q.gap && t - q.at < 5 ? q.gap : 0);
+// The rail gun is never in a loadout: outside the range (which has a rack) you hold one only after the host handed you one
+// from the floor, so this can't refuse an honest shot. Other guns aren't checked: the hit can arrive before the switch does.
+export const railOk = (u, wid, rack) => wid !== 'rail' || !!rack || !!(u.given && u.given.has(wid));
 
 // 'vdm' (a joiner's bullet hit on a vehicle): at most one bullet's worth (x3: tail rotor), no faster than the gun fires
 export function vehHitOk(u, a, t) {

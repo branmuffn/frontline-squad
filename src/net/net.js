@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -103,7 +103,7 @@ export async function hostAccept(reply) {
 }
 function addLink(L) {
   if (!S.host || S.remotes.length >= maxPlayers() - 1) { L.send({ t: 'full', why: 'Room is full.' }); setTimeout(() => L.close(), 500); return; }
-  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0 };
+  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {} };
   if (L.pc) setTimeout(() => routeOf(L.pc).then((k) => { r.route = k; refreshUi(); bcast({ t: 'lobby', p: players(), cfg: S.cfg }); }), 1500);
   S.remotes.push(r);
   L.onmsg = (m) => hostMsg(r, m);
@@ -511,6 +511,7 @@ S.send = (o) => { if (S.link) S.link.send(o); };
 // ---------------- host: messages from a client ----------------
 function hostMsg(r, m) {
   const u = r.unit;
+  if (m.t !== 'st' && m.t !== 'sh') heard(r.line, now()); // DR-D6: the ordered channel (positions and tracers go another way)
   switch (m.t) {
     case 'hello':
       if (r.hello) return; // DR-D4: once per connection (a rejoin is a new one); each repeat used to add another soldier
@@ -554,6 +555,7 @@ function hostMsg(r, m) {
       if (!v || !v.alive || !u.alive || !(w || road) || !(m.a > 0) || m.a > 1000) break;
       if (!road && !hitOk(m.w, m.a, G.match.mode)) break; // MP-11: no more than that weapon can do in one hit
       if (Math.hypot(v.x - u.x, v.z - u.z) > (road ? 7 : (w.range || 3) + 8)) break;
+      if (!railOk(u, m.w, G.match.rules && G.match.rules.infAmmo) || !hitPaced(u, m.w, now(), quietFor(r.line, now()))) break; // DR-D6: no faster than the gun, with room for a bunch after a lag spike
       damage(v, m.a, u, { weapon: m.w, zone: m.z, headshot: m.h, melee: m.m, dist: m.d, sx: u.x, sz: u.z, claim: true });
       break;
     }
@@ -566,7 +568,7 @@ function hostMsg(r, m) {
       const d = drops.find((x) => x.key === m.k);
       if (!d || !u.alive || Math.hypot(d.x - u.x, d.z - u.z) > 2.5) { r.link.send({ t: 'deny', msg: '' }); break; }
       if (d.power && G.match.powerTaken) G.match.powerTaken(d);
-      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 }); hostGave(u, { t: 'give' }); tookGun(u, now());
+      removeDrop(d); r.link.send({ t: 'give', id: d.id, ammo: d.ammo, drop: 1 }); hostGave(u, { t: 'give', id: d.id }); tookGun(u, now());
       break;
     }
     case 'drop': { const am = dropOk(u, m.id, m.ammo, now()); if (am !== null) dropWeapon(m.id, u.x, u.y + 0.02, u.z, am); break; } // MP-11: their old gun, once

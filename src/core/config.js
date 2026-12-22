@@ -307,6 +307,11 @@ export const SOURCE_NAMES = { claymore: 'CLAYMORE', sticky: 'STICKY', claws: 'CL
 // explosion types: radius, max damage, visual size
 export const EXPLOSIONS = { sticky: { R: 6, D: 140, big: 0.9 }, frag: { R: 7, D: 135, big: 1 }, mortar: { R: 8, D: 170, big: 1.25 }, rpg: { R: 5.5, D: 150, big: 1 }, barrel: { R: 6.5, D: 140, big: 1.1 } };
 
+// What the host accepts from joiners (net/guard.js), wide on purpose: an honest player must never be refused.
+// hitBurst: seconds of non-stop hits that may arrive at once (3 s held up by a lag spike, one more shot of the slowest gun,
+// and some room; a longer silence on the line adds its own length). hitAvg: x the gun's own pace over time. roadkill: seconds
+// one run-over counts for.
+export const NET_LIMITS = { hitBurst: 5, hitAvg: 1.5, roadkill: 0.1 };
 export const GRENADE = { fuse: 3.0, throwSpeed: 17, radius: 7, damage: 135, perLife: 2 };
 
 // Brian (2026-11-21): bots felt too accurate and instant. playerBias lowered (in free-for-all every bot used to prefer

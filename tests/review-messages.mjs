@@ -5,6 +5,7 @@
 //  - DR-D3: whatever a host claims at match end, a joiner's Career totals survive the next load
 //  - DR-D4: a repeated hello never adds a second soldier
 //  - DR-D5: text as a position is ignored
+//  - DR-D6: hits come no faster than the gun can fire, with room for 3 s of them arriving at once after a lag spike
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -167,6 +168,35 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
     }
     check('DR-D5: odd positions are ignored', ok === true, ok);
     await ev(C, () => { window.__frontline.net.session.link.sendFast = window.__sf; }); await run(20);
+  }
+  // ---- DR-D6: the pace of hits ----
+  {
+    const setBot = () => ev(H, () => { const G = window.__frontline.G, me = G.units.find((u) => u.name === 'BRAVO'), b = G.bots.find((q) => q.team !== me.team); Object.assign(b, { health: 60000, maxHealth: 60000, protectUntil: 0, alive: true }); return b.id; });
+    const id = await setBot();
+    // real shots: BRAVO holds the trigger on an enemy 3 m away while the ordered line is held up for 3 s, then all of it arrives at once
+    await ev(C, () => { const G = window.__frontline.G, L = window.__frontline.net.session.link, o = L._sendRel; window.__sent = 0; window.__held = null;
+      L._sendRel = (s) => { const m = JSON.parse(s); if (m.t === 'hit') window.__sent += m.a; if (window.__held) window.__held.push(s); else o(s); }; window.__flush = () => { const h = window.__held; window.__held = null; for (const s of h) o(s); };
+      G.match.rules = { infAmmo: true }; });
+    const aim = async (frames) => { for (let i = 0; i < frames; i++) {
+      const p = await ev(H, (i2) => { const G = window.__frontline.G, me = G.units.find((u) => u.name === 'BRAVO'), b = G.units.find((u) => u.id === i2); const hold = () => Object.assign(b, { x: me.x - Math.sin(me.yaw) * 3, y: me.y, z: me.z - Math.cos(me.yaw) * 3, vx: 0, vz: 0 }); hold(); window.__step(2); hold(); return [b.x, b.y, b.z]; }, id);
+      await ev(C, (a) => { const F = window.__frontline, G = F.G, u = G.units.find((q) => q.hid === a[0]), P = G.player; Object.assign(u, { x: a[1][0], y: a[1][1], z: a[1][2], buf: [], alive: true, protectUntil: 0 }); P.pitch = -0.1; F.input.fire = true; window.__step(2); }, [id, p]);
+      if (i % 10 === 0) await sleep(2);
+    } };
+    await aim(30); await ev(C, () => { window.__held = []; }); await aim(90); await ev(C, () => window.__flush()); await sleep(100); await aim(30);
+    await ev(C, () => { window.__frontline.input.fire = false; window.__frontline.G.match.rules = null; }); await sleep(150);
+    const sent = await ev(C, () => window.__sent), took = 60000 - await ev(H, (i) => window.__frontline.G.units.find((u) => u.id === i).health, id);
+    check('DR-D6: real M4 fire, 3 s of hits arriving at once: every hit counts', sent > 600 && Math.abs(sent - took) < 1, { sent, took });
+    // a flood: 60 Barrett hits in one instant on that same enemy
+    await run(400); await setBot();
+    const hit = (w, a, n) => Array.from({ length: n }, () => ({ t: 'hit', id, a, w, z: 'body', h: false, m: false, d: 3 })), hp = () => ev(H, (i) => window.__frontline.G.units.find((u) => u.id === i).health, id);
+    await fromJoiner(C, ...hit('barrett', 110, 60)); let left = await hp();
+    check('DR-D6: 60 Barrett hits in one instant: only a few seconds of fire count', 60000 - left >= 6 * 110 && 60000 - left <= 9 * 110, 60000 - left);
+    // the rail gun goes through everyone in line, so it counts only once the host handed one over
+    await run(400); await setBot(); await fromJoiner(C, ...hit('rail', 160, 3)); left = await hp();
+    check('DR-D6: rail gun hits from someone who never picked one up are ignored', left === 60000, 60000 - left);
+    const k = await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'BRAVO'); F.worldprops.dropWeapon('rail', u.x + 0.5, u.y, u.z, null, true); return F.worldprops.drops.at(-1).key; });
+    await fromJoiner(C, { t: 'take', k }, ...hit('rail', 160, 16)); left = await hp();
+    check('DR-D6: after picking one up, a slug through 16 enemies counts in full', 60000 - left === 16 * 160, 60000 - left);
   }
   // ---- DR-D4: hello again and again ----
   {
