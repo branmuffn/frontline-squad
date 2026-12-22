@@ -154,10 +154,16 @@ export function enterVehicle(u, v, seat) {
 export function exitVehicle(u) {
   const v = u.vehicle; if (!v) return false;
   v.seats[u.seat] = null; u.vehicle = null; u.seat = -1;
+  // DR-B20: the way there from the seat must be clear too (a wall next to the door), not only the spot itself
+  const way = (x, y, z) => { const n = Math.ceil(Math.hypot(x - u.x, z - u.z) / 0.25); let ok = true; G.ignoreDyn = v.dyn; for (let i = 1; i < n && ok; i++) ok = !blocked(u.x + (x - u.x) * i / n, u.z + (z - u.z) * i / n, 0.15, Math.max(y, v.y), u.h); G.ignoreDyn = null; return ok; };
+  let spot = null;
   for (const [lx, lz] of [[-2.0, -0.2], [2.0, -0.2], [0, 3.2], [-2.0, 1.2], [2.0, 1.2], [0, -3.3]]) {
     const [x, z] = world(v, lx, lz), y = Math.max(supportHeight(x, z, 0.3, v.y + 1.2), v.spec.fly ? v.y : -1e9);
-    if (!blocked(x, z, u.r, y, u.h)) { u.x = x; u.z = z; u.y = y; break; }
+    if (blocked(x, z, u.r, y, u.h)) continue;
+    if (way(x, y, z)) { spot = [x, y, z]; break; }
+    spot = spot || [x, y, z];
   }
+  if (spot) [u.x, u.y, u.z] = spot;
   u.airPeak = u.y; u.fallH = 0; // DR-B5: the fall starts here, not where you got in
   u.crouchT = 0; u.vy = 0; u.grounded = supportHeight(u.x, u.z, 0.3, u.y + 0.1) >= u.y - 0.05;
   if (u.isPlayer) { u.yaw = Math.atan2(Math.sin(u.yaw), Math.cos(u.yaw)); play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.6 }); }

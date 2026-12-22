@@ -132,6 +132,12 @@ await page.evaluate(() => {
   check('B19 jeep: 1.3 m to the side is still a hit', r['jeep1.3'].hit, r['jeep1.3']);
 }
 
+{ // B20: getting out beside a wall
+  const r = await page.evaluate(() => { const out = {}; for (const w of [false, true]) { const { P, c } = ride('jeep'); if (w) wall(c.x - 1.45, c.x - 1.15, 0, 4, c.z - 6, c.z + 6); tap('KeyE'); __step(3); out[w ? 'wall' : 'open'] = { out: !P.vehicle, x: r2(P.x - c.x), z: r2(P.z - c.z) }; unwall(); } return out; });
+  check('B20 no wall: out on the left as before', r.open.out && r.open.x < -1.9, r.open);
+  check('B20 a wall on the left: out on this side of it', r.wall.out && r.wall.x > -1.1, r.wall);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
