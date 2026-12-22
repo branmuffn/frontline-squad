@@ -27,6 +27,7 @@ export const PHYS = {
   gravity: 17,
   step: 0.45,          // max height a unit can step up without jumping
   jump: 6.25,          // initial jump velocity (apex ~1.15 m)
+  tick: 1 / 60,        // the frame time that jumps and mounted guns are tuned at; other frame rates match it (DR-B18)
   standH: 1.8,
   crouchH: 1.2,
   proneH: 0.65,

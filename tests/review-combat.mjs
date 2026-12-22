@@ -132,6 +132,16 @@ await page.evaluate(() => {
   check('B17 Bandolier: 270 + 113 at spawn and after a resupply', r.bandolier.state === 'intermission' && r.bandolier.spawn.join() === '270,113' && r.bandolier.resupplied.join() === '270,113', r.bandolier);
 }
 
+{ // B18: the same jump at every frame rate, and at 60 fps exactly the old one
+  const r = await page.evaluate(() => { const out = {}, S = window.__frontline.G.profile.settings, cap = S.fpsCap; S.fpsCap = 0; const P = go(), c = clear(4); // no 60 fps cap, so 90 and 144 are real
+    let y = 0, v = 6.25, old = 0; for (let i = 0; i < 60; i++) { v -= 17 / 60; y += v / 60; old = Math.max(old, y); } out.old60 = old; // the old rule, worked out by hand
+    for (const fps of [144, 90, 60, 45, 30, 20]) { const ms = 1000 / fps; put(P, c.x, 0, c.z); __step(4, ms); tap('Space'); let m = 0; for (let i = 0; i < fps; i++) { __step(1, ms); m = Math.max(m, P.y); }
+      let climbed = 0; for (const h of [1.5, 1.6]) { wall(c.x - 1.5, c.x + 1.5, 0, h, c.z - 3.5, c.z - 0.9); put(P, c.x, 0, c.z); __step(4, ms); key('KeyW'); tap('Space'); for (let i = 0; i < fps * 0.9; i++) { __step(1, ms); if (P.grounded && Math.abs(P.y - h) < 0.02) climbed = h; } key('KeyW', true); unwall(); __step(6, ms); }
+      out[fps] = { apex: m, climbed }; } S.fpsCap = cap; return out; });
+  check('B18 60 fps: the jump is exactly the old one', Math.abs(r[60].apex - r.old60) < 1e-4, [r[60].apex, r.old60]);
+  check('B18 a 1.5 m crate can be jumped at 20 to 144 fps, a 1.6 m one at none', [144, 90, 60, 45, 30, 20].every((f) => r[f].climbed === 1.5 && Math.abs(r[f].apex - r.old60) < 0.012), r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

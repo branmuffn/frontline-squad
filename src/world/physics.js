@@ -134,9 +134,10 @@ export function updateVertical(u, dt) {
     u.grounded = false;
   }
   if (u.airPeak === undefined || u.grounded) u.airPeak = u.y;
-  u.vy = Math.max(-40, u.vy - PHYS.gravity * (G.gravMul || 1) * dt);
-  let ny = u.y + u.vy * dt;
-  if (u.vy > 0) {
+  const g = PHYS.gravity * (G.gravMul || 1);
+  u.vy = Math.max(-40, u.vy - g * dt);
+  let ny = u.y + (u.vy + g * (dt - PHYS.tick) / 2) * dt; // DR-B18: as high as steps of PHYS.tick would go, at any frame rate
+  if (ny > u.y) {
     const ceil = ceiling(u.x, u.z, u.r * 0.9, u.y + u.h);
     if (ny + u.h > ceil) { ny = ceil - u.h; u.vy = 0; }
   }

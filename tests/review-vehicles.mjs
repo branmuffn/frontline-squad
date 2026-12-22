@@ -74,6 +74,13 @@ await page.evaluate(() => {
   check('B12 a passive jeep gunner holds fire (a normal one shoots)', r.passive === 0 && r.normal > 3, r);
 }
 
+{ // B18: the mounted gun fires at the 60 fps rate at every frame rate
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}, S = G.profile.settings, cap = S.fpsCap; S.fpsCap = 0;
+    for (const fps of [144, 60, 30, 20]) { const ms = 1000 / fps, { v } = ride('jeep'); tap('Digit2'); __step(2, ms); const n = G.match.stats.shots, t0 = G.now; let last = t0; F.input.fire = true; for (let i = 0; i < fps * 1.5; i++) { const k = G.match.stats.shots; __step(1, ms); if (G.match.stats.shots > k) last = G.now; } F.input.fire = false; const shots = G.match.stats.shots - n; out[fps] = { shots, gap: Math.round((last - t0) / (shots - 1) * 1000) / 1000, heat: r2(v.heat) }; } S.fpsCap = cap; return out; });
+  check('B18 60 fps: 13 shots in 1.5 s as before', r[60].shots === 13, r[60]);
+  check('B18 same count at 20, 30 and 144 fps', [144, 30, 20].every((f) => Math.abs(r[f].shots - 13) <= 1 && Math.abs(r[f].gap - r[60].gap) < 0.006), r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

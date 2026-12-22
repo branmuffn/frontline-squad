@@ -6,7 +6,7 @@ import { mergeStatic } from '../engine/merge.js';
 import * as THREE from 'three';
 import { shared } from '../engine/dispose.js';
 import { G } from '../core/state.js';
-import { WEAPONS } from '../core/config.js';
+import { PHYS, WEAPONS } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
 import { input, down } from '../core/input.js';
 import { blocked, supportHeight, rayWorld, losClear } from '../world/physics.js';
@@ -430,10 +430,11 @@ function runOver(v, driver) {
 }
 
 // ---------- mounted gun ----------
-function fireMG(v, u, dirx, diry, dirz, ox, oy, oz, spread = 0.02) {
-  if (v.overheated || G.now < v.fireAt) return;
+const MG_GAP = Math.ceil(WEAPONS.m2.rate / PHYS.tick - 1e-6) * PHYS.tick; // DR-B18: the time between shots at 60 fps
+function fireMG(v, u, dirx, diry, dirz, ox, oy, oz, dt, spread = 0.02) {
+  if (v.overheated || G.now < v.fireAt - 0.002) return;
   const w = WEAPONS.m2; u.protectUntil = 0; // DR-B3
-  v.fireAt = G.now + w.rate; v.heat = Math.min(1, v.heat + 0.032); G.mgShots = (G.mgShots || 0) + (u.isPlayer ? 0 : 1);
+  v.fireAt = (G.now - v.fireAt < dt * 0.9 ? v.fireAt : G.now) + MG_GAP; v.heat = Math.min(1, v.heat + 0.032); G.mgShots = (G.mgShots || 0) + (u.isPlayer ? 0 : 1);
   if (v.heat >= 1) { v.overheated = true; play('dry', null, { gain: 0.8 }); }
   const d = { x: 0, y: 0, z: 0 }; coneDir(dirx, diry, dirz, u.isPlayer ? 0.008 : spread, d);
   const s = newShot(u, 'm2', ox, oy, oz, 1, 0); G.ignoreDyn = v.dyn; traceSegment(s, d.x, d.y, d.z, w.range); G.ignoreDyn = null;
@@ -480,7 +481,7 @@ export function playerVehicle(P, dt) {
       const fwd = new THREE.Vector3(0, 0, -1).applyEuler(cam.rotation), hit = (G.ignoreDyn = v.dyn, rayWorld(cam.position.x, cam.position.y, cam.position.z, fwd.x, fwd.y, fwd.z, 220)); G.ignoreDyn = null;
       const T = hit ? [hit.x, hit.y, hit.z] : [cam.position.x + fwd.x * 220, cam.position.y + fwd.y * 220, cam.position.z + fwd.z * 220];
       const [nx, nz] = world(v, 0, -2.5), ny = v.y + 0.75, dx = T[0] - nx, dy = T[1] - ny, dz = T[2] - nz, dl = Math.hypot(dx, dy, dz) || 1;
-      if ((dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw)) / dl > 0.5) fireMG(v, P, dx / dl, dy / dl, dz / dl, nx, ny, nz); // nose gun only covers the front
+      if ((dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw)) / dl > 0.5) fireMG(v, P, dx / dl, dy / dl, dz / dl, nx, ny, nz, dt); // nose gun only covers the front
     }
   } else if (P.seat === 0) { // chase camera, mouse orbits; pulled in by walls
     P.pitch = clamp(P.pitch, -0.6, 0.5);
@@ -495,7 +496,7 @@ export function playerVehicle(P, dt) {
     P.pitch = v.gunPitch; P.yaw = v.yaw + v.gunYaw; // the view stops where the gun's arc stops
     const back = v.spec.fly ? 0.2 : 0.5; cam.position.set(a.ox - a.dx * back, a.oy + (v.spec.fly ? 0.44 : 0.5), a.oz - a.dz * back);
     cam.rotation.set(P.pitch - 0.05, P.yaw, 0);
-    if (!frozen && input.fire) fireMG(v, P, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9);
+    if (!frozen && input.fire) fireMG(v, P, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, dt);
   }
   cam.fov = damp(cam.fov, G.profile.settings.fov + (P.seat === 0 ? Math.min(8, Math.abs(v.speed) * 0.35) : 0), 6, dt); cam.updateProjectionMatrix();
   hud.vehicleHud(v, P.seat, Math.abs(v.speed) * 3.6, v.heat, v.overheated, heli ? Math.max(0, v.y - supportHeight(v.x, v.z, 0.5, v.y + 0.1)) : -1);
@@ -691,7 +692,7 @@ function botGunner(u, v, dt, t) {
   const cur = v.yaw + v.gunYaw, dy = wrapA(wantYaw - cur), turn = 1.8 * dt;
   const a = aimGun(v, cur + clamp(dy, -turn, turn), v.gunPitch + clamp(wantPitch - v.gunPitch, -turn, turn));
   const moving = Math.abs(v.speed || 0) > 2 ? 1.5 : 1; // shooting from a moving vehicle is harder
-  if (Math.abs(dy) < 0.09 && Math.abs(wantPitch - v.gunPitch) < 0.09 && vTrigger(u)) fireMG(v, u, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, (G.match.ai.mg || 0.03) * moving);
+  if (Math.abs(dy) < 0.09 && Math.abs(wantPitch - v.gunPitch) < 0.09 && vTrigger(u)) fireMG(v, u, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, dt, (G.match.ai.mg || 0.03) * moving);
 }
 function botDriver(u, v, dt, t) {
   const r = u.vRoute; if (!r) { drive(v, dt, 0, 0, true); return; }
@@ -715,7 +716,7 @@ function botPilot(u, v, dt, t) {
     const d = Math.hypot(t.x - v.x, t.z - v.z); fwd = d > 60 ? 0.6 : d < 25 ? -0.4 : 0;
     if (Math.abs(wrapA(wantYaw - v.yaw)) < 0.12 && v.y > g + 4 && vTrigger(u)) {
       const [nx, nz] = world(v, 0, -2.5), ny = v.y + 0.75, tx = t.x - nx, ty = t.y + 1 - ny, tz = t.z - nz, l = Math.hypot(tx, ty, tz) || 1;
-      fireMG(v, u, tx / l, ty / l, tz / l, nx, ny, nz, (G.match.ai.mg || 0.03) * 1.3);
+      fireMG(v, u, tx / l, ty / l, tz / l, nx, ny, nz, dt, (G.match.ai.mg || 0.03) * 1.3);
     }
   } else if (r) {
     const wp = r.pts[u.vWp % r.pts.length], dx = wp[0] - v.x, dz = wp[1] - v.z;
