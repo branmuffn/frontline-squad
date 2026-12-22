@@ -257,7 +257,7 @@ const hear = async (ps, n) => { for (let i = 0; i < n; i += 4) { for (const p of
 T3.C22 = async () => {
   await room(H, { mode: 'ctf' }, [[A, 'ANNA'], [B, 'BEN']]); for (const p of pages) await listen(p); // ANNA is on team 1, BEN on the host's
   const f = await ev(H, () => { const G = window.__frontline.G, f = G.match.hook.netState().map((q) => ({ x: q[2], y: q[3], z: q[4] })); Object.assign(G.player, f[1]); return f; }); await hear(pages, 16);
-  await ev(H, (q) => Object.assign(window.__frontline.G.player, q), f[0]); const s = await hear(pages, 60), n = s.map((l) => l.filter((t) => /captured/.test(t)));
+  await ev(H, (q) => Object.assign(window.__frontline.G.player, q), f[0]); const s = await hear(pages, 60); check('C22: who has which flag reads right', s[1].some((t) => t === 'HOST has your flag') && s[2].some((t) => t === 'HOST has the enemy flag'), s); const n = s.map((l) => l.filter((t) => /captured/.test(t)));
   check('C22: a flag capture is told to everyone, from their side', n.every((l) => l.length === 1) && /^Flag captured/.test(n[0]) && /^Enemy captured/.test(n[1]) && /^Flag captured/.test(n[2]), n);
   await room(H, { mode: 'dom' }, [[A, 'ANNA']]); for (const p of [H, A]) await listen(p);
   const stand = () => ev(H, () => { const F = window.__frontline; Object.assign(F.G.player, F.zones(3)[0]); }); await stand(); let z = []; for (let i = 0; i < 6; i++) { await stand(); z = await hear([H, A], 40); }

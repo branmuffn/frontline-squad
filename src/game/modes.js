@@ -160,7 +160,7 @@ const ctf = {
     }
   },
   netState() { return flags.map((f) => [f.state === 'home' ? 0 : f.state === 'carried' ? 1 : 2, f.carrier ? f.carrier.id : 0, Math.round(f.x * 50) / 50, Math.round(f.y * 50) / 50, Math.round(f.z * 50) / 50]); },
-  netApply(s, find, ts) { const old = G.match.teamScores; s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has the ${ctfName(f.team).toLowerCase()} flag`);
+  netApply(s, find, ts) { const old = G.match.teamScores; s.forEach(([st, cid, x, y, z], i) => { const f = flags[i]; if (!f) return; const was = f.state; f.state = st === 0 ? 'home' : st === 1 ? 'carried' : 'dropped'; f.carrier = cid ? find(cid) : null; f.x = x; f.y = y; f.z = z; if (was !== f.state && f.state === 'carried' && f.carrier) hud.notice(f.carrier === G.player ? 'You have the flag! Bring it home.' : `${f.carrier.name} has ${f.team === G.player.team ? 'your' : 'the enemy'} flag`);
     if (was === 'carried' && f.state === 'home' && ts && ts[1 - i] > old[1 - i]) tellCapture(1 - i, ts); }); }, // DR-C22: joiners hear about captures too
   update() {
     const m = G.match;
@@ -174,7 +174,7 @@ const ctf = {
           if (f.state === 'dropped') { flagHome(f); hud.notice(`${ctfName(f.team)} flag returned by ${u.name}`); play('pickup'); }
         } else if (!flags.some((q) => q.carrier === u)) {
           f.state = 'carried'; f.carrier = u;
-          hud.notice(u.isPlayer ? 'You have the flag! Bring it home.' : `${u.name} has the ${ctfName(f.team).toLowerCase()} flag`); play('radio');
+          hud.notice(u.isPlayer ? 'You have the flag! Bring it home.' : `${u.name} has ${f.team === G.player.team ? 'your' : 'the enemy'} flag`); play('radio');
         }
       }
       // capture: carrier reaches own base while own flag is home
