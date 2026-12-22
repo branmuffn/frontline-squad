@@ -477,6 +477,22 @@ body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #m
 .mp-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; align-content: start; }
 .mp-manual { margin-top: 12px; } .mp-manual summary { cursor: pointer; color: var(--ink-dim); margin-bottom: 8px; }
 .mp-manual .cols > div { display: flex; flex-direction: column; } .mp-manual p.flabel { margin: 0 0 2px; }
+/* Room lobby on small laptops (Brian picked A, 2026-12-22): a wider panel with the settings in three columns, so no mode
+   needs scrolling (up to 176 px were hidden behind the buttons at 1280x720). Taller windows keep the two columns. */
+@media (min-width: 1000px) and (max-height: 920px) {
+  body:not(.touch) #mp .panel:not([data-state=choose]) { width: min(1240px, 100%); }
+  body:not(.touch) #mp .panel:not([data-state=choose]) > .lede { display: none; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-room > .cols { grid-template-columns: 330px 1fr; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-settings select { padding: 6px 10px; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-codebox b { font-size: 32px; line-height: 1; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-manual { margin-top: 8px; }
+}
+@media (min-width: 1000px) and (max-width: 1199px) and (max-height: 920px) { /* narrow windows: long choices still read in full */
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-room > .cols { grid-template-columns: 250px 1fr; gap: 18px; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-settings { gap: 8px 10px; }
+  body:not(.touch) #mp .panel:not([data-state=choose]) .mp-settings select { font-size: 14px; padding: 7px 6px; }
+}
 #mpStart:disabled { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
 [data-state=choose] #mpStart, [data-state=client] #mpStart { display: none; }
 .net-ping { position: absolute; top: 8px; right: 12px; font-size: 13px; color: var(--ink-dim); text-shadow: 0 1px 2px #000; }
