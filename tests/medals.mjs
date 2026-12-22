@@ -11,7 +11,7 @@ const r = await page.evaluate(() => {
   shootAt(bots()[0], 'l96', 0.6, { adsT: 0, spinAcc: 6 }); o.spin = labels().includes('360 No-scope');
   P.scopedAt = G.now - 0.2; shootAt(bots()[0], 'l96', 0.6, { adsT: 1, spinAcc: 0 }); o.quick = labels().includes('Quickscope');
   shootAt(bots()[0], 'm4', 0.48, { adsT: 0 }); o.nut = labels().includes('Nutcracker');
-  o.medals = G.profile.career.medals;
+  o.medals = G.match.career.medals; // counted on the match, added to Career when it ends (DR-A19)
   return o;
 });
 const ok = r.noscope && r.spin && r.quick && r.nut;

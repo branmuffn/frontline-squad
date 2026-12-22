@@ -1,5 +1,6 @@
 // Multiplayer text chat: one log shown in the lobby and (fading) on the HUD; T or Enter opens the in-match input.
 import { esc } from '../core/util.js';
+import { input } from '../core/input.js';
 let lines = [], fade = 0, sendFn = null, heard = 0;
 const el = (id) => document.getElementById(id);
 export function reset() { lines = []; heard = 0; render(); }
@@ -11,7 +12,8 @@ export function add(name, msg, kind = '', team = false) {
 }
 const line = (l) => l.name ? `<div class="cl ${l.kind}">${l.team ? '<i>[Team]</i> ' : ''}<b>${esc(l.name)}</b> ${esc(l.msg)}</div>` : `<div class="cl sys">${esc(l.msg)}</div>`;
 function render(fresh) {
-  const lg = el('mpChatLog'); if (lg) { lg.innerHTML = lines.slice(-40).map(line).join(''); lg.scrollTop = lg.scrollHeight; }
+  // DR-E22: only the new line is added, so a screen reader reads that one and not the whole log again
+  const lg = el('mpChatLog'); if (lg) { if (fresh) { lg.insertAdjacentHTML('beforeend', line(lines[lines.length - 1])); while (lg.children.length > 40) lg.firstElementChild.remove(); } else lg.innerHTML = ''; lg.scrollTop = lg.scrollHeight; }
   const h = el('chatlog'); if (!h) return;
   h.innerHTML = lines.slice(-6).map(line).join('');
   if (fresh) { h.classList.add('fresh'); clearTimeout(fade); fade = setTimeout(() => h.classList.remove('fresh'), 9000); }
@@ -37,10 +39,13 @@ let closedT = 0;
 export const typingOrJustClosed = () => isOpen() || Date.now() - closedT < 400;
 function close() { closedT = Date.now(); const i = el('chatIn'); i.classList.add('hidden'); i.blur(); el('chatlog').classList.remove('typing'); clearTimeout(fade); fade = setTimeout(() => el('chatlog').classList.remove('fresh'), 6000); }
 export const closeChat = () => close();
+// DR-E17: Chinese, Japanese and Korean typing: the Enter (or Tab, Esc) that only picks a word belongs to the word, not to the
+// chat (229 = Safari's sign for it). Computers only: a phone keyboard can count every word as unfinished, and its Enter must send.
+export const composing = (e) => !input.touch && (!!e.isComposing || e.keyCode === 229);
 export function initChat() {
   const i = el('chatIn');
   i.addEventListener('keydown', (e) => {
-    e.stopPropagation();
+    e.stopPropagation(); if (composing(e)) return;
     if (e.key === 'Enter') { e.preventDefault(); const v = i.value; close(); if (v.trim() && sendFn) sendFn(v, curTeam); }
     else if (e.key === 'Tab') { e.preventDefault(); if (canSwitch) { curTeam = !curTeam; paintIn(); } }
     else if (e.key === 'Escape') { e.preventDefault(); close(); }

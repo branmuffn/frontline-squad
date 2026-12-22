@@ -20,6 +20,7 @@ export const AUTO_FIRE = { settle: 0.4, radius: 0.45, grow: 0.008, range: 70, sk
   // Tap to fire (Settings, off by default): a quick tap (s) where you turn shoots for tapShot s
   tapFire: 0.25, tapShot: 0.15 };
 // Zombies co-op: holding Use next to a downed teammate for reviveSecs revives them; the break between rounds (s)
+export const INFECTION = { grace: 8 }; // seconds a match may run with one side empty (someone may be reconnecting) before it ends or a new player is infected
 export const ZOMBIES = { reviveSecs: 3, roundBreak: 10 };
 export const PHYS = {
   fallSafe: 4,         // drops up to this height (m) are free
@@ -27,6 +28,7 @@ export const PHYS = {
   gravity: 17,
   step: 0.45,          // max height a unit can step up without jumping
   jump: 6.25,          // initial jump velocity (apex ~1.15 m)
+  tick: 1 / 60,        // the frame time that jumps and mounted guns are tuned at; other frame rates match it (DR-B18)
   standH: 1.8,
   crouchH: 1.2,
   proneH: 0.65,
@@ -204,7 +206,7 @@ export const WEAPONS = {
     spread: { hip: 0.02, ads: 0.004, move: 0.02, air: 0.04, bloom: 0, bloomMax: 0, recover: 1 },
     recoil: { v: 0.03, h: 0.01, drift: 0, recover: 5 },
     reload: 2.6, reloadEmpty: 2.6, draw: 0.8, speed: 0.9, adsZoom: 0.8, adsTime: 0.22, heavy: true,
-    sound: 'rpg', noise: 50, tracer: 0, sandboxOnly: true, power: true,
+    sound: 'rpg', noise: 50, tracer: 0, power: true,
     desc: 'Power weapon: unguided rocket. Also in Sandbox.',
     stats: { damage: 1, rate: 0.05, accuracy: 0.6, range: 0.8, mobility: 0.4 },
   },
@@ -307,6 +309,14 @@ export const SOURCE_NAMES = { claymore: 'CLAYMORE', sticky: 'STICKY', claws: 'CL
 // explosion types: radius, max damage, visual size
 export const EXPLOSIONS = { sticky: { R: 6, D: 140, big: 0.9 }, frag: { R: 7, D: 135, big: 1 }, mortar: { R: 8, D: 170, big: 1.25 }, rpg: { R: 5.5, D: 150, big: 1 }, barrel: { R: 6.5, D: 140, big: 1.1 } };
 
+// What the host accepts from joiners (net/guard.js), wide on purpose: an honest player must never be refused.
+// hitBurst: seconds of non-stop hits that may arrive at once (3 s held up by a lag spike, one more shot of the slowest gun,
+// and some room; a longer silence on the line adds its own length). hitAvg: x the gun's own pace over time. roadkill: seconds
+// one run-over counts for. helloSecs: how long a new connection may take to say who it is.
+// vehBurst: the same for bullets on a vehicle (s; longer silences add their own length, as above).
+// clays: claymores a life (you carry one; one more in case the last life's arrives just after a new round starts).
+export const NET_LIMITS = { hitBurst: 5, hitAvg: 1.5, roadkill: 0.1, helloSecs: 20, clays: 2, vehBurst: 1.5 };
+export const VEHICLE_CREDIT = 8; // s: a hit on a vehicle still earns the kills when it blows up (same as an assist, DR-B6)
 export const GRENADE = { fuse: 3.0, throwSpeed: 17, radius: 7, damage: 135, perLife: 2 };
 
 // Brian (2026-11-21): bots felt too accurate and instant. playerBias lowered (in free-for-all every bot used to prefer
@@ -365,6 +375,8 @@ export const LIMITS = {
   dom: { score: [100, 150, 250, 0], time: [5, 10, 15, 20, 0] }, koth: { score: [60, 120, 180, 0], time: [5, 10, 15, 0] }, snd: { score: [2, 3, 4, 6] },
   gungame: { time: [5, 10, 15, 0] }, infection: { time: [3, 5, 8, 10] }, sandbox: { time: [0, 5, 10, 15] },
 };
+// label of the score limit in Match rules and the multiplayer lobby (DR-A13: every mode but two said "Kills to win")
+export const scoreLimitLabel = (mode) => ({ tdm: 'Team score to win', ctf: 'Captures to win', dom: 'Points to win', koth: 'Hill seconds to win', snd: 'Rounds to win' }[mode] || 'Kills to win');
 export const limitDefault = (mode, k) => k === 'score' ? (mode === 'tdm' ? -1 : MODES[mode].scoreLimit || 0) : Math.round((MODES[mode].time || 0) / 60);
 export const MODES = {
   ffa: {
@@ -463,7 +475,7 @@ export const STREAKS = [
     how: 'Press {streak} to set a turret down just in front of you. It shoots any enemy it can see for 35 seconds.' },
   { kills: 4, id: 'cuav', name: 'COUNTER-UAV', desc: 'Jams enemy radar', duration: 25, auto: true,
     how: 'Starts on its own. For 25 seconds enemy players only see static on their radar.' },
-  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press E: a random reward (refill, armour, or another killstreak).' },
+  { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press {use}: a random reward (ammo and health, or another killstreak).' },
   { kills: 9, id: 'chopper', name: 'ATTACK CHOPPER', desc: 'Gunship helicopter circles and hunts', duration: 40, how: 'Press {streak}. A helicopter circles the map for 40 seconds and shoots enemies it sees. It can be shot down.' },
   { kills: 11, id: 'air', name: 'AIRSTRIKE', desc: 'Bombs in a line where you look', how: 'Look along the line you want hit and press {streak}. Jets drop six bombs along it.' },
   { kills: 15, id: 'gunship', name: 'GUNSHIP', desc: 'Heavy cannon from above', duration: 30, how: 'Press {streak}. For 30 seconds a gunship fires heavy rounds at enemies out in the open.' },
@@ -518,7 +530,7 @@ export const VESTS = {
 };
 export const BELTS = {
   none: { name: 'Plain belt', desc: 'Nothing extra.', price: 0 },
-  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0 },
+  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0, ammo: 1.5 },
   grenadier: { name: 'Grenadier', desc: 'One extra grenade per life.', price: 0 },
   quickdraw: { name: 'Quickdraw', desc: 'Weapon swaps 35% faster.', price: 0 },
 };

@@ -1,28 +1,32 @@
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import { MapBuilder } from '../world/builder.js';
 import { G } from '../core/state.js';
-import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
-import { $, esc, clamp } from '../core/util.js';
+import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, scoreLimitLabel, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
+import { $, esc } from '../core/util.js';
 import { saveProfile, resetSettings, KEY_LABELS, DEFAULT_KEYS, exportProfile, importProfile, applyQuality, detectQuality } from '../core/storage.js';
 import { input } from '../core/input.js';
-import { touchCapable } from '../core/touch.js';
+import { touchCapable, phoneGraphics } from '../core/touch.js';
 import { MAP_LIST } from '../world/maps/index.js';
 import { rankProgress, rankFor } from '../game/progression.js';
 import { badgeSVG } from './badges.js';
-import { showPreview, stopPreview, gunThumb } from './preview.js';
+import { showPreview, gunThumb } from './preview.js';
 import { setScene, stinger } from '../engine/music.js';
 import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
+import { copyText } from './clip.js';
 import { requestPersist } from '../engine/persist.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
+import { initFocus, leaveScreen, enterScreen, keepFocus, markSel } from './focus.js';
 
 const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls', 'pause', 'end', 'armory', 'mp'];
 let cb = null, back = 'menu';
 
 export function showScreen(id) {
+  leaveScreen(); input.capture = null; // DR-E16: however a screen changes (the host may end the match meanwhile), "Press a key" is over
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   document.body.classList.toggle('in-menu', !!id);
   if (id === 'menu') refreshMenu();
+  enterScreen(id); // DR-E7: the keyboard focus moves along
 }
 const open = (id, from) => { back = from || 'menu'; showScreen(id); };
 
@@ -54,9 +58,9 @@ function drawPreview(canvas, def) {
 
 // ---------- main menu ----------
 function seg(container, items, current, onPick) {
-  container.innerHTML = items.map((it) => `<button type="button" data-v="${esc(it.v)}" class="${String(it.v) === String(current) ? 'sel' : ''}">${it.html}</button>`).join('');
+  container.innerHTML = items.map((it) => `<button type="button" data-v="${esc(it.v)}" class="${String(it.v) === String(current) ? 'sel' : ''}" aria-pressed="${String(it.v) === String(current)}">${it.html}</button>`).join('');
   container.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
-    container.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt));
+    container.querySelectorAll('button').forEach((q) => markSel(q, q === bt));
     onPick(bt.dataset.v);
   }));
 }
@@ -76,10 +80,11 @@ function refreshMenu() {
     mapSel.innerHTML = MAP_LIST.map((d) => `<button type="button" data-v="${d.id}"><canvas width="160" height="160"></canvas><span><b>${d.name}</b><small>${esc(d.blurb)}</small></span></button>`).join('');
     mapSel.querySelectorAll('button').forEach((bt, i) => {
       drawPreview(bt.querySelector('canvas'), MAP_LIST[i]);
-      bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt)); cb.onMapPreview(L.map); });
+      bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => markSel(q, q === bt)); cb.onMapPreview(L.map); });
     });
   }
-  mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q.dataset.v === L.map));
+  else drawPreview(mapSel.querySelector('[data-v="custom"] canvas'), MAP_LIST.find((d) => d.id === 'custom')); // DR-A21: your map may have changed in the editor
+  mapSel.querySelectorAll('button').forEach((q) => markSel(q, q.dataset.v === L.map));
   refreshCounts(); refreshBest(); refreshSandbox(); refreshVehicles();
 }
 // Vehicles: On/Off (default Off), only for maps with vehicle spots and modes that use them
@@ -97,13 +102,13 @@ function refreshSkill() {
   if (z) { seg($('diffSel'), ZD.map(([v, html]) => ({ v, html })), L.zdiff || 'normal', (v) => { L.zdiff = v; saveProfile(); }); $('botOpts').classList.add('hidden'); return; }
   seg($('diffSel'), SKILL_BANDS.map(([k, a]) => ({ v: k, html: DIFFICULTY[k].label })), skillBand(L.skill), (v) => { L.skill = SKILL_BANDS.find((b) => b[0] === v)[1]; L.difficulty = v; saveProfile(); refreshBest(); refreshBotOpts(); });
 }
-function refreshBotOpts() {
+const refreshBotOpts = keepFocus(() => {
   const L = G.profile.lobby, box = $('botOpts'); if (box.classList.contains('hidden')) return;
   $('skillVal').textContent = `${L.skill} · ${DIFFICULTY[skillBand(L.skill)].label}`; $('skillRange').value = L.skill;
   $('botRuleSel').innerHTML = BOT_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${L.bots[k] ? 'on' : ''}" aria-pressed="${!!L.bots[k]}">${label}</button>`).join('');
   $('botRuleSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { L.bots[bt.dataset.k] = !L.bots[bt.dataset.k]; saveProfile(); refreshBotOpts(); }));
   if (!$('skillRange').dataset.on) { $('skillRange').dataset.on = '1'; $('skillRange').addEventListener('input', (e) => { L.skill = +e.target.value; L.difficulty = skillBand(L.skill); saveProfile(); refreshSkill(); refreshBest(); refreshBotOpts(); }); }
-}
+});
 // Match rules card: score and time limits per mode (where they apply) and the health/ammo pickups toggle
 const limText = (k, v) => k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No limit' : String(v)) : (v === 0 ? 'No limit' : v + ' min');
 function refreshMatchOpts() {
@@ -113,18 +118,18 @@ function refreshMatchOpts() {
     $(k + 'LimRow').classList.toggle('hidden', !LM[k]);
     if (LM[k]) seg($(k + 'LimSel'), LM[k].map((v) => ({ v, html: limText(k, v) })), LM[k].includes(cur[k]) ? cur[k] : limitDefault(L.mode, k), (v) => { (L.limits[L.mode] ||= {})[k] = Number(v); saveProfile(); });
   }
-  $('scoreLimLabel').textContent = L.mode === 'ctf' ? 'Captures to win' : L.mode === 'tdm' ? 'Team score to win' : 'Kills to win';
+  $('scoreLimLabel').textContent = scoreLimitLabel(L.mode);
   $('limNone').classList.toggle('hidden', !!(LM.score || LM.time));
   seg($('powerSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.power === false ? 'off' : 'on', (v) => { L.power = v === 'on'; saveProfile(); });
   seg($('pickupSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.pickups ? 'on' : 'off', (v) => { L.pickups = v === 'on'; saveProfile(); });
 }
-function refreshSandbox() {
+const refreshSandbox = keepFocus(() => {
   const L = G.profile.lobby;
   $('sandboxOpts').classList.toggle('hidden', L.mode !== 'sandbox');
   if (L.mode !== 'sandbox') return;
   $('ruleSel').innerHTML = SANDBOX_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${L.sandbox[k] ? 'on' : ''}" aria-pressed="${!!L.sandbox[k]}">${label}</button>`).join('');
   $('ruleSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { L.sandbox[bt.dataset.k] = !L.sandbox[bt.dataset.k]; saveProfile(); refreshSandbox(); }));
-}
+});
 // no bots (Sandbox 0): bot skill and rules don't apply
 function refreshSkillVis() { const L = G.profile.lobby, none = MODES[L.mode].counts && (L.counts[L.mode] ?? MODES[L.mode].defaultCount) === 0; $('diffSel').parentElement.classList.toggle('hidden', !!none); if (none) $('botOpts').classList.add('hidden'); }
 function refreshCounts() {
@@ -141,6 +146,7 @@ function refreshBest() {
   if (L.mode === 'sandbox') t = 'Nothing in Sandbox counts toward XP or career stats.';
   else if (L.mode === 'survival') t = `Best on ${DIFFICULTY[skillBand(L.skill)].label.toLowerCase()}: ${(pr.best.survival[skillBand(L.skill)] || 0).toLocaleString()} points · furthest wave ${pr.best.wave}`;
   else if (L.mode === 'zombies') t = `Furthest round: ${pr.best.zombies || 0}`;
+  else if (L.mode === 'range') t = `Best drills: ${pr.best.flick || 0} flick hits · ${pr.best.track || 0} tracking damage`; // DR-A14: no kills are kept there
   else t = `Most kills in a ${MODES[L.mode].name.toLowerCase()} match: ${pr.best[L.mode] || 0}`;
   $('bestLine').textContent = t;
 }
@@ -151,10 +157,10 @@ function camoStyle(c) {
   return `background:${spots ? spots + ',' : ''}${c.base}`;
 }
 // stat bars: Power is computed from real damage per shot; the rest are hand-tuned ratings
-function statBars(w, only) {
+function statBars(w) {
   const pw = weaponPower(w);
   const rows = [['Power', pw.v, pw.text]];
-  if (!only && w.stats) for (const [k, v] of Object.entries(w.stats)) if (k !== 'damage') rows.push([k === 'rate' ? 'Fire rate' : k[0].toUpperCase() + k.slice(1), v, '']);
+  if (w.stats) for (const [k, v] of Object.entries(w.stats)) if (k !== 'damage') rows.push([k === 'rate' ? 'Fire rate' : k[0].toUpperCase() + k.slice(1), v, '']);
   return rows.map(([k, v, t]) => `<div class="stat"><span>${k}</span><i><b style="width:${(v * 100).toFixed(0)}%"></b></i><em>${t}</em></div>`).join('');
 }
 // ---------- loadout / pre-match ----------
@@ -167,7 +173,6 @@ function pickSlots(v, sandbox) {
   if (v === 'overkill' && overkillLocked(sandbox)) return false;
   G.profile.settings.slots = v; saveProfile(); return true;
 }
-const card = (w, id, sel, full) => `<button type="button" class="wcard ${full ? '' : 'compact'} ${sel ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><div class="wc-head"><b>${w.name}</b><small>${w.cls}</small></div>${statBars(w)}</button>`;
 let loTab = 'g0';
 // small SVG icons for gear cards
 const ICON = {
@@ -187,7 +192,7 @@ const ICON = {
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 80 64" aria-hidden="true">${ICON[k] || ICON.none}</svg>`;
 // Loadout: tabs for every slot; each tab is one side-scrolling row of picture cards; the operator on the right wears it all
-function refreshLoadout() {
+const refreshLoadout = keepFocus(() => {
   const pr = G.profile, lo = pr.loadout, rank = rankFor(pr.xp), sandbox = prematch && pr.lobby.mode === 'sandbox';
   for (const [k, d] of [['grenade', 'frag'], ['equip', 'claymore'], ['vest', 'standard'], ['belt', 'none']]) if (!lo[k]) lo[k] = d;
   let mode = pr.settings.slots;
@@ -199,8 +204,8 @@ function refreshLoadout() {
   $('slotDesc').textContent = hud.phoneText(SLOT_MODES[mode].desc);
   const okBtn = $('slotSel').querySelector('[data-v="overkill"]');
   if (okBtn) okBtn.title = overkillLocked(sandbox) ? `Overkill unlocks at ${RANKS[SLOT_MODES.overkill.rank].name} (always open in Sandbox).` : '';
+  // DR-A18: shown, not saved. Looking at Standard used to write its M4 and USP over the guns picked for Overkill.
   const guns = loadoutGuns(lo, mode), keys = ['primary', 'secondary', 'third'];
-  guns.forEach((g, i) => { lo[keys[i]] = g; });
   const nGuns = SLOT_MODES[mode].guns, camo = CAMOS.find((c) => c.id === lo.camo) || CAMOS[0], op = OPERATORS.find((o) => o.id === pr.skin.op) || OPERATORS[0];
   const labels = mode === 'classic' ? ['Primary', 'Sidearm'] : ['Weapon 1', 'Weapon 2', 'Weapon 3'];
   const tabs = [...labels.slice(0, nGuns).map((l, i) => ['g' + i, l, WEAPONS[guns[i]].name]), ['nade', 'Grenade', NADES[lo.grenade].name], ['equip', 'Equipment', EQUIPMENT[lo.equip].name],
@@ -209,7 +214,7 @@ function refreshLoadout() {
   if (!tabs.some((t) => t[0] === loTab)) loTab = 'g0';
   $('loTabs').innerHTML = tabs.map(([i, l, v]) => `<button type="button" role="tab" aria-selected="${i === loTab}" class="${i === loTab ? 'sel' : ''}" data-t="${i}"><b>${l}</b><small>${esc(v)}</small></button>`).join('');
   $('loTabs').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { loTab = bt.dataset.t; refreshLoadout(); }));
-  const pick = (cards, onPick) => { $('loRow').innerHTML = cards.join(''); $('loRow').querySelectorAll('button:not([disabled])').forEach((bt) => bt.addEventListener('click', () => { onPick(bt.dataset.v); saveProfile(); refreshLoadout(); })); };
+  const pick = (cards, onPick) => { $('loRow').innerHTML = cards.join(''); $('loRow').querySelectorAll('button').forEach((bt) => markSel(bt, bt.classList.contains('sel'))); $('loRow').querySelectorAll('button:not([disabled])').forEach((bt) => bt.addEventListener('click', () => { onPick(bt.dataset.v); saveProfile(); refreshLoadout(); })); };
   const gearCard = (k, d, sel, ico) => `<button type="button" class="lo-card ${sel ? 'sel' : ''}" data-v="${k}">${icon(ico || k)}<b>${esc(d.name)}</b><small>${esc(hud.phoneText(d.desc))}</small></button>`;
   $('loOpExtra').classList.toggle('hidden', loTab !== 'op');
   // Gun stats W1 (Brian, 2026-11-15): gun tiles show picture, name and type; the picked gun's 5 stats sit once in a bar above them.
@@ -221,6 +226,7 @@ function refreshLoadout() {
     $('loDetail').textContent = cw.desc;
     $('loStats').innerHTML = `<div class="ls-name"><b>${cw.name}</b><small>${cw.cls}</small></div>${statBars(cw)}<p class="ls-desc">${esc(cw.desc)}</p>`;
     pick(pool.map((id) => { const w = WEAPONS[id]; return `<button type="button" class="lo-card ${guns[i] === id ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><img alt="" src="${gunThumb(id)}"><b>${w.name}</b><small>${w.cls}</small></button>`; }), (id) => {
+      if (mode !== 'classic') guns.forEach((g, j) => { lo[keys[j]] = g; }); // a pick keeps the other slots as shown
       const other = guns.indexOf(id); if (other >= 0 && other !== i) lo[keys[other]] = guns[i]; lo[keys[i]] = id;
     });
   } else if (loTab === 'att') {
@@ -243,7 +249,7 @@ function refreshLoadout() {
   const gi = loTab[0] === 'g' ? +loTab[1] : 0;
   showPreview($('loPreview'), { ...skinLook(pr.skin), accent: 0x7a6a48, weapon: guns[gi], vest: lo.vest, belt: lo.belt });
   $('loSummary').textContent = `${guns.map((g) => WEAPONS[g].name).join(' · ')} · ${NADES[lo.grenade].name} · ${EQUIPMENT[lo.equip].name} · ${VESTS[lo.vest].name} · ${BELTS[lo.belt].name}`;
-}
+});
 // uniform / pattern / helmet pickers (operator tab), locked until the listed rank
 function fillSkins() {
   const sk = G.profile.skin, rank = rankFor(G.profile.xp);
@@ -253,14 +259,14 @@ function fillSkins() {
 }
 // ---------- killstreaks ----------
 export const streakHow = (s) => hud.howText(s.how);
-function refreshStreaks() {
+const refreshStreaks = keepFocus(() => {
   const st = G.profile.streaks, picks = st.picks;
   $('streakCards').innerHTML = `<p class="small-note">Pick three (${picks.length}/3). Kill counts are yours to tune; in multiplayer the host's counts apply to everyone.</p>` + [...STREAKS].sort((a, b) => (st.kills[a.id] ?? a.kills) - (st.kills[b.id] ?? b.kills)).map((s) => { const on = picks.includes(s.id), k = st.kills[s.id] ?? s.kills;
-    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" data-p="${s.id}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
+    return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills: ${esc(s.name)}">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills: ${esc(s.name)}">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" aria-pressed="${on}" data-p="${s.id}" aria-label="${on ? 'Equipped' : 'Equip'}: ${esc(s.name)}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
   $('streakCards').querySelectorAll('.sk-step').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.k, def = STREAKS.find((s) => s.id === id); st.kills[id] = Math.max(2, Math.min(30, (st.kills[id] ?? def.kills) + Number(b.dataset.d))); saveProfile(); refreshStreaks(); }));
   $('streakCards').querySelectorAll('.sk-pick').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.p, i = picks.indexOf(id); if (i >= 0) { if (picks.length > 1) picks.splice(i, 1); } else { if (picks.length >= 3) picks.shift(); picks.push(id); } saveProfile(); refreshStreaks(); }));
   $('streakRules').innerHTML = STREAK_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
-}
+});
 function streakSummary() {
   const st = G.profile.streaks;
   return `<div class="sk-summary"><span class="flabel">Killstreaks</span>${st.picks.map((id) => STREAKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<span title="${esc(s.desc)}"><b>${st.kills[s.id] ?? s.kills}</b> ${esc(s.name)}</span>`).join('')}</div>`;
@@ -299,18 +305,25 @@ function showSetTab(t = setTab) {
   const body = document.querySelector('#settings .pbody'); if (body) body.scrollTop = 0;
 }
 const CROSS = ['#eaf2e4', '#7dff9a', '#ffd34d', '#5fd0ff', '#ff6b6b'];
-function refreshXh() {
-  const s = G.profile.settings, x = s.xh, clone = $('xhClone');
+// DR-E3: while a slider or tick box is in use only the preview and the code are redrawn; rebuilding the rows threw away
+// the slider under the thumb after its first step
+function paintXh() {
+  const s = G.profile.settings, clone = $('xhClone');
   if (!clone.firstChild) clone.innerHTML = '<i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><b></b>';
   clone.style.setProperty('--ch', s.crosshair); hud.applyCrosshair(clone); hud.applyCrosshair();
   clone.querySelectorAll('i, b').forEach((e) => { e.style.background = s.crosshair; });
-  $('xhRows').innerHTML = [['len', 'Length', 2, 20], ['thick', 'Thickness', 1, 6], ['gap', 'Gap', -4, 16]].map(([k, l, a, b]) => `<label class="xrow"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="1" value="${x[k]}"><output>${x[k]}</output></label>`).join('');
-  $('xhChk').innerHTML = [['dot', 'Centre dot'], ['outline', 'Outline'], ['dyn', 'Opens with spread']].map(([k, l]) => `<label class="toggle"><input type="checkbox" data-k="${k}" ${x[k] ? 'checked' : ''}><span>${l}</span></label>`).join('');
-  $('xhRows').querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { x[i.dataset.k] = +i.value; saveProfile(); refreshXh(); }));
-  $('xhChk').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { x[i.dataset.k] = i.checked; saveProfile(); refreshXh(); }));
   if (document.activeElement !== $('xhCode')) $('xhCode').value = hud.crosshairCode();
 }
-function refreshSettings() {
+function refreshXh() {
+  const x = G.profile.settings.xh;
+  $('xhRows').innerHTML = [['len', 'Length', 2, 20], ['thick', 'Thickness', 1, 6], ['gap', 'Gap', -4, 16]].map(([k, l, a, b]) => `<label class="xrow"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="1" value="${x[k]}"><output>${x[k]}</output></label>`).join('');
+  $('xhChk').innerHTML = [['dot', 'Centre dot'], ['outline', 'Outline'], ['dyn', 'Opens with spread']].map(([k, l]) => `<label class="toggle"><input type="checkbox" data-k="${k}" ${x[k] ? 'checked' : ''}><span>${l}</span></label>`).join('');
+  $('xhRows').querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { x[i.dataset.k] = +i.value; i.nextElementSibling.textContent = i.value; saveProfile(); paintXh(); }));
+  $('xhChk').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { x[i.dataset.k] = i.checked; saveProfile(); paintXh(); }));
+  paintXh();
+}
+const refreshSettings = keepFocus(() => {
+  input.capture = null; // DR-E16: the key list is drawn new, so it no longer waits for a key
   const s = G.profile.settings;
   const tOk = touchCapable() || s.touch !== 'auto'; // touch settings: only on touch screens (or when switched on by hand)
   const SL = SLIDERS.filter((r) => !r[6] || tOk);
@@ -350,11 +363,11 @@ function refreshSettings() {
   seg($('scaleSel'), [{ v: 0.6, html: 'Low' }, { v: 0.8, html: 'Med' }, { v: 1, html: 'Full' }], s.renderScale, (v) => gfx('renderScale', Number(v)));
   seg($('fpsSel'), [{ v: 0, html: 'Display' }, { v: 30, html: '30' }, { v: 60, html: '60' }, { v: 120, html: '120' }, { v: 144, html: '144' }], s.fpsCap || 0, (v) => gfx('fpsCap', Number(v)));
   refreshXh();
-  $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
+  $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" aria-pressed="${s.crosshair === c}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
   $('crossSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { s.crosshair = bt.dataset.v; cb.onSetting('crosshair'); saveProfile(); refreshSettings(); }));
-  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
+  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}" aria-label="${esc(KEY_LABELS[a])}: ${esc(codeName(s.keys[a]))}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
   $('binds').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
-    bt.textContent = 'Press a key…'; bt.classList.add('listening');
+    bt.textContent = 'Press a key…'; bt.setAttribute('aria-label', KEY_LABELS[bt.dataset.a] + ': press a key'); bt.classList.add('listening');
     input.capture = (code) => {
       input.capture = null;
       if (code !== 'Escape') {
@@ -366,7 +379,7 @@ function refreshSettings() {
     };
   }));
   $('ctrlWarn').classList.toggle('hidden', !Object.values(s.keys).some((c) => c.startsWith('Control')));
-}
+});
 
 // ---------- career ----------
 function refreshCareer() {
@@ -426,14 +439,14 @@ export function showEnd(r) {
 }
 
 // ---------- sandbox weapon menu ----------
-export function showArmory() {
+export const showArmory = keepFocus(() => {
   const P = G.player, cur = P.weapons, isRange = G.match && G.match.mode === 'range';
   $('armTitle').textContent = isRange ? 'Range rack' : 'Weapon menu';
   $('armLede').textContent = input.touch
     ? (isRange ? 'Tick as many guns as you like: you carry all of them here. Tap your gun at the bottom of the screen to switch.' : 'Sandbox only. Pick anything; it stays with you when you respawn.')
     : isRange ? 'Tick as many guns as you like: you carry all of them here. Switch with 1–9 or Q (or the mouse wheel, if it’s on in Settings). B or Esc closes.' : 'Sandbox only. Pick anything; it stays with you when you respawn. Press B or Esc to close.';
   if (isRange) {
-    const rk = G.profile.rangeRack || [], rb = (id) => `<button type="button" data-r="${id}" class="${rk.includes(id) ? 'sel' : ''}"><b>${rk.includes(id) ? (rk.indexOf(id) + 1) + ' · ' : ''}${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
+    const rk = G.profile.rangeRack || [], rb = (id) => `<button type="button" data-r="${id}" class="${rk.includes(id) ? 'sel' : ''}" aria-pressed="${rk.includes(id)}"><b>${rk.includes(id) ? (rk.indexOf(id) + 1) + ' · ' : ''}${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
     $('armPrimary').innerHTML = ALL_PRIMARIES.map(rb).join(''); $('armSecondary').innerHTML = SECONDARIES.map(rb).join('');
     $('armExtras').innerHTML = '<button type="button" data-r="all"><b>ALL GUNS</b><small>Carry every gun</small></button><button type="button" data-r="none"><b>CLEAR</b><small>Back to your loadout</small></button><button type="button" data-a="refill"><b>REFILL AMMO</b><small>Full ammo and three grenades</small></button><button type="button" data-a="close"><b>DONE</b><small>Back to the range</small></button>'
       + `<button type="button" data-a="drill:flick"><b>FLICK DRILL</b><small>30 s · best ${G.profile.best.flick || 0} hits</small></button><button type="button" data-a="drill:track"><b>TRACKING DRILL</b><small>30 s · best ${G.profile.best.track || 0} damage</small></button>`;
@@ -442,14 +455,14 @@ export function showArmory() {
     showScreen('armory'); return;
   }
   $('armExtrasH').textContent = 'Killstreaks and supplies';
-  const btn = (id) => `<button type="button" data-w="${id}" class="${cur.includes(id) ? 'sel' : ''}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
+  const btn = (id) => `<button type="button" data-w="${id}" class="${cur.includes(id) ? 'sel' : ''}" aria-pressed="${cur.includes(id)}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
   $('armPrimary').innerHTML = ALL_PRIMARIES.map(btn).join('');
   $('armSecondary').innerHTML = SECONDARIES.map(btn).join('');
   $('armExtras').innerHTML = STREAKS.map((s) => `<button type="button" data-a="${s.id}"><b>${s.name}</b><small>${esc(s.desc)}</small></button>`).join('')
     + '<button type="button" data-a="refill"><b>REFILL AMMO</b><small>Full ammo and three grenades</small></button><button type="button" data-a="heal"><b>FULL HEALTH</b><small>Back to 100</small></button>';
   document.querySelectorAll('#armory .arm-grid button').forEach((bt) => bt.addEventListener('click', () => cb.onArmory(bt.dataset.w ? { weapon: bt.dataset.w } : { action: bt.dataset.a })));
   showScreen('armory');
-}
+});
 
 // ---------- pause ----------
 // Second look, point 3 (2026-12): the buttons that throw a match away ask once ("Tap again to ..."); the ask runs out
@@ -487,7 +500,7 @@ export function showPause(lockError) {
 }
 
 export function initMenus(callbacks) {
-  cb = callbacks;
+  cb = callbacks; initFocus();
   $('deploy').addEventListener('click', () => showLoadout(true));
   $('openLoadout').addEventListener('click', () => showLoadout(false));
   $('mpLoadout').addEventListener('click', () => showLoadout(false, 'g0', 'mp'));
@@ -495,7 +508,7 @@ export function initMenus(callbacks) {
   for (const [id, k] of [['mpSkinU', 'uniform'], ['mpSkinP', 'pattern'], ['mpSkinH', 'helmet']]) $(id).addEventListener('change', (e) => { G.profile.skin[k] = e.target.value; saveProfile(); cb.onSkin && cb.onSkin(G.profile.skin); refreshLoadout(); });
   $('loadoutBack').addEventListener('click', () => showScreen('menu'));
   $('openSettings').addEventListener('click', () => { refreshSettings(); open('settings', 'menu'); });
-  document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.tab)));
+  document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => { if (input.capture) refreshSettings(); showSetTab(b.dataset.tab); }));
   $('openCareer').addEventListener('click', () => { refreshCareer(); open('career'); });
   $('openControls').addEventListener('click', () => open('controls', 'menu'));
   $('loadoutDone').addEventListener('click', () => {
@@ -531,14 +544,14 @@ export function initMenus(callbacks) {
   $('pasteGo').addEventListener('click', () => doImport($('pasteText').value));
   $('openStreaks').addEventListener('click', () => { refreshStreaks(); open('streaks'); });
   $('streaksDone').addEventListener('click', () => showScreen('menu'));
-  $('settingsDone').addEventListener('click', () => { input.capture = null; showScreen(back); });
+  $('settingsDone').addEventListener('click', () => showScreen(back));
   $('controlsDone').addEventListener('click', () => showScreen(back));
   $('xhEdit').addEventListener('click', () => { $('xhPop').classList.toggle('hidden'); $('xhMsg').textContent = 'Share your crosshair with the code, or paste a friend’s.'; refreshXh(); });
   $('xhX').addEventListener('click', () => $('xhPop').classList.add('hidden'));
-  $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; try { navigator.clipboard.writeText(c); $('xhMsg').textContent = 'Copied ' + c; } catch (e) { $('xhMsg').textContent = c; } });
+  $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; copyText(c).then((ok) => { $('xhMsg').textContent = ok ? 'Copied ' + c : 'Copy the code from the box.'; }); }); // DR-E23: says so only when it was
   $('xhApply').addEventListener('click', () => { const r = hud.readCrosshairCode($('xhCode').value); if (!r) { $('xhMsg').textContent = 'That isn’t a crosshair code (it looks like FX1-eaf2e4-9-2-10-7).'; return; }
     const s = G.profile.settings; s.crosshair = r.color; s.xh = r.xh; saveProfile(); cb.onSetting('crosshair'); $('xhCode').blur(); refreshSettings(); $('xhMsg').textContent = 'Crosshair applied.'; });
-  $('resetSettings').addEventListener('click', () => { resetSettings(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality']) cb.onSetting(k); refreshSettings(); });
+  $('resetSettings').addEventListener('click', () => { resetSettings(); phoneGraphics(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality', 'scopeToggle', 'touch']) cb.onSetting(k); refreshSettings(); }); // DR-E13: the last two kept running
   $('resume').addEventListener('click', () => cb.onResume());
   $('freeLook').addEventListener('click', () => cb.onFreeLook());
   $('relock').addEventListener('click', () => { input.freeLook = false; cb.onResume(); });

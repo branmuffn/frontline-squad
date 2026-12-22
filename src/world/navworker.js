@@ -2,7 +2,6 @@
 // graph; the main thread only does the cheap string-pulling. Off in the headless test harness (its fake clock and
 // synchronous stepping can't wait for worker replies); a reply that hasn't arrived within 0.4 s of game time falls
 // back to the normal synchronous search, so bots never stall.
-import { G } from '../core/state.js';
 
 const SRC = `let X, Y, Z, ES, E, C, N = 0;
 onmessage = (ev) => { const m = ev.data;

@@ -1,7 +1,7 @@
 import { saveProfile } from '../core/storage.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { STREAKS, STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
+import { STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
 import { makeHeliMesh } from './vehicles.js';
 import { rand, angleDiff, coneDir } from '../core/util.js';
 import { rayWorld, rayUnits, losClear, blocked, supportHeight } from '../world/physics.js';
@@ -11,6 +11,8 @@ import { play } from '../engine/audio.js';
 import { tracer, enemyFlash, impact } from '../engine/fx.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
+import { smokes } from './gear.js';
+import { fullAmmo } from './player.js';
 
 export const streakState = { ready: [], uavUntil: 0, jamUntil: 0, shells: [], sentries: [], crates: [], choppers: [], gunships: [] };
 // kill counts: the match's (host's in multiplayer) or your own; picks: yours (bots and unknown joiners use the defaults)
@@ -21,21 +23,26 @@ const host = () => (G.mp && G.mp.live && G.mp.host ? G.mp : null);
 const joiner = () => !!(G.mp && G.mp.live && G.mp.client);
 const r2 = (v) => Math.round(v * 100) / 100;
 let sentryKey = 0;
+const morMsg = (l) => ({ t: 'mor', s: l.map((q) => [r2(q.x), r2(q.z), r2(q.at)]) }), senMsg = (s) => ({ t: 'sen', k: s.key, p: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], o: s.owner.id, u: r2(s.until) });
+const crateMsg = (c) => ({ t: 'crate', k: c.key, p: [r2(c.x), r2(c.y), r2(c.z)], o: c.owner ? c.owner.id : 0, l: c.landed ? 1 : undefined });
+export const streakMsgs = () => [...streakState.sentries.map(senMsg), ...streakState.crates.map(crateMsg), morMsg(streakState.shells)]; // DR-C11: what's already out there, for someone who joins late (choppers send themselves)
 function addShells(list) {
   streakState.shells.push(...list);
-  const m = host(); if (m) m.bcast({ t: 'mor', s: list.map((q) => [r2(q.x), r2(q.z), r2(q.at)]) });
+  const m = host(); if (m) m.bcast(morMsg(list));
 }
 function addSentry(s) {
   s.key = ++sentryKey; streakState.sentries.push(s);
-  const m = host(); if (m) m.bcast({ t: 'sen', k: s.key, p: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], o: s.owner.id, u: r2(s.until) });
+  const m = host(); if (m) m.bcast(senMsg(s));
 }
 const strike = (x, z, owner) => Array.from({ length: 6 }, (_, i) => { const a = rand(0, 6.28), r = rand(0, 6.5); return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, at: G.now + 1.6 + i * 0.55 + rand(0, 0.25), whistled: false, owner }; });
 // joiner side: mirrored strikes and sentries (visual only; the host applies all damage)
 export function netStreak(m, owner) {
-  if (m.t === 'mor') for (const [x, z, at] of m.s) streakState.shells.push({ x, z, at, whistled: false, owner: null, ghost: true });
+  const st = streakState, twice = m.t === 'sen' ? st.sentries : m.t === 'crate' ? st.crates : null; // the catch-up for a newcomer may come twice (net.js 'need')
+  if (m.p && twice && twice.some((q) => q.key === m.k)) return;
+  if (m.t === 'mor') for (const [x, z, at] of m.s) st.shells.some((q) => q.at === at && q.x === x) || st.shells.push({ x, z, at, whistled: false, owner: null, ghost: true });
   else if (m.t === 'sen' && m.p) { const [x, y, z, yaw] = m.p, sn = makeSentry(x, y, z, yaw, owner || G.player); sn.key = m.k; sn.until = m.u; sn.ghost = true; streakState.sentries.push(sn); }
   else if (m.t === 'sen') { const i = streakState.sentries.findIndex((q) => q.key === m.k); if (i >= 0) { explodeSentry(streakState.sentries[i]); streakState.sentries.splice(i, 1); } }
-  else if (m.t === 'crate') { if (m.p) { const c = makeCrate(m.p[0], m.p[1], m.p[2], owner); c.key = m.k; c.ghost = true; } else removeCrate(streakState.crates.find((q) => q.key === m.k)); }
+  else if (m.t === 'crate') { if (m.p) { const c = makeCrate(m.p[0], m.p[1], m.p[2], owner); c.key = m.k; c.ghost = true; if (m.l) c.fy = c.y; } else removeCrate(streakState.crates.find((q) => q.key === m.k)); }
   else if (m.t === 'chp') { let c = streakState.choppers.find((q) => q.key === m.k); if (m.x) { if (c) chopperDown(c, false); } else { if (!c) { c = newChopper(owner, m.k); c.ghost = true; } [c.x, c.y, c.z, c.yaw] = m.p; } }
   else if (m.t === 'jam') { if (!G.player || G.player.team !== m.tm) { streakState.jamUntil = Math.max(streakState.jamUntil, m.u); hud.notice('Enemy counter-UAV: radar jammed'); } }
 }
@@ -66,6 +73,15 @@ export function remoteStreak(u, n) {
   G.mp.toRemote(u, { t: 'stk', n });
 }
 
+// a new Search & Destroy round (DR-A11): shells in the air, sentries and smoke go; earned rewards, crates and aircraft stay.
+// own = a joiner clearing only what the host doesn't send it (the host removes its sentries by message)
+export function clearPlaced(own) {
+  streakState.shells.length = 0;
+  for (const s of smokes) disposeObject(s.grp); smokes.length = 0;
+  if (own) return;
+  const m = host(); for (const s of streakState.sentries) { disposeObject(s.mesh); if (m) m.bcast({ t: 'sen', k: s.key }); }
+  streakState.sentries.length = 0;
+}
 export function resetStreaks() {
   streakState.ready.length = 0; streakState.uavUntil = 0; streakState.jamUntil = 0; streakState.shells.length = 0;
   for (const c of streakState.crates) G.scene.remove(c.mesh); streakState.crates.length = 0;
@@ -98,6 +114,7 @@ function earn(s) {
 
 export function grantStreak(id) {
   if (id === 'uav') { streakState.uavUntil = G.now + streakDef('uav').duration; hud.banner('RECON UAV', 'Enemy positions on your radar'); play('radio'); }
+  else if (id === 'cuav') { jam(G.player, streakDef(id).duration); hud.banner(streakDef(id).name, 'Enemy radar jammed'); play('radio'); } // DR-A12: starts by itself; it waited for F, and F did nothing
   else if (!streakState.ready.includes(id)) streakState.ready.push(id);
   hud.setStreaks(G.player ? G.player.streak : 0, streakState.ready);
 }
@@ -246,20 +263,22 @@ function makeCrate(x, y, z, owner) {
 }
 function dropCrate(x, z, owner) {
   const y = supportHeight(x, z, 0.5, 60), c = makeCrate(x, y, z, owner);
-  const m = host(); if (m) m.bcast({ t: 'crate', k: c.key, p: [r2(x), r2(y), r2(z)], o: owner ? owner.id : 0 });
+  const m = host(); if (m) m.bcast(crateMsg(c));
 }
 function removeCrate(c) { if (!c) return; const i = streakState.crates.indexOf(c); if (i >= 0) streakState.crates.splice(i, 1); G.scene.remove(c.mesh); const m = host(); if (m && !c.ghost) m.bcast({ t: 'crate', k: c.key }); }
 const CRATE_LOOT = ['refill', 'refill', 'mortar', 'sentry', 'air', 'uav'];
 function crateReward(u) { // what the crate gives its owner
-  const r = CRATE_LOOT[(Math.random() * CRATE_LOOT.length) | 0];
-  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } play('pickupAmmo'); }
+  const held = (u === G.player ? streakState.ready : u.sready) || [], pool = CRATE_LOOT.filter((q) => !held.includes(q)); // DR-A16: never one you already hold (you can only hold one of each, so you got nothing)
+  const r = pool[(Math.random() * pool.length) | 0];
+  if (u === G.player) { if (r === 'refill') refillPlayer(); else { grantStreak(r); hud.banner('Care package', streakDef(r).name); } }
   else if (u.remote) { if (r !== 'refill' && r !== 'uav') { u.sready = u.sready || []; u.sready.push(r); } G.mp.toRemote(u, { t: 'gift', r }); }
 }
-export function refillPlayer() { const P = G.player; for (const id of P.weapons) { const w = WEAPONS[id]; if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; } P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
+export function refillPlayer() { const P = G.player; for (const id of P.weapons) if (!WEAPONS[id].melee) P.ammo[id] = fullAmmo(id); P.health = P.maxHealth || 100; P.grenades = Math.max(P.grenades, 2); hud.setAmmo(P); hud.banner('Care package', 'Full ammo and health'); }
 // E near your landed crate
 export function openCrate(P) {
   const c = streakState.crates.find((q) => q.landed && q.owner === P && Math.hypot(q.x - P.x, q.z - P.z) < 2.3 && Math.abs(q.y - P.y) < 1.6);
   if (!c) return false;
+  play('pickup'); // DR-F10: it asked for a sound that doesn't exist, and a joiner had none
   if (joiner()) { G.mp.send({ t: 'open', k: c.key }); removeCrateLocal(c); return true; }
   crateReward(P); removeCrate(c); return true;
 }
@@ -281,7 +300,7 @@ function callChopper(owner) { const c = newChopper(owner); const b = G.world.bou
 const freeChopper = (c) => { disposeObject(c.m.root); disposeObject(c.m.blob); };
 function chopperDown(c, boom) {
   const i = streakState.choppers.indexOf(c); if (i >= 0) streakState.choppers.splice(i, 1);
-  freeChopper(c); if (c.m.engine) c.m.engine = null;
+  freeChopper(c);
   if (boom) { explode(c.x, c.y, c.z, null, 'mortar'); hud.notice('Attack chopper down'); }
   const m = host(); if (m && !c.ghost) m.bcast({ t: 'chp', k: c.key, x: boom ? 2 : 1 });
 }

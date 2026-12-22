@@ -14,8 +14,10 @@ window.requestAnimationFrame=function(f){window.__rafq.push(f);return window.__r
 window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__t+=dtms;const q=window.__rafq;window.__rafq=[];for(const f of q)f(window.__t);}};
 `;
 // touch: true emulates a phone (touch screen, mobile viewport) for the on-screen controls (tests/touch.mjs).
-export async function open({ stub = true, guide = false, w = 1280, h = 720, touch = false, html = path.join(HERE, '../dist-standalone/frontline_solo_ops.html') } = {}) {
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// gl: true for tests that draw real frames: on a Mac the plain switch gives a browser whose graphics are lost at once (fast, and
+// fine for every other test, but nothing is drawn); this one draws in software, a few seconds a frame.
+export async function open({ stub = true, gl = false, guide = false, w = 1280, h = 720, touch = false, html = path.join(HERE, '../dist-standalone/frontline_solo_ops.html') } = {}) {
+  const browser = await chromium.launch({ args: [gl && process.platform === 'darwin' ? '--use-angle=swiftshader' : '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = touch ? await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage()
     : await browser.newPage({ viewport: { width: w, height: h } });
   const errors = [];

@@ -2,9 +2,9 @@ import { navWorkerOn, requestPath } from '../world/navworker.js';
 import { botVehicle } from './vehicles.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { PHYS, WEAPONS, DIFFICULTY, OPERATORS, operatorLook } from '../core/config.js';
+import { PHYS, WEAPONS, OPERATORS, operatorLook } from '../core/config.js';
 import { clamp, damp, rand, randInt, chance, angleDiff, coneDir } from '../core/util.js';
-import { moveBody, updateVertical, losClear, rayWorld, rayUnits, canStand, surfaceAt, stepSound, inWater, PENETRABLE } from '../world/physics.js';
+import { moveBody, updateVertical, losClear, rayWorld, canStand, surfaceAt, stepSound, inWater } from '../world/physics.js';
 import { smoothPath, findPath, randomNode, nearestNode } from '../world/nav.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise, ladderBlocked, ladderBusy } from './units.js';
@@ -14,9 +14,8 @@ import { smokeBlocks } from './gear.js';
 import { swipe, makeSoldier, animateSoldier, setFlash, disposeSoldier, setSoldierGun, restyleSoldier } from './soldier.js';
 import { grenades, throwGrenade } from './grenades.js';
 import { pickups } from './pickups.js';
-import { damageBarrel } from './worldprops.js';
 import { play } from '../engine/audio.js';
-import { tracer, enemyFlash, impact, blood } from '../engine/fx.js';
+import { tracer, enemyFlash } from '../engine/fx.js';
 
 const STYLE = {
   m4: { min: 8, max: 28, burst: [3, 6] }, mp5: { min: 3, max: 15, burst: [4, 8] }, m870: { min: 1.5, max: 7, burst: [1, 1] },
@@ -39,7 +38,8 @@ export function createBot(o) {
   const type = TYPES[o.type || 'soldier'];
   const u = makeUnit({ name: o.name, team: o.team, maxHealth: type.hp, health: type.hp });
   if (!o.type || o.type === 'soldier' || o.type === 'rusher' || o.type === 'marksman') Object.assign(o, { ...operatorLook(OPERATORS[(Math.random() * OPERATORS.length) | 0].id), ...o });
-  u.soldier = makeSoldier({ ...(o.body ? { body: o.body, hair: o.hair, hairStyle: o.hairStyle, beard: o.beard, face: o.face } : {}), uniform: o.uniform, accent: o.accent, weapon: type.claws ? 'none' : o.weapon, heavy: type.heavy, noHelmet: type.noHelmet || o.noHelmet, helmet: o.helmet, skin: o.skin, pattern: o.pattern, style: o.type === 'zombie' ? 'zombie' : o.type === 'infected' ? 'infected' : 'soldier' });
+  u.look = { ...(o.body ? { body: o.body, hair: o.hair, hairStyle: o.hairStyle, beard: o.beard, face: o.face } : {}), uniform: o.uniform, accent: o.accent, heavy: type.heavy, noHelmet: type.noHelmet || o.noHelmet, helmet: o.helmet, skin: o.skin, pattern: o.pattern, style: o.type === 'zombie' ? 'zombie' : o.type === 'infected' ? 'infected' : 'soldier' };
+  u.soldier = makeSoldier({ ...u.look, weapon: type.claws ? 'none' : o.weapon }); // DR-C25: u.look goes to joiners (net.js roster), so they build the same soldier
   u.soldier.root.visible = false;
   const w = WEAPONS[o.weapon];
   u.brain = {
@@ -49,7 +49,7 @@ export function createBot(o) {
     lastSeen: -99, lastKnown: null, reactAt: 0, trackStart: 0, burst: 0, nextShot: 0, pauseUntil: 0,
     strafeDir: chance(0.5) ? 1 : -1, strafeSwitch: 0, cover: null, coverUntil: 0, peekUntil: 0, wantCover: false,
     investigate: null, searchUntil: 0, stuckAt: 0, sx: 0, sz: 0, stuck: 0, grenades: 1, grenadeAt: 0, evade: null,
-    wantCrouch: false, crouchUntil: 0, aimStart: 0, hunt: false, desiredYaw: 0, vx: 0, vz: 0, flankUntil: 0,
+    wantCrouch: false, crouchUntil: 0, aimStart: 0, hunt: false, vx: 0, vz: 0, flankUntil: 0,
     onDamaged: onDamaged,
   };
   if (w.scope) {
@@ -63,7 +63,8 @@ export function createBot(o) {
 export function convertBot(u, type, weapon) {
   const b = u.brain; b.T = TYPES[type]; b.type = type; b.guns = [weapon]; setBotWeapon(u, weapon, false);
   b.alwaysHunt = true; b.target = null; b.state = 'patrol';
-  if (u.soldier) restyleSoldier(u.soldier, type === 'infected' ? 'infected' : 'soldier', type === 'infected' ? 0x6fbf4a : 0x888888);
+  u.look = { ...u.look, accent: type === 'infected' ? 0x6fbf4a : 0x888888 };
+  if (u.soldier) restyleSoldier(u.soldier, type === 'infected' ? 'infected' : 'soldier', u.look.accent);
 }
 
 // Ladder climbing, same speed and exit as the player's
@@ -157,7 +158,7 @@ export function resetBotForSpawn(u, x, y, z, yaw) {
   u.damagers.clear();
   const b = u.brain;
   if (b.guns[0] !== b.weapon) setBotWeapon(u, b.guns[0], false);
-  b.climb = null; b.loot = null; u.onLadder = false;
+  b.climb = null; b.loot = null; b.board = null; u.onLadder = false; // DR-B22: a reserved vehicle seat too
   b.wantCrouch = false; // a bot that died crouched in cover comes back standing (same bug as the player's, Brian 12-20)
   Object.assign(b, { state: 'patrol', path: null, pathI: 0, goal: null, target: null, visible: false, lastSeen: -99, lastKnown: null, burst: 0, mag: b.magMax, reloadUntil: 0, cover: null, wantCover: false, investigate: null, evade: null, grenades: 1, thinkAt: G.now + rand(0.1, 0.4), reactAt: G.now + 0.6, stuck: 0, aimStart: 0, wantCrouch: false });
   const s = u.soldier; s.deathT = -1; s.root.visible = true; s.root.position.set(x, y, z); s.pose.rotation.set(0, 0, 0);
@@ -299,7 +300,7 @@ function think(u, cfg) {
   // grenade throw at a hiding target
   if (b.target && b.grenades > 0 && G.now > b.grenadeAt && b.lastKnown && !b.evade) {
     const d = Math.hypot(b.lastKnown.x - u.x, b.lastKnown.z - u.z);
-    if (d > 9 && d < 24 && (!b.visible || chance(0.25)) && G.now - b.lastSeen < 3 && G.match.bots.grenades && chance(cfg.grenade)) botThrow(u, b.lastKnown, d);
+    if (d > 9 && d < 24 && (!b.visible || chance(0.25)) && G.now - b.lastSeen < 3 && G.match.bots.grenades && !(G.match.rules && G.match.rules.passive) && chance(cfg.grenade)) botThrow(u, b.lastKnown, d);
     b.grenadeAt = Math.max(b.grenadeAt, G.now + 2);
   }
   // decide state
@@ -391,13 +392,14 @@ function botThrow(u, at, d) {
   const v = Math.min(19, Math.sqrt(g * d / Math.sin(2 * th)) * 0.92);
   const dx = (at.x - u.x) / d, dz = (at.z - u.z) / d;
   throwGrenade(u, u.x + dx * 0.5, u.y + 1.6, u.z + dz * 0.5, dx * Math.cos(th) * v, Math.sin(th) * v, dz * Math.cos(th) * v, rand(2.1, 2.6));
-  b.grenades--; b.grenadeAt = G.now + 14;
+  b.grenades--; b.grenadeAt = G.now + 14; u.protectUntil = 0;
   play('pin', { x: u.x, y: u.y + 1.5, z: u.z }, { gain: 0.6 });
 }
 
 
 function fire(u, cfg) {
   const b = u.brain, t = b.target, w = WEAPONS[b.weapon];
+  u.protectUntil = 0; // DR-B3: attacking ends spawn protection, same rule as the player's
   const my = u.y + (u.crouch ? 0.98 : 1.38);
   const mx = u.x - Math.sin(u.yaw) * 0.72 + Math.cos(u.yaw) * 0.08, mz = u.z - Math.cos(u.yaw) * 0.72 - Math.sin(u.yaw) * 0.08;
   const head = chance(cfg.headChance * (b.scoped ? 2 : 1));
@@ -417,7 +419,6 @@ function fire(u, cfg) {
   if (G.match.mode === 'survival') err *= Math.max(0.7, 1 - (G.match.wave - 1) * 0.03);
   const dir = { x: 0, y: 0, z: 0 };
   let anyEnd = null, e0 = null;
-  const p = G.player;
   const mul = cfg.dmgMul * b.T.dmg;
   for (let k = 0; k < w.pellets; k++) {
     coneDir(dx, dy, dz, err + (w.pellets > 1 ? w.spread.hip * 0.9 : 0), dir);
@@ -514,7 +515,7 @@ export function updateBots(dt) {
         else if (Math.hypot(t.x - u.x, t.z - u.z) < 1.9 && Math.abs(t.y - u.y) < 1.3 && G.now >= b.nextShot) {
           // zombie claws: own damage (difficulty + round), slower swing, short grace after each hit so a swarm can't
           // delete you in one frame
-          b.nextShot = G.now + (u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; if (u.soldier && b.T.claws) swipe(u.soldier);
+          b.nextShot = G.now + (u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; u.protectUntil = 0; if (u.soldier && b.T.claws) swipe(u.soldier);
           play('knife', { x: u.x, y: u.y + 1.4, z: u.z }, { gain: 0.8 });
           if (u.clawDmg && G.now < (t.clawGrace || 0)) { /* grace */ } else { if (u.clawDmg) t.clawGrace = G.now + 0.6;
           damage(t, u.clawDmg || WEAPONS.knife.damage * cfg.dmgMul * b.T.dmg, u, { weapon: b.T.claws ? 'claws' : 'knife', melee: true, sx: u.x, sz: u.z, dist: 1.5 }); }

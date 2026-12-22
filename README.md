@@ -29,7 +29,7 @@ Desktop browser with a mouse and keyboard (press **Controls** in the main menu f
 - **Collision and bots:** maps are data. They are merged into a few meshes plus axis-aligned colliders in a spatial hash. A 2 m navigation grid drives A* pathfinding, which runs on a Web Worker.
 - **Multiplayer:** the host is the referee. Anything with consequences (damage, deaths, rewards, rounds) has exactly one owner, the host, and joiners mirror it. Joiners move and shoot locally so there is no input lag, and the host checks their hit claims. Rooms connect directly when possible. For strict networks the game can hand out short-lived logins to a Cloudflare TURN relay from a tiny serverless function (`api/turn.js`); without it, only direct links work. No game server is involved, only a free public matchmaking broker and STUN/TURN servers.
 - **Build:** a Vite project in `src/`, bundled into the single HTML file by `scripts/build-standalone.mjs` (esbuild).
-- **Tests:** 80+ test scripts (most drive headless Chromium through Playwright, a few run in plain node) cover every mode on every map, multiplayer with 2 to 16 simulated pages, screen fit at four resolutions, a visual-vs-collider audit of every map, spawn separation, vehicles and the editor.
+- **Tests:** 100+ test scripts (most drive headless Chromium through Playwright, a few run in plain node) cover every mode on every map, multiplayer with 2 to 16 simulated pages, screen fit at four resolutions, a visual-vs-collider audit of every map, spawn separation, vehicles and the editor.
 
 Deeper dives: [architecture](docs/ARCHITECTURE.md) · [decisions and roadmap](docs/ONE_PAGER.md) · [full build log](PLAN.md) · [test guide](tests/README.md)
 

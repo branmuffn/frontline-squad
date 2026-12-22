@@ -17,7 +17,6 @@ export function applyGear(u, lo) {
   u.nade = ['frag', 'flash', 'smoke', 'sticky'].includes(lo.grenade) ? lo.grenade : 'frag'; u.equip = lo.equip === 'claymore' ? 'claymore' : 'none';
   u.speedMul = VESTS[u.vest].speed; u.equipLeft = u.equip === 'claymore' ? 1 : 0;
   if (u.belt === 'grenadier') u.grenades += 1;
-  if (u.belt === 'bandolier' && u.ammo) for (const id in u.ammo) u.ammo[id].res = Math.round(u.ammo[id].res * 1.5);
 }
 // damage taken through a vest (headshots ignore it)
 export const vestMul = (u, info) => (u.vest === 'heavy' && !info.headshot ? (info.explosive ? 0.88 : 0.8) : 1);
@@ -60,7 +59,7 @@ export function flashbang(x, y, z, owner) {
     if (d > 16 || !losClear(x, y + 0.2, z, u.x, ey, u.z)) continue;
     const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), facing = ((x - u.x) * fx + (z - u.z) * fz) / (Math.hypot(x - u.x, z - u.z) || 1);
     const k = Math.min(1, (1 - d / 16) * 1.3) * (0.45 + 0.55 * Math.max(0, facing));
-    if (u === G.player && !(G.mp && G.mp.live && G.mp.client && false)) hud.flash(k);
+    if (u === G.player) hud.flash(k);
     if (u.brain && (!owner || isEnemy(owner, u) || u === owner)) { u.brain.stunUntil = Math.max(u.brain.stunUntil || 0, G.now + 0.6 + 3.2 * k); }
   }
 }
@@ -76,12 +75,14 @@ function clMesh(x, y, z, yaw) {
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3a28 })); led.position.set(0.08, 0.22, -0.04); g.add(led);
   g.position.set(x, y, z); g.rotation.y = yaw; G.scene.add(g); return g;
 }
+const clMsg = (c) => ({ t: 'cl', k: c.key, p: [c.x, c.y, c.z, c.yaw].map((v) => Math.round(v * 100) / 100), o: c.owner ? c.owner.id : 0 });
+export const claymoreMsgs = () => claymores.map(clMsg); // DR-C11: what's already out there, for someone who joins late
 export function placeClaymore(owner, x, y, z, yaw, key) {
   const mine = owner ? claymores.filter((c) => c.owner === owner) : [];
   if (mine.length >= 2) removeClaymore(mine[0], false);
   const c = { key: key || ++clKey, owner, x, y, z, yaw, armAt: G.now + 1.0, trip: 0, mesh: clMesh(x, y, z, yaw), ghost: !!key && !!(G.mp && G.mp.client) };
   claymores.push(c);
-  const m = host(); if (m) m.bcast({ t: 'cl', k: c.key, p: [x, y, z, yaw].map((v) => Math.round(v * 100) / 100), o: owner ? owner.id : 0 });
+  const m = host(); if (m) m.bcast(clMsg(c));
   return c;
 }
 export function removeClaymore(c, boom) {
@@ -100,7 +101,7 @@ export function useEquipment(P) {
   placeClaymore(P, x, y, z, P.yaw);
 }
 export function netClaymore(m, owner) { // joiner: mirrored from the host
-  if (m.p) placeClaymore(owner, m.p[0], m.p[1], m.p[2], m.p[3], m.k);
+  if (m.p) { if (!claymores.some((q) => q.key === m.k)) placeClaymore(owner, m.p[0], m.p[1], m.p[2], m.p[3], m.k); } // once, though the catch-up may come twice
   else { const c = claymores.find((q) => q.key === m.k); if (c) { const i = claymores.indexOf(c); claymores.splice(i, 1); disposeObject(c.mesh); if (m.x === 2) { explosion(c.x, c.y + 0.3, c.z, 0.8); play('explosion', { x: c.x, y: c.y, z: c.z }, { important: true, range: 120 }); } } }
 }
 function detonate(c) {

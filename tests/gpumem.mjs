@@ -6,7 +6,7 @@
 import { open } from './harness.mjs';
 const fails = [], out = {};
 const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(info); if (!ok) fails.push(n); };
-const { browser, page, errors } = await open({ w: 320, h: 240 });
+const { browser, page, errors } = await open({ w: 320, h: 240, gl: true });
 
 // one real frame (the harness stubs render), nothing frustum-culled, so every mesh, sprite and texture gets uploaded
 const sample = () => page.evaluate(() => {

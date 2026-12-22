@@ -195,7 +195,7 @@ const RECIPES = {
 
 // play(name) for UI/first-person sounds; play(name, {x,y,z}) for positional world sounds
 export function play(name, pos, o = {}) {
-  if (!ctx || !master || G.profile.settings.volume <= 0) return;
+  if (!ctx || !master || G.profile.settings.volume <= 0 || document.hidden) return; // DR-F3: the clock stands still while hidden, so it would all sound at once on return
   const r = RECIPES[name]; if (!r) return;
   if (voices > 60 && !o.important) return;
   let gain = o.gain ?? 1, pan = 0, cutoff = 0, send = o.send ?? 0.15;

@@ -3,6 +3,7 @@
 import { G } from '../core/state.js';
 import { AIM_ASSIST, AUTO_FIRE } from '../core/config.js';
 import { isEnemy } from './units.js';
+import { smokeBlocks } from './gear.js';
 import { rayWorld } from '../world/physics.js';
 
 let nextT = 0, factor = 1;
@@ -24,6 +25,7 @@ export function aimAssistFactor(P, scoped = false) {
     if (off > A.radius + d * grow) continue;
     const hit = rayWorld(c.x, c.y, c.z, dx / d, dy / d, dz / d, d);
     if (hit && hit.t < d - 0.6) continue; // behind cover: no help
+    if (smokeBlocks(c.x, c.y, c.z, u.x, u.y + u.h * 0.6, u.z)) continue; // DR-B11: nor through smoke
     factor = A.slow; break;
   }
   return factor;
@@ -45,6 +47,7 @@ export function enemyUnderCrosshair(P, maxD) {
     if (Math.sqrt(Math.max(0, d * d - along * along)) > F.radius + d * F.grow) continue;
     const hit = rayWorld(c.x, c.y, c.z, dx / d, dy / d, dz / d, d);
     if (hit && hit.t < d - 0.6) continue; // behind cover
+    if (smokeBlocks(c.x, c.y, c.z, u.x, u.y + u.h * 0.6, u.z)) continue; // DR-B11
     afHit = true; break;
   }
   return afHit;

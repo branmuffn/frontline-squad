@@ -32,7 +32,7 @@ const TOUCH_NAMES = { interact: 'Use', streak: 'Streak', grenade: 'Grenade', rel
 export const keyName = (action) => input.touch ? (TOUCH_NAMES[action] || '') : codeName(binding(action));
 export const pressWord = () => (input.touch ? 'Tap' : 'Press');
 // Killstreak "how to" text: "press {streak}" becomes "press F" on computers, "tap Streak" on phones.
-export const howText = (t) => input.touch ? t.replace(/\b([Pp])ress \{streak\}/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' Streak').replace(/\bpress E\b/g, 'tap Use') : t.replace('{streak}', keyName('streak'));
+export const howText = (t) => input.touch ? t.replace(/\b([Pp])ress \{streak\}/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' Streak').replace(/\bpress \{use\}/g, 'tap Use') : t.replace('{streak}', keyName('streak')).replace('{use}', keyName('interact')); // {use}: DR-A24, it always said E
 // Menu texts written for keyboards: phones drop the key hints (computers see the text unchanged).
 export const phoneText = (t) => input.touch ? t.replace(/ Press B for the weapon menu\./g, ' Tap Weapons (top right) for the weapon menu.').replace(/ \(B\)/g, ' (Weapons button)').replace(/ \((key 4|V)\)/g, '') : t;
 
@@ -112,6 +112,7 @@ export function setAmmo(P) {
 
 export function setStreaks(n, ready) {
   const picks = myPicks();
+  for (let i = 0; i < 3; i++) { const el = $('pip' + i); if (el) el.classList.toggle('hidden', i >= picks.length); } // DR-A22: with one or two picks the leftover numbers were for rewards you don't have
   picks.forEach((id, i) => { const el = $('pip' + i); if (!el) return; const k = killsFor(id); el.textContent = k; el.title = (STREAKS.find((s) => s.id === id) || {}).name || ''; el.classList.toggle('on', n >= k); });
   set('streakCount', 'text', n ? `${n} streak` : '');
   const r = ready ?? streakState.ready;
@@ -181,6 +182,8 @@ export function notice(text) { if (!text) return; set('notice', 'text', text); $
 export function banner(title, sub = '', share) { if (share && G.mp && G.mp.host && G.mp.live) G.mp.banner(title, sub, share); bannerQ.push({ title, sub }); if (bannerQ.length > 4) bannerQ.shift(); }
 export function center(text, dur = 0.95) { const c = $('center'); c.textContent = text; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); centerUntil = G.realTime + dur; }
 
+// respawnAt = the match-clock time you come back, or below 0 when you don't (last life gone). DR-A1: 99 used to mean
+// "never", so after 1:36 of a match every countdown froze and Survival said "No lives left" with lives in hand.
 export function showDeath(killer, info, respawnAt) {
   deathInfo = { respawnAt };
   const d = $('death'); d.classList.remove('hidden');
@@ -188,7 +191,7 @@ export function showDeath(killer, info, respawnAt) {
     $('deathTitle').innerHTML = `Eliminated by <span class="${isEnemy(G.player, killer) ? 'foe' : 'ally'}">${esc(nameOf(killer))}</span>`;
     $('deathSub').textContent = `${weaponLabel(info.weapon)}${info.headshot ? ' · headshot' : ''}${killer.alive && Number.isFinite(killer.health) ? ` · ${Math.ceil(killer.health)} HP left` : ''}`;
   } else { $('deathTitle').textContent = 'You died'; $('deathSub').textContent = info.weapon === 'frag' ? 'Your own grenade' : ''; }
-  if (respawnAt >= 99 && G.match.mode === 'survival') $('deathTimer').textContent = 'No lives left';
+  if (respawnAt < 0) set('deathTimer', 'text', 'No lives left');
 }
 export function waitRound() { if (deathInfo) deathInfo.respawnAt = 1e9; set('deathTimer', 'text', input.touch ? 'Out until the next round' : 'Out until the next round · WASD + mouse to fly · Space / C up and down · Shift faster'); }
 export function hideDeath() { $('death').classList.add('hidden'); deathInfo = null; }
@@ -255,7 +258,7 @@ export function updateHud(dt) {
   const m = G.match, P = G.player; if (!m || !P) return;
   const rt = G.realTime;
   if (m.mode === 'zombies') { if (rt > (cache.svT || 0)) { cache.svT = rt + 0.4; scoreChanged(); } }
-  else if (m.mode !== 'survival') set('scT', 'text', m.timed ? fmtTime(m.time) : '∞');
+  else if (m.mode !== 'survival') { if (!(m.hook && m.hook.ownClock)) set('scT', 'text', m.timed ? fmtTime(m.time) : '∞'); } // DR-A2: Search & Destroy writes its own round clock (score().t)
   else { set('scB', 'text', String(m.remaining ?? 0)); if (m.waveState === 'intermission') set('scSub', 'html', waveBreakText(m, G.now)); else if (rt > (cache.svT || 0)) { cache.svT = rt + 0.5; scoreChanged(); } }
   if (m.mode !== 'survival' && m.mode !== 'zombies') { if (rt > (cache.scT2 || 0)) { cache.scT2 = rt + 0.4; scoreChanged(); } }
   // timers
@@ -293,7 +296,7 @@ export function updateHud(dt) {
   }
   for (; wi < warns.length; wi++) warns[wi].style.display = 'none';
   // death timer
-  if (deathInfo && deathInfo.respawnAt < 99) set('deathTimer', 'text', `Respawn in ${Math.max(0, deathInfo.respawnAt - G.now).toFixed(1)}`);
+  if (deathInfo && deathInfo.respawnAt >= 0 && deathInfo.respawnAt < 1e8) set('deathTimer', 'text', `Respawn in ${Math.max(0, deathInfo.respawnAt - G.now).toFixed(1)}`);
   if (boardOpen && rt > boardT) { boardT = rt + 0.5; drawBoard(); }
   radarT -= dt; if (radarT <= 0) { radarT = 0.05; drawRadar(); }
   updateTags();

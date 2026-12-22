@@ -2,7 +2,7 @@
 // Nothing plays during a match. Everything is synthesized; the scheduler looks ahead ~0.2 s on the audio clock.
 import { audioCtx, masterNode } from './audio.js';
 
-let ctx = null, bus = null, vol = 0.5, scene = null, timer = 0, nextT = 0, step = 0, loopN = 0, noise = null;
+let ctx = null, bus = null, vol = 0.5, scene = null, timer = 0, nextT = 0, step = 0, loopN = 0, noise = null, late = false;
 const BPM = 84, S16 = 60 / BPM / 4;
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -65,24 +65,26 @@ function tick(t, peak, hp = 2500, len = 0.08) {
 // one sixteenth-note step of the current scene
 function schedule(t) {
   const bar = Math.floor(step / 16) % 8, s16 = step % 16, chord = bar % 4, calm = scene === 'end';
-  if (s16 === 0) pad(CHORDS[chord], t, S16 * 16 - 0.3, calm ? 0.022 : 0.028, calm ? 700 : 1100);
+  const from = s16 === 0 || late; late = false; // DR-F11: turned up after this bar's long notes were skipped: start them now, for what is left of it
+  if (from) pad(CHORDS[chord], t, Math.max(0.5, S16 * (16 - s16) - 0.3), calm ? 0.022 : 0.028, calm ? 700 : 1100);
   if (!calm) {
     if (s16 % 2 === 0) bass(s16 === 6 || s16 === 14 ? ROOTS[chord] + 7 : ROOTS[chord], t, S16 * 1.6, 0.11);
     if (s16 === 0 || s16 === 8 || (s16 === 10 && bar % 2)) kick(t, 0.2);
     if (s16 === 4 || s16 === 12) tick(t, 0.05, 1800, 0.14);
     if (s16 % 2 === 1) tick(t, 0.012, 7000, 0.03);
-  } else if (s16 === 0) bass(ROOTS[chord], t, S16 * 14, 0.07);
+  } else if (from) bass(ROOTS[chord], t, Math.max(0.5, S16 * (14 - s16)), 0.07);
   // melody: from the second time round, alternating loops, softer on the end screen
   if (loopN > 0 && (loopN % 2 === 1 || calm) && s16 % 2 === 0) {
     const m = MEL[bar][s16 / 2];
     if (m) lead(m, t, S16 * 1.7, calm ? 0.035 : 0.05);
   }
-  step++;
-  if (step % 128 === 0) loopN++;
+  advance();
 }
+function advance() { step++; if (step % 128 === 0) loopN++; }
 function pump() {
   if (!scene || !ctx) return;
-  while (nextT < ctx.currentTime + 0.2) { schedule(nextT); nextT += S16; }
+  // DR-F11: at volume 0 only the beat is counted (no notes are made); no looking ahead then, so turning it up is heard at once
+  while (nextT < ctx.currentTime + (vol > 0 ? 0.2 : 0)) { if (vol > 0) schedule(nextT); else { if (step % 16 === 0) late = true; advance(); } nextT += S16; }
   timer = setTimeout(pump, 40);
 }
 
@@ -94,7 +96,7 @@ export function setScene(s) {
   clearTimeout(timer);
   const now = ctx.currentTime;
   if (!s) { scene = null; bus.gain.cancelScheduledValues(now); bus.gain.setTargetAtTime(0, now, 0.25); return; }
-  scene = s; step = 0; loopN = s === 'end' ? 1 : 0; nextT = now + 0.1;
+  scene = s; step = 0; late = false; loopN = s === 'end' ? 1 : 0; nextT = now + 0.1;
   bus.gain.cancelScheduledValues(now); bus.gain.setValueAtTime(0.0001, now); bus.gain.setTargetAtTime(vol * 0.9, now, 0.6);
   pump();
 }

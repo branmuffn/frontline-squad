@@ -6,7 +6,7 @@ import { damp, clamp } from '../core/util.js';
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const M = {};
 let root, models = {}, flash, shells = [], shellI = 0, grenadeHand;
-const vm = { swayX: 0, swayY: 0, kick: 0, kickRot: 0, land: 0, flashUntil: 0 };
+const vm = { swayX: 0, swayY: 0, kick: 0, land: 0, flashUntil: 0 };
 
 function mats() {
   M.black = new THREE.MeshStandardMaterial({ color: 0x2c3135, roughness: 0.36, metalness: 0.45 });
@@ -268,7 +268,7 @@ function build() {
   models.barrett = { g, mag, sight: V(0, 0.11, -0.06), muzzle: V(0, 0.01, -0.98), port: V(0.04, 0.02, -0.02), hip: V(0.2, -0.235, -0.4), adsDist: 0.25, scope: true };
 
   // ---- SCAR-H (tan battle rifle) ----
-  const tan = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.6, metalness: 0.2 }), blue = new THREE.MeshBasicMaterial({ color: 0x5fd0ff }); tan.color.convertSRGBToLinear(); M.steel2 = tan;
+  const tan = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.6, metalness: 0.2 }), blue = new THREE.MeshBasicMaterial({ color: 0x5fd0ff }); tan.color.convertSRGBToLinear();
   g = new THREE.Group();
   b(g, tan, 0.062, 0.095, 0.32, 0, 0, -0.1); b(g, tan, 0.07, 0.078, 0.32, 0, -0.004, -0.42);
   cyl(g, M.black, 0.013, 0.2, 0, -0.004, -0.66); cyl(g, M.black, 0.02, 0.06, 0, -0.004, -0.79);

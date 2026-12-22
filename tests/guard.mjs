@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { WEAPONS, GRENADE } from '../src/core/config.js';
+import { WEAPONS, GRENADE, ATTACH, withAttachments, NET_LIMITS } from '../src/core/config.js';
 import * as N from '../src/net/guard.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const fails = [], out = {};
@@ -60,6 +60,12 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('MP-11 vdm: an LMG\'s real fire rate gets through', got >= Math.floor(1 / WEAPONS.m249.rate), got);
   const s = unit({ weapon: 'spas12' }); let p = 0; for (let i = 0; i < 8; i++) p += N.vehHitOk(s, 6, 9) > 0 ? 1 : 0;
   check('MP-11 vdm: a shotgun\'s pellets in one blast get through', p === 8, p);
+  // DR follow-up: a second or three of real fire at a jeep held up on the line arrives at once: none of it is lost (3 of 13 counted)
+  const lost = Object.entries(WEAPONS).filter(([, w]) => !w.melee && !w.projectile).filter(([id, w]) => [1, 3].some((lag) => {
+    const v = unit({ weapon: id }); let miss = 0; for (let t = 0; t < 6; t += w.rate) for (let k = 0; k < (w.pellets || 1); k++) if (!N.vehHitOk(v, 5, t < 2 || t > 2 + lag ? 10 + t : 12 + lag, NET_LIMITS.vehBurst + (lag > 1.5 ? lag : 0))) miss++; return miss; })).map(([id]) => id);
+  check('DR vdm: fire at a vehicle held up for 1 s or 3 s counts in full, with every gun', !lost.length, lost);
+  const f = unit(); let n = 0; for (let i = 0; i < 1000; i++) if (N.vehHitOk(f, 28, 5 + i * 0.001, NET_LIMITS.vehBurst)) n++;
+  check('DR vdm: a flood counts no more than a few seconds of fire', n <= 5 + (NET_LIMITS.vehBurst + 1.5) / WEAPONS.m4.rate, n);
   check('MP-11 vdm: text / negative ignored', N.vehHitOk(unit(), '400', 0) === 0 && N.vehHitOk(unit(), -50, 0) === 0);
 }
 // 'sh'
@@ -107,6 +113,63 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('MP-12 handlers: door, barrel, buy, hit, state', ["isIdx(m.i, G.world.doors)", "isIdx(m.i, G.world.barrelCols)", "strs(m.have)", "own(WEAPONS, m.w)", "if (!isIdx(m.w, WIDS)) m.w = -1"].every((k) => net.includes(k))
     && !/G\.world\.doors\[m\.i\]; if/.test(net) && !/\(G\.world\.barrelCols \|\| \[\]\)\[m\.i\]/.test(net), '');
   check('MP-12 Zombies buy: station index range-checked', /const s = isIdx\(idx, stations\) \? stations\[idx\] : null/.test(modes));
+}
+
+// deep review 2026-12 (DR-D*): odd values in the 30-a-second messages, and the pace of hits. In real pages: tests/review-messages.mjs
+{
+  const d = [3, 10.5, 0, -20, 1, 0, 0, 12, 0.2, 0, 0, 0];
+  check('DR-D2 driving: a driver\'s 12 numbers and a gunner\'s 3 pass', N.driveOk(d) && N.driveOk([3, 0.5, -0.1]));
+  check('DR-D2 driving: text, missing, endless or huge numbers, a wrong length refused', [undefined, 'x', [], d.slice(0, 7), [...d, 1], ['x', 0, null], ...['x', null, NaN, Infinity, 1e300, {}].map((v) => d.map((n, i) => (i === 5 ? v : n)))].every((a) => !N.driveOk(a)));
+  const st = { t: 'st', q: 1, n: 30.5, x: 1, y: 0, z: -3, yaw: 2, p: 0.1, c: 0, ms: 6, f: 8, w: 0 };
+  check('DR-D5 position: a real one passes', N.stateOk(st));
+  check('DR-D5 position: text, missing, endless or huge numbers refused', ['n', 'x', 'y', 'z', 'yaw', 'p', 'c', 'ms', 'f'].every((k) => ['a', null, undefined, NaN, Infinity, {}].every((v) => !N.stateOk({ ...st, [k]: v }))) && !N.stateOk({ ...st, x: 1e300 }));
+}
+
+// DR-D6: the pace of hits. Honest play first: every gun at its fastest, every shot (every pellet) hitting, must get
+// through whole, also when a lag spike holds hits up and they arrive in one instant.
+{
+  const guns = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].projectile), hitsOf = (id) => (id === 'rail' ? 16 : WEAPONS[id].pellets || 1);
+  // shots: [time fired, weapon, hits]; hold(t): when a hit fired at t reaches the host. Returns how many were refused.
+  const play = (shots, hold, u = unit()) => {
+    const q = {}, msgs = []; for (const [t, id, n] of shots) for (let i = 0; i < n; i++) msgs.push([hold(t), id]);
+    const end = shots[shots.length - 1][0]; for (let t = 0; t < end; t += 1) msgs.push([hold(t), 'pi']); // the once-a-second ping
+    msgs.sort((a, b) => a[0] - b[0]); let no = 0;
+    for (const [t, id] of msgs) { N.heard(q, 100 + t); if (id !== 'pi' && !N.hitPaced(u, id, 100 + t, N.quietFor(q, 100 + t))) no++; }
+    return no;
+  };
+  const steady = (id, secs, every = WEAPONS[id].rate) => { const s = []; for (let t = 0; t <= secs; t += every) s.push([t, id, hitsOf(id)]); return s; };
+  const spike = (at, len) => (t) => (t >= at && t < at + len ? at + len : t);
+  const lost = {}; for (const id of guns) for (const [name, hold] of [['live', (t) => t], ['3 s at once', spike(4, 3)], ['3 s at once, twice in a row', (t) => (t >= 4 && t < 10 ? (t < 7 ? 7 : 10) : t)], ['3 s at once from the first shot', spike(0, 3)], ['12 s at once', spike(4, 12)], ['uneven line', (t) => Math.ceil(t / 0.4) * 0.4]]) { const n = play(steady(id, 24), hold); if (n) lost[id + ' ' + name] = n; }
+  check('DR-D6 hits: honest non-stop fire is never refused, for all ' + guns.length + ' guns, live or 3 s (or 12 s) arriving at once', Object.keys(lost).length === 0, lost);
+  check('DR-D6 hits: attachments don\'t change a gun\'s pace', guns.every((id) => { const w = withAttachments(id, Object.keys(ATTACH)); return w.rate === WEAPONS[id].rate && (w.pellets || 1) === (WEAPONS[id].pellets || 1); }));
+  // the heavy knife (slower), Gun Game's ladder (a new gun every kill) and switching guns every shot: one shared cooldown
+  let mix = 0; for (let seed = 1; seed < 40; seed++) { let r = seed * 7919, t = 0; const s = []; while (t < 20) { r = (r * 48271) % 2147483647; const id = guns[r % guns.length]; s.push([t, id, hitsOf(id)]); t += WEAPONS[id].rate; } mix += play(s, spike(6, 3)); }
+  check('DR-D6 hits: switching guns every shot, 3 s at once: nothing refused', mix === 0, mix);
+  const cars = Array.from({ length: 8 }, (_, i) => [5 + i * 0.017, 'roadkill', 1]).concat(Array.from({ length: 40 }, (_, i) => [5.2 + i * 0.1, 'roadkill', 1]));
+  check('DR-D6 hits: running over a crowd, 3 s at once: nothing refused', play(cars, spike(5, 3)) === 0, play(cars, spike(5, 3)));
+  // the other side: an instant flood is cut to a few seconds of fire, a steady one to 1.5x the gun's pace
+  const burst = (id, n = 2000) => { const u = unit(); let k = 0; for (let i = 0; i < n; i++) if (N.hitPaced(u, id, 50, 0)) k++; return k; };
+  const got = Object.fromEntries(['barrett', 'l96', 'm4', 'm870', 'knife'].map((id) => [id, burst(id)]));
+  check('DR-D6 hits: a flood in one instant is cut to about 5 s of fire', got.barrett === 9 && got.l96 === 3 && got.m4 === 62 && got.m870 === 54 && got.knife === 11, got);
+  { const u = unit(); let k = 0; for (let t = 0; t < 60; t += 0.01) if (N.hitPaced(u, 'barrett', 50 + t, 0)) k++; check('DR-D6 hits: a flood that goes on is held to 1.5x the gun\'s pace', k <= (60 * 1.5 + 5) / WEAPONS.barrett.rate + 1, k); }
+  check('DR-D6 hits: launchers never claim a hit, unknown weapons never pass', !N.hitPaced(unit(), 'rpg', 1) && !N.hitPaced(unit(), 'gl', 1) && !N.hitPaced(unit(), 'nope', 1) && !N.hitPaced(unit(), '__proto__', 1));
+  const u = unit(); const before = N.railOk(u, 'rail', false); N.hostGave(u, { t: 'give', id: 'rail' }); N.newLife(u);
+  check('DR-D6 rail gun: only after the host handed one over this match, or at the range', !before && N.railOk(u, 'rail', false) && N.railOk(unit(), 'rail', true) && guns.every((id) => id === 'rail' || N.railOk(unit(), id, false)));
+}
+
+// DR-D8: a grenade / rocket passed on holds only its own fields, and those are unchanged
+{
+  const a = [1, 2, 3, 4, 5, 6, 2.5], gr = N.spawnMsg({ t: 'gr', o: 5, a: [...a, 'x'.repeat(9999)], k: 'smoke', more: 'x'.repeat(9999) }), rk = N.spawnMsg({ t: 'rk', a: [...a, 'x'.repeat(9999), 9], k: 'x', more: 1 });
+  check('DR-D8 passed on: only the grenade\'s or rocket\'s own fields', JSON.stringify([gr, rk]) === JSON.stringify([{ t: 'gr', a, k: 'smoke' }, { t: 'rk', a: [...a, 1] }]), [gr, rk]);
+  check('DR-D8 passed on: a real rocket is the same as before', JSON.stringify(N.spawnMsg({ t: 'rk', o: 1, a: [...a, 0] })) === JSON.stringify({ t: 'rk', a: [...a, 0] }));
+}
+
+// DR-D9: claymores
+{
+  const u = unit(), at = [u.x + 0.8, 0, u.z, 1.5], got = [1, 2, 3, 4].map(() => N.clayOk(u, at)); N.newLife(u);
+  check('DR-D9 claymore: the one you carry is always taken, a third in one life is not, a new life starts again', got.join() === 'true,true,false,false' && N.clayOk(u, at), got);
+  check('DR-D9 claymore: text, missing numbers or far away refused', [undefined, 'x', [at[0], 0, at[2]], ['a', 0, at[2], 0], [at[0], null, at[2], 0], [at[0] + 9, 0, at[2], 0]].every((p) => !N.clayOk(unit(), p)));
+  check('DR-D9 claymore: from a ledge, landing far below, is fine', N.clayOk(unit(), [at[0], -9, at[2], 0]));
 }
 
 console.log(JSON.stringify(out, null, 1));

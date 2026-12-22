@@ -1,19 +1,20 @@
 import * as chat from './ui/chat.js';
-import { aimAssistFactor } from './entities/aimassist.js';
+import { aimAssistFactor, enemyUnderCrosshair } from './entities/aimassist.js';
 import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
-import { loadProfile, saveProfile, applyQuality, detectQuality, setMapIds } from './core/storage.js';
-import { initTouch, setTouch, wantTouch, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
+import { loadProfile, saveProfile, setMapIds } from './core/storage.js';
+import { initTouch, setTouch, wantTouch, phoneGraphics, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
 import { $ } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
 import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js';
 import { initFx, updateFx } from './engine/fx.js';
-import { initAudio, setVolume, play, ambienceTick } from './engine/audio.js';
+import { initAudio, setVolume, ambienceTick } from './engine/audio.js';
 import { setScene, stinger, setMusicVolume, musicScene } from './engine/music.js';
 import { loadMap, setShadows, setShadowSize, MAP_LIST } from './world/maps/index.js';
 import { doPing, updatePings, clearPings } from './ui/ping.js';
 import { startDrill } from './game/modes.js';
+import { objectivePoints } from './game/objectives.js';
 import { startEditor, stopEditor, editorOn, editorKey, editorTick, exportMap } from './game/editor.js';
 import { saveCustom, validCustom } from './world/maps/custommap.js';
 import { perfTick, perfFrameStart, initPower } from './engine/power.js';
@@ -42,10 +43,10 @@ import { recordFrame, killcamActive, skipKillcam, finaleStep } from './game/kill
 import { finishFinale } from './game/match.js';
 import { unitFoley } from './entities/units.js';
 import { spectateStep, spectateCycle, spectateToggleView, spectateToggleFree } from './net/spectate.js';
-import { updateGear, useEquipment } from './entities/gear.js';
+import { updateGear, useEquipment, claymores, placeClaymore, smokes } from './entities/gear.js';
 import { openCrate } from './entities/streaks.js';
 import { updateDoors, doorInteract } from './world/doors.js';
-import { updateVehicles, vehicleInteract, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
+import { updateVehicles, quietEngines, vehicleInteract, enterVehicle, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
 import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
@@ -56,10 +57,7 @@ let wantResume = false, lastCfg = null;
 function boot() {
   if (!window.WebGLRenderingContext) throw new Error('WebGL is not available in this browser.');
   setMapIds(MAP_LIST.map((d) => d.id)); loadProfile();
-  // Phones and tablets, once: Balanced graphics at 2x sharpness (auto resolution steps down if the frame rate drops).
-  // v1 used Battery saver, which Brian found too blurry on a Pixel 7 (2026-11-14); v2 replaces it. Changeable in Settings.
-  const st0 = G.profile.settings;
-  if ((st0.touchV || 0) < 2 && wantTouch(st0)) { applyQuality(st0, 'balanced'); st0.pixelMax = 2; st0.quality = detectQuality(st0); st0.touchV = 2; saveProfile(); }
+  phoneGraphics(); // phones and tablets, once: their own graphics defaults
   initRenderer($('game'));
   onGraphicsLost(graphicsLost);
   initFx();
@@ -81,7 +79,7 @@ function boot() {
   net.init({ deploy: (cfg) => deploy(cfg), abort: (msg) => { leaveMpMatch(); openMp(msg); }, pickSpawn: (u) => pickSpawn(u) });
   initMenus({
     onDeploy: deploy, onResume: resume, onFreeLook: () => { input.freeLook = true; resume(); },
-    onRestart: () => { if (G.mp) { if (G.mp.host) net.hostStart(); return; } if (lastCfg) deploy(lastCfg); }, onQuit: quit, onRedeploy: redeploy, onEndWarmup: endWarmup, onOpenEditor: () => openEditor(), editorOn,
+    onRestart: () => { if (G.mp) { if (G.mp.host && !net.hostStart()) { const w = net.notReady(); leaveMpMatch(); openMp(w.length ? 'Waiting for ' + w.join(', ') + ' to press Ready.' : 'Wait for a player to join first.'); } return; } if (lastCfg) deploy(lastCfg); }, onQuit: quit, onRedeploy: redeploy, onEndWarmup: endWarmup, onOpenEditor: () => openEditor(), editorOn,
     onEditorExport: () => { const j = exportMap(); try { navigator.clipboard.writeText(j); } catch (e) { /* no clipboard */ } window.prompt('Your map (copied to the clipboard). Share or keep this text:', j); },
     onEditorImport: () => { const t = window.prompt('Paste a map’s text:'); if (!t) return; try { const m = JSON.parse(t); if (!validCustom(m)) throw new Error('bad'); saveCustom(m); openEditor(); } catch (e) { window.alert('That isn’t a valid map.'); } },
     onSkin: (k) => net.setSkin(k),
@@ -99,7 +97,7 @@ function boot() {
   { const xf = document.getElementById('exitFull'), sync = () => xf.classList.toggle('hidden', !document.fullscreenElement);
     document.addEventListener('fullscreenchange', sync); sync();
     xf.addEventListener('click', () => { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) { /* not supported */ } document.exitFullscreen?.().catch(() => {}); }); }
-  window.__frontline = { aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
+  window.__frontline = { enterVehicle, enemyUnderCrosshair, giveWeapons, smokes, zones: objectivePoints, claymores, placeClaymore, aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
   G.state = 'menu';
   showScreen('menu');
   $('loader').classList.add('hidden');
@@ -125,7 +123,7 @@ function applySetting(k) {
 function deploy(cfg) {
   if (!(G.mp && G.mp.live && G.mp.client)) G.spectating = null;
   if (cfg.mode === 'range') cfg = { ...cfg, map: 'range', count: 0 }; // the range is its own map
-  lastCfg = cfg; G.netPaused = false; clearPings(); stopEditor();
+  lastCfg = cfg; G.netPaused = false; armoryOpen = false; clearPings(); stopEditor();
   initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music);
   setScene(null); stinger('start'); // no music in a match, just the cue
   const veh = G.profile.lobby.vehicles; if (G.mp) G.profile.lobby.vehicles = !!cfg.vehicles; // multiplayer: the host's lobby setting
@@ -142,7 +140,8 @@ function deploy(cfg) {
 let armoryOpen = false;
 function openArmory() {
   if (G.state !== 'playing' || !G.player.alive) return;
-  armoryOpen = true; G.pausedFrom = G.state; G.state = 'paused';
+  armoryOpen = true; G.pausedFrom = G.state;
+  if (G.mp && G.mp.live) G.netPaused = true; else G.state = 'paused'; // DR-C13: in multiplayer the match goes on behind the rack, as behind the pause menu
   clearInput(); toggleBoard(false);
   showArmory(); exitLock();
 }
@@ -198,7 +197,7 @@ function redeploy() {
   if (G.state !== 'paused' || G.pausedFrom !== 'playing' || !P || !P.alive || G.now - P.lastHitAt < 4) return;
   G.state = 'playing';
   if (G.match.mode === 'survival') kill(P, null, { weapon: 'redeploy', noStreak: true });
-  else { const streak = P.streak, s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); P.streak = streak; }
+  else { const H = G.match.hook; if (H && H.onRedeploy) H.onRedeploy(P); const streak = P.streak, s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); P.streak = streak; if (H && H.onSpawn) H.onSpawn(P); } // DR-A6: a mode's own spawn setup (an infected player's speed)
   G.pausedFrom = G.state; G.state = 'paused';
   resume();
 }
@@ -210,7 +209,7 @@ function leaveMpMatch() {
 function endWarmup() {
   if (!(G.mp && G.mp.host && G.mp.live)) return;
   net.hostAbort(true); leaveMpMatch(); openMp();
-  setTimeout(() => { if (!net.hostStart()) chat.add('', 'Warm-up over. The match starts when everyone presses Ready.', 'sys'); }, 900);
+  setTimeout(() => { if (!G.mp || !G.mp.host || G.mp.live) return; /* DR-C18: already started from the lobby, or gone */ if (!net.hostStart()) chat.add('', 'Warm-up over. The match starts when everyone presses Ready.', 'sys'); }, 900);
 }
 function quit() {
   stopEditor();
@@ -253,7 +252,8 @@ function onKeyDown(code, e) {
   if (!(isLive() || G.state === 'paused')) return;
   if (code === 'F9') { e.preventDefault(); toggleColliderDebug(); return; }
   if (G.state === 'dead' && !e.repeat && code !== 'Escape' && !matches('scoreboard', code) && skipKillcam()) return;
-  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code) || Object.values(G.profile.settings.keys).includes(code)) e.preventDefault();
+  // DR-E2: only in the running match: in the pause menu and the screens opened from it, keys do their normal job
+  if (isLive() && !G.netPaused && (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code) || Object.values(G.profile.settings.keys).includes(code))) e.preventDefault();
   if (armoryOpen && (code === 'Escape' || matches('armory', code))) { onArmory({ action: 'close' }); return; }
   if (code === 'Escape' && input.freeLook && isLive()) { pause(false); return; }
   if (G.mp && G.mp.live && isLive() && !G.netPaused && !e.repeat && (code === 'Enter' || matches('chat', code) || matches('teamChat', code))) { e.preventDefault(); clearInput(); toggleBoard(false); const teams = !!(G.match && G.match.teams); chat.open((t, tm) => net.sendChat(t, tm), matches('teamChat', code) && teams, teams); return; }
@@ -356,6 +356,7 @@ function loop(t) {
     if (Math.abs(G.camera.fov - 62) > 0.1) { G.camera.fov = 62; G.camera.updateProjectionMatrix(); }
   }
   if (G.mapGroup) { const cl = G.mapGroup.getObjectByName('clouds'); if (cl) cl.material.map.offset.x += dt * 0.0015; }
+  if (!isLive()) quietEngines(); // DR-B16: updateVehicles doesn't run now; the next live frame starts them again
   updateFx(dt); updatePings(); editorTick(); touchTick();
   render(isLive() && G.player && (G.player.alive || killcamActive()) || (G.state === 'paused' && G.player && G.player.alive) || (G.state === 'finale' && finaleVM === true));
   perfTick();

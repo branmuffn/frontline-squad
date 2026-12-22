@@ -5,27 +5,28 @@ import { G } from '../core/state.js';
 import { POWER, WEAPONS, loadoutGuns, SLOT_MODES, ALL_GUNS } from '../core/config.js';
 import { rankFor } from './progression.js';
 import { LIMITS, MODES, BOT_NAMES, UNIFORMS, ACCENTS, TEAMS, DIFFICULTY, botSkill, skillBand, skillFor, botRulesDefault } from '../core/config.js';
-import { rand, randInt, pick, shuffle, chance } from '../core/util.js';
+import { rand, pick, shuffle, chance } from '../core/util.js';
 import { clearInput, exitLock } from '../core/input.js';
 import { loadMap } from '../world/maps/index.js';
 import { buildNav } from '../world/nav.js';
 import { blocked, supportHeight, losClear } from '../world/physics.js';
 import { createPlayer, spawnPlayer, onPlayerDeath, refillAmmo } from '../entities/player.js';
 import { createBot, disposeBot, resetBotForSpawn } from '../entities/ai.js';
+import { trimLooks } from '../entities/soldier.js';
 import { clearGrenades } from '../entities/grenades.js';
 import { clearRockets } from '../entities/projectiles.js';
 import { clearBullets } from '../entities/ballistics.js';
 import { resetWorldProps, clearDrops } from '../entities/worldprops.js';
 import { resetPickups } from '../entities/pickups.js';
-import { resetStreaks } from '../entities/streaks.js';
+import { resetStreaks, clearPlaced } from '../entities/streaks.js';
 import { clearFx } from '../engine/fx.js';
 import { play, startAmbience, stopAmbience } from '../engine/audio.js';
 import { resetMatchXp, award, finishMatch } from './progression.js';
 import * as hud from '../ui/hud.js';
 import { showEnd } from '../ui/menus.js';
 import { onDeathCam, resetKillcam, startFinale } from './killcam.js';
-import { resetGear } from '../entities/gear.js';
-import { resetVehicles, vehicles } from '../entities/vehicles.js';
+import { resetGear, claymores, removeClaymore } from '../entities/gear.js';
+import { resetVehicles } from '../entities/vehicles.js';
 function resetVehiclesHard() { const keep = G.profile.lobby.vehicles; G.profile.lobby.vehicles = false; resetVehicles(); G.profile.lobby.vehicles = keep; }
 import { HOOKS } from './modes.js';
 
@@ -64,7 +65,8 @@ export function startMatch(cfg) {
   resetMatchXp();
   G.now = 0; G.noise.length = 0;
   const mpc = !!(G.mp && G.mp.live && G.mp.client), rt = G.mp && G.mp.live && G.mp.host ? G.mp.remoteTeams(cfg.mode) : [];
-  const P = createPlayer(mpc ? G.mp.team : 0);
+  const ht = m.teams && cfg.hostTeam === 1 ? 1 : 0; // DR-C4: after a host change the new host may be on team 1
+  const P = createPlayer(mpc ? G.mp.team : ht);
   G.units = [P]; G.bots = [];
   const names = botNames(40); // more than any room holds (20 units), so names[i] is always a name
   if (mpc) { /* the host runs every bot */ } else if (!m.teams && !waves) {
@@ -72,7 +74,8 @@ export function startMatch(cfg) {
     for (let i = 0; i < nb; i++) addBot({ name: names[i], team: i + 1, weapon: pickWeapon(), uniform: UNIFORMS[i % UNIFORMS.length], accent: ACCENTS[i % ACCENTS.length] });
   } else if (m.teams) {
     const squads = cfg.mode === 'tdm' || mode.teamSize;
-    let allies = squads ? cfg.count - 1 + (G.mp && G.mp.live && G.mp.host && cfg.hostWatch ? 1 : 0) : Math.floor(cfg.count / 2), foes = squads ? cfg.count : cfg.count - allies; // a watching host leaves a gap for a bot
+    const me = G.mp && G.mp.live && G.mp.host && cfg.hostWatch ? -1 : ht; // the side your own soldier fills a place on
+    let allies = squads ? cfg.count - (me === 0 ? 1 : 0) : Math.floor(cfg.count / 2), foes = squads ? cfg.count - (me === 1 ? 1 : 0) : cfg.count - allies; // a watching host leaves a gap for a bot
     allies = Math.max(0, allies - rt.filter((t) => t === 0).length); foes = Math.max(0, foes - rt.filter((t) => t === 1).length);
     for (let i = 0; i < allies; i++) addBot({ name: names[i], team: 0, weapon: pickWeapon(), uniform: pick([0x5f6a52, 0x857b5f, 0x6d6255]), accent: TEAMS[0].hex, helmet: 0x4a5340 });
     for (let i = 0; i < foes; i++) addBot({ name: names[allies + i], team: 1, weapon: pickWeapon(), uniform: pick([0x3a3f44, 0x46423c, 0x2f3438]), accent: TEAMS[1].hex, helmet: 0x26292b });
@@ -82,11 +85,17 @@ export function startMatch(cfg) {
   m.powerSpots = []; m.powerI = 0;
   if (m.powerOn) for (const p of objectivePoints(2)) m.powerSpots.push({ x: p.x, y: p.y, z: p.z, next: 25, drop: null });
   m.powerTaken = (d) => { const s = m.powerSpots.find((q) => q.drop === d); if (s) { s.drop = null; s.next = G.now + 45; } };
+  // DR-A11: what was set down or thrown in one round doesn't stand in the next (sides swap: your old sentry stood in the
+  // enemy spawn). Removing them tells joiners; their own smoke, grenades and shells they clear themselves (snd.netApply).
+  m.clearRound = (own) => { if (!own) while (claymores.length) removeClaymore(claymores[0], false); clearPlaced(own); clearGrenades(); };
   m.resetRound = () => {
+    m.clearRound();
     for (const u of G.units) {
+      const streak = u.alive ? u.streak : 0; // a new round isn't a new life: whoever survived keeps their kill count (DR-A11)
       if (u.isPlayer) { if (G.state === 'dead') u.respawnAt = G.now; else { const s = pickSpawn(u); spawnPlayer(s.x, s.y, s.z, s.yaw); hookSpawn(u); } }
       else if (u.remote) G.mp.spawnRemote(u, pickSpawn(u));
       else if (u.brain) { const s = pickSpawn(u); resetBotForSpawn(u, s.x, s.y, s.z, s.yaw); hookSpawn(u); }
+      u.streak = streak;
     }
   };
   if (m.hook && m.hook.setup) m.hook.setup(m, cfg);
@@ -147,7 +156,9 @@ export function cleanupMatch() {
   for (const h of Object.values(HOOKS)) if (h.cleanup) h.cleanup();
   for (const b of G.bots) disposeBot(b);
   G.bots = []; G.units = G.player ? [] : [];
+  trimLooks(); // DR-F6: keep only the latest soldier looks between matches
   clearGrenades(); clearRockets(); clearBullets(); clearDrops();
+  resetStreaks(); resetGear(); // DR-A20: sentries, choppers, mines and smoke hung frozen behind the menu, on any map you picked next
 }
 
 // Choose the safest spawn: far from enemies, out of their sight, near friends in team modes.
@@ -190,8 +201,10 @@ export function pickSpawn(u, opts = {}) {
   return best;
 }
 
-// a delayed end must not end the next match (Esc -> Restart within the delay)
-const endLater = (m, reason, ms) => setTimeout(() => { if (G.match === m) endMatch(reason); }, ms);
+// A delayed end, on the match clock (updateMatch checks it). DR-A9: it was a wall-clock timer, so pausing after your last
+// death ended the match behind the Pause menu, and at 60 fps you came back to life for one frame first. It lives on the
+// match, so it can't end the next one either (Esc -> Restart within the delay).
+function endLater(m, reason, ms) { const at = G.now + ms / 1000; if (!m.endAt || at < m.endAt) { m.endAt = at; m.endWhy = reason; } }
 export function onKill(credited, victim, info) {
   const m = G.match; if (!m || m.ended) return;
   m.killsTotal++;
@@ -203,7 +216,7 @@ export function onKill(credited, victim, info) {
     G.state = 'dead';
     if (m.mode === 'survival' || (m.hook && m.hook.waves)) {
       m.lives--;
-      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, 99); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
+      if (m.lives <= 0) { endLater(m, 'time', 1600); hud.showDeath(credited, info, -1); victim.respawnAt = G.now + 1.6; onDeathCam(victim, credited, info); return; }
     }
     victim.respawnAt = G.now + (m.mode === 'survival' ? 5 : 3);
     hud.showDeath(credited, info, victim.respawnAt);
@@ -282,6 +295,7 @@ function updateSurvival() {
   m.remaining = m.toSpawn + alive;
 }
 
+export const tellPower = (id) => { hud.notice(`Power weapon up: ${WEAPONS[id].name}`); play('radio', null, { important: true }); };
 export function updateMatch(dt) {
   const m = G.match; if (!m) return;
   if (G.state === 'deploy') {
@@ -291,9 +305,10 @@ export function updateMatch(dt) {
     if (G.deployUntil <= 0) { G.state = 'playing'; play('go', null, { important: true }); hud.center(m.mode === 'survival' ? 'Survive' : 'Go', 0.8); }
     return;
   }
+  m.elapsed += dt; // DR-D11: before the joiners' way out: their Time played counts too
   // the host runs the rules (also while a joiner reconnects after a drop, MP-1: it must not end rounds on its own)
   if (G.mp && G.mp.client && (G.mp.live || G.mp.reconnecting)) { if (m.hook && m.hook.clientUpdate) m.hook.clientUpdate(dt); return; }
-  m.elapsed += dt;
+  if (m.endAt && G.now >= m.endAt) { endMatch(m.endWhy); return; } // before anyone respawns
   if (m.timed) {
     m.time -= dt;
     if (m.time <= 0) { m.time = 0; endMatch('time'); return; }
@@ -301,7 +316,7 @@ export function updateMatch(dt) {
   if (m.hook && m.hook.update && m.hook.update(dt) === 'end') { endMatch('limit'); return; }
   for (const s of m.powerSpots || []) if (!s.drop && G.now >= s.next) {
     const id = POWER[m.powerI++ % POWER.length]; dropWeapon(id, s.x, s.y + 0.02, s.z, null, true); s.drop = drops[drops.length - 1];
-    hud.notice(`Power weapon up: ${WEAPONS[id].name}`); play('radio', null, { important: true });
+    tellPower(id);
   }
   if (m.mode !== 'survival' && !(m.hook && m.hook.waves)) {
     for (const b of G.bots) {
@@ -339,6 +354,7 @@ function finishEnd(reason) {
   G.state = 'ended';
   const P = G.player;
   let result, title, detail;
+  if (G.spectating) G.units = G.units.filter((u) => u !== P); // DR-C12: a watcher isn't on the final board
   if (m.hook && m.hook.result) ({ result, title, detail } = m.hook.result());
   else if (m.mode === 'ffa') {
     const ranks = [...G.units].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
@@ -357,6 +373,7 @@ function finishEnd(reason) {
     result = 'survival'; title = 'Overrun';
     detail = `You held out until wave ${m.wave} with ${m.points.toLocaleString()} points.`;
   }
+  if (G.spectating || m.warmup) { result = 'draw'; title = m.warmup ? 'Warm-up over' : 'Match over'; if (m.warmup) detail = 'Nothing here counts toward XP or Career.'; } // DR-C12, DR-C26
   const summary = finishMatch(result);
   hud.endMatch();
   stopAmbience();

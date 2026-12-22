@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { MODES, LIMITS, limitDefault } from './config.js';
+import { MODES, LIMITS, limitDefault, NADES, EQUIPMENT, VESTS, BELTS, ATTACH, SLOT_MODES } from './config.js';
 
 const KEY = 'frontline_solo_ops_v2';
 
@@ -54,7 +54,7 @@ function freshProfile() {
     rangeRack: [], // practice range: the guns you carry there (any number; empty = your loadout)
     xp: 0,
     career: { kills: 0, deaths: 0, headshots: 0, shots: 0, hits: 0, matches: 0, wins: 0, bestStreak: 0, seconds: 0, knifeKills: 0, grenadeKills: 0, medals: { __open: true } },
-    best: { flick: 0, track: 0, ffa: 0, tdm: 0, survival: { recruit: 0, easy: 0, normal: 0, hard: 0, elite: 0 }, wave: 0, zombies: 0, gungame: 0, ctf: 0, infection: 0 },
+    best: { flick: 0, track: 0, ffa: 0, tdm: 0, survival: { recruit: 0, easy: 0, normal: 0, hard: 0, elite: 0 }, wave: 0, zombies: 0, gungame: 0, ctf: 0, infection: 0, dom: 0, koth: 0, snd: 0 },
   };
 }
 
@@ -65,7 +65,7 @@ function merge(base, saved) {
     const b = base[k], s = saved[k];
     if (b && typeof b === 'object' && !Array.isArray(b) && b.__open) base[k] = s && typeof s === 'object' ? { ...s } : {}; // free-form maps (medal counts)
     else if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, s);
-    else if (typeof s === typeof b) base[k] = s;
+    else if (typeof s === typeof b && Array.isArray(s) === Array.isArray(b)) base[k] = s; // a list stays a list (null and {} are 'object' too)
   }
   return base;
 }
@@ -77,6 +77,14 @@ function fromSaved(saved) {
   // older saves had a single loadout: it becomes preset A
   if (!Array.isArray(saved.presets) && saved.loadout) Object.assign(defs[0], saved.loadout);
   p.presets = defs.map((d, i) => ({ ...d, ...(Array.isArray(saved.presets) && saved.presets[i] && typeof saved.presets[i] === 'object' ? saved.presets[i] : {}) }));
+  // DR-E18: gear from a newer build or an edited file falls back to that preset's default, unknown attachments are dropped
+  // (one unknown id left Deploy and Loadout dead)
+  const has = (list, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(list, id);
+  p.presets.forEach((q, i) => {
+    for (const [k, list] of [['grenade', NADES], ['equip', EQUIPMENT], ['vest', VESTS], ['belt', BELTS]]) if (!has(list, q[k])) q[k] = defs[i][k];
+    if (q.att) q.att = Object.fromEntries(Object.entries(q.att).filter((e) => Array.isArray(e[1])).map(([g, l]) => [g, l.filter((a) => has(ATTACH, a))]));
+  });
+  if (!has(SLOT_MODES, p.settings.slots)) p.settings.slots = 'classic';
   p.preset = Math.max(0, Math.min(2, p.preset | 0));
   p.loadout = p.presets[p.preset];
   if (p.career.medals) delete p.career.medals.__open;
@@ -133,6 +141,7 @@ export function saveProfile() {
 }
 
 export function resetSettings() {
-  G.profile.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); G.profile.settings.qv = 1;
+  const { touchGuide, touchTipN } = G.profile.settings; // DR-E4: tips already seen aren't settings
+  G.profile.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), qv: 1, touchGuide, touchTipN };
   saveProfile();
 }

@@ -37,7 +37,7 @@ export function initInput(canvas, handlers) {
   input.canvas = canvas; input.h = handlers;
   window.addEventListener('keydown', (e) => {
     if (input.capture) { e.preventDefault(); e.stopPropagation(); input.capture(e.code); return; }
-    if (e.ctrlKey && input.h.inGame() && ['KeyS', 'KeyD', 'KeyF', 'KeyA', 'KeyP', 'KeyR', 'KeyG', 'KeyQ', 'KeyE', 'KeyH', 'KeyJ', 'KeyU'].includes(e.code)) e.preventDefault();
+    if (e.ctrlKey && input.h.inGame() && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && ['KeyS', 'KeyD', 'KeyF', 'KeyA', 'KeyP', 'KeyR', 'KeyG', 'KeyQ', 'KeyE', 'KeyH', 'KeyJ', 'KeyU'].includes(e.code)) e.preventDefault();
     input.keys[e.code] = true;
     handlers.onKeyDown(e.code, e);
   });

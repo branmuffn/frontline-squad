@@ -1,9 +1,7 @@
 // Multiplayer lobby screen: host / join by room code, manual copy-paste codes, match settings, start.
 import { G } from '../core/state.js';
 import { $ } from '../core/util.js';
-import { LIMITS, limitDefault, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault, SKINS, RANKS } from '../core/config.js';
-import { rankFor } from '../game/progression.js';
-import { saveProfile } from '../core/storage.js';
+import { LIMITS, limitDefault, scoreLimitLabel, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault } from '../core/config.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
 import { phoneBotCap } from './rules.js';
@@ -11,15 +9,16 @@ import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 import { goFullscreen } from '../core/touch.js';
 import { copyText } from '../ui/clip.js';
+import { keepFocus, markSel } from '../ui/focus.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
 const MP_COUNTS = { ffa: [0, 1, 2, 3, 5, 7, 9], tdm: [0, 2, 3, 4, 5, 6], ctf: [0, 2, 3, 4, 5, 6], dom: [0, 2, 3, 4, 5, 6], koth: [0, 2, 3, 4, 5, 6], snd: [0, 2, 3, 4, 5], gungame: [0, 1, 2, 3, 5, 7, 9], infection: [0, 3, 5, 7, 9, 11] };
-let saved = null, show = null;
+let saved = null, show = null, known = false; // known: this device has a saved name
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function load() {
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; }
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; known = !!localStorage.getItem(KEY); } catch { saved = {}; }
   saved.name = saved.name || 'PLAYER' + Math.floor(Math.random() * 90 + 10);
   saved.cfg = Object.assign({ mode: 'survival', map: 'yard', difficulty: 'normal', count: 5, sameTeam: false }, saved.cfg || {});
   if (!(saved.cfg.skill >= 1 && saved.cfg.skill <= 10)) saved.cfg.skill = skillFor(saved.cfg.difficulty);
@@ -62,7 +61,7 @@ function fillSettings(cfg) {
     if (!LM[k].includes(+cur[k])) cur[k] = limitDefault(cfg.mode, k);
     $(id).innerHTML = LM[k].map((v) => opt(v, k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No limit' : String(v)) : (v === 0 ? 'No limit' : v + ' min'), v === +cur[k])).join('');
   }
-  $('mpScoreLabel').textContent = cfg.mode === 'tdm' ? 'Team score to win' : 'Kills to win';
+  $('mpScoreLabel').textContent = scoreLimitLabel(cfg.mode);
   $('mpPick').value = cfg.pickups === false ? '0' : '1'; $('mpBig').value = cfg.big ? '1' : '0'; $('mpPower').value = cfg.power === false ? '0' : '1'; $('mpPower').disabled = !host; $('mpBig').disabled = !host;
   $('mpBotRules').innerHTML = BOT_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${cfg.bots && cfg.bots[k] === false ? '' : 'on'}" aria-pressed="${!(cfg.bots && cfg.bots[k] === false)}"${host ? '' : ' disabled'}>${label}</button>`).join('');
   $('mpTeamRow').classList.toggle('hidden', !['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(cfg.mode)); // Brian 2026-11-19: Versus / Co-op in every team mode
@@ -145,8 +144,8 @@ function refreshPhone() {
     $('mpMapTiles').innerHTML = maps.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}><canvas width="192" height="104"></canvas><span>${esc(MAPS[v].name)}</span></button>`).join('');
     $('mpMapTiles').querySelectorAll('button').forEach((b) => previewInto(b.querySelector('canvas'), b.dataset.v));
   }
-  $('mpModeChips').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === mode));
-  $('mpMapTiles').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === map));
+  $('mpModeChips').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === mode));
+  $('mpMapTiles').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === map));
   $('mpMapLine').classList.toggle('hidden', mode === 'range'); // the range is its own map
   refreshTabs();
 }
@@ -188,13 +187,6 @@ function updateStart() {
   $('mpReady').classList.toggle('on', !!s.ready && !off);
   $('mpReady').textContent = off ? 'Not connected' : (s.ready ? 'Ready ✓' : 'Ready') + (s.client && said !== null && said !== !!s.ready ? ' …' : '');
 }
-// skins: uniform / pattern / helmet, locked until the listed rank
-function fillSkins() {
-  const sk = G.profile.skin, rank = rankFor(G.profile.xp);
-  const fill = (id, list, cur, word) => { $(id).innerHTML = list.map((e) => { const lock = e[e.length - 1] > rank; return `<option value="${e[0]}"${e[0] === cur ? ' selected' : ''}${lock ? ' disabled' : ''}>${esc(e[1])}${lock ? ' · ' + esc(RANKS[e[e.length - 1]].name) : ''}</option>`; }).join(''); $(id).title = word; };
-  for (const [k, list] of [['uniform', SKINS.uniform], ['pattern', SKINS.pattern], ['helmet', SKINS.helmet]]) { const e = list.find((x) => x[0] === sk[k]); if (!e || e[e.length - 1] > rank) sk[k] = list[0][0]; }
-  fill('mpSkinU', SKINS.uniform, sk.uniform, 'Uniform'); fill('mpSkinP', SKINS.pattern, sk.pattern, 'Pattern'); fill('mpSkinH', SKINS.helmet, sk.helmet, 'Helmet');
-}
 const status = (msg, kind = '') => { const s = $('mpStatus'); s.textContent = msg || ''; s.className = 'mp-status ' + kind; };
 // resolves true only when the clipboard really took it (MP-8: Firefox and Safari refuse late writes)
 function copy(text, btn) {
@@ -209,7 +201,7 @@ export function initLobby(cb) {
   $('mpCopyLink').addEventListener('click', (e) => copy(location.href.split('#')[0] + '#join=' + $('mpRoomCode').textContent.trim(), e.target));
   $('mpCopyLink').classList.toggle('hidden', !/^https?:/.test(location.protocol));
   const jm = /#join=([A-Z0-9]{5})/i.exec(location.hash);
-  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (localStorage.getItem(KEY)) $('mpJoin').click(); else status('Type your name, then press Join.', 'ok'); }, 300);
+  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (known) $('mpJoin').click(); /* DR-E19: not read here, site data may be blocked */ else status('Type your name, then press Join.', 'ok'); }, 300);
   load();
   net.setUi({
     status,
@@ -243,7 +235,7 @@ export function initLobby(cb) {
   });
   $('mpPlayers').addEventListener('click', (e) => { const b = e.target.closest('.kick'); if (b) net.kick(+b.dataset.slot); });
   $('mpReady').addEventListener('click', () => { goFullscreen(); net.setReady(!net.session.ready); updateStart(); });
-  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { net.sendChat(e.target.value); e.target.value = ''; } });
+  $('mpChatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !chat.composing(e)) { net.sendChat(e.target.value); e.target.value = ''; } });
   // Join plays, Watch spectates (SP1, Brian 2026-11-15: two buttons instead of a Spectate box that was easy to tick)
   const join = (watch) => {
     const code = $('mpCode').value.trim().toUpperCase();
@@ -259,7 +251,7 @@ export function initLobby(cb) {
   $('mpWatch').addEventListener('click', () => join(true));
   $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); e.stopPropagation(); });
   for (const id of ['mpMode', 'mpMap', 'mpDiff', 'mpZdiff', 'mpCount', 'mpTeams', 'mpVeh', 'mpScore', 'mpTime', 'mpPick', 'mpBig', 'mpPower', 'mpHostPlay']) $(id).addEventListener('change', () => { if (net.session.host) readSettings(); });
-  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; readSettings(); });
+  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; keepFocus(readSettings)(); });
   $('mpCopyCode').addEventListener('click', (e) => copy($('mpRoomCode').textContent, e.target));
   $('mpInvite').addEventListener('click', async () => {
     if (!net.session.host) { setState('host'); fillSettings(saved.cfg); net.hostOpen(name(), { ...saved.cfg }, G.profile.skin); }
@@ -309,7 +301,7 @@ export function openMp(msg) {
   $('mpName').value = saved.name;
   const s = net.session;
   setState(s.host ? 'host' : s.client ? 'client' : 'choose');
-  if (s.host) fillSettings(saved.cfg);
+  if (s.host) { saved.cfg = { ...saved.cfg, ...s.cfg }; fillSettings(saved.cfg); } // DR-C5: after a host change the room runs the old host's settings: show those, not our own saved ones
   show('mp');
   if (msg) status(msg, 'warn');
   updateStart();

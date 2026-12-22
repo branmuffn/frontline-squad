@@ -130,8 +130,9 @@ export function kill(victim, attacker, info = {}) {
     play('kill', null, { important: true, delay: 0.06 });
   }
   if (victim.isPlayer) G.player.lastKiller = credited;
+  const mp = G.mp && G.mp.live && G.mp.host ? G.mp : null; if (mp) mp.lastKill = [credited, victim, info]; // DR-C6: the rules may end the match on this kill: then net.js sends it first
   matchOnKill(credited, victim, info);
-  if (G.mp && G.mp.live && G.mp.host) G.mp.onKill(credited, victim, info);
+  if (mp && mp.lastKill) mp.onKill(credited, victim, info);
 }
 
 // Push overlapping bodies apart (bots never stack, player can't walk through them)
