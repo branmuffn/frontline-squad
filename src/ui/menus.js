@@ -141,6 +141,7 @@ function refreshBest() {
   if (L.mode === 'sandbox') t = 'Nothing in Sandbox counts toward XP or career stats.';
   else if (L.mode === 'survival') t = `Best on ${DIFFICULTY[skillBand(L.skill)].label.toLowerCase()}: ${(pr.best.survival[skillBand(L.skill)] || 0).toLocaleString()} points · furthest wave ${pr.best.wave}`;
   else if (L.mode === 'zombies') t = `Furthest round: ${pr.best.zombies || 0}`;
+  else if (L.mode === 'range') t = `Best drills: ${pr.best.flick || 0} flick hits · ${pr.best.track || 0} tracking damage`; // DR-A14: no kills are kept there
   else t = `Most kills in a ${MODES[L.mode].name.toLowerCase()} match: ${pr.best[L.mode] || 0}`;
   $('bestLine').textContent = t;
 }

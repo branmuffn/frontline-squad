@@ -160,6 +160,13 @@ await T('DR-A13 Match rules name what the score limit counts', () => {
   document.querySelector('#modeSel [data-v="ffa"]').click(); K.$('matchOptsX').click(); return o;
 }, (r) => r.ffa === 'Kills to win' && r.tdm === 'Team score to win' && r.ctf === 'Captures to win' && r.dom === 'Points to win' && r.koth === 'Hill seconds to win' && r.snd === 'Rounds to win');
 
+// A14: "Most kills" stayed 0 forever for the three objective modes, and was shown for the Range, which keeps none
+await T('DR-A14 the menu\'s best line moves for every mode that shows it', () => {
+  const F = window.__frontline, G = F.G, o = {}, line = (m) => { document.querySelector(`#modeSel [data-v="${m}"]`).click(); return K.$('bestLine').textContent; };
+  for (const [m, k] of [['dom', 17], ['koth', 8], ['snd', 5], ['ctf', 4]]) { const P = K.go({ mode: m }, 2); P.kills = k; F.endMatch('time'); for (let i = 0; i < 400 && G.state !== 'ended'; i++) K.step(1, 50); K.$('endMenu').click(); o[m] = line(m); }
+  G.profile.best.flick = 12; G.profile.best.track = 340; o.range = line('range'); o.saved = JSON.parse(localStorage.getItem('frontline_solo_ops_v2')).best.dom; line('ffa'); return o;
+}, (r) => /domination match: 17$/.test(r.dom) && / 8$/.test(r.koth) && / 5$/.test(r.snd) && / 4$/.test(r.ctf) && r.range === 'Best drills: 12 flick hits · 340 tracking damage' && r.saved === 17);
+
 // ---- end solo
 await browser.close();
 
