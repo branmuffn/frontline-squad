@@ -112,6 +112,26 @@ await page.evaluate(() => {
   check('DR-F9 never more sent than the live ones', [r.first, r.again, r.reduced, r.lastRun].every(([n, over]) => n > 20 && over === 0), r);
 }
 
+// ---- DR-F11: menu music at 0 makes no notes, and turning it up is heard at once (real time, real audio clock)
+{
+  const ui = await page.evaluate(() => {
+    const F = window.__frontline, A = window.AudioContext.prototype, co = A.createOscillator; window.__notes = 0; window.__pads = 0;
+    A.createOscillator = function () { const o = co.apply(this, arguments), st = o.start; o.start = function () { window.__notes++; if (o.detune.value) window.__pads++; return st.apply(o, arguments); }; return o; }; // only the long chords are detuned
+    window.__music = (v) => { const e = document.getElementById('set_music'); e.value = String(v); e.dispatchEvent(new Event('input')); };
+    F.G.state = 'menu'; F.ui.showScreen('settings'); window.__music(0); return !!document.getElementById('set_music');
+  });
+  const wait = (ms) => page.waitForTimeout(ms), n = () => page.evaluate(() => { const r = [window.__notes, window.__pads]; window.__notes = window.__pads = 0; return r; });
+  await page.mouse.click(3, 3); await wait(200); // the first tap starts the sound
+  await n(); await wait(3300); const muted = await n(); // longer than one bar (2.86 s)
+  const scene = await page.evaluate(() => { window.__music(0.5); return window.__frontline.musicScene(); });
+  await wait(450); const up = await n();
+  await page.evaluate(() => window.__music(0)); await wait(120); await page.evaluate(() => window.__music(0.5)); await wait(400); const blip = await n(); // down and up inside one bar
+  check('DR-F11 the menu music scene is on', ui && scene === 'menu', [ui, scene]);
+  check('DR-F11 music at 0 makes no notes', muted[0] === 0, muted);
+  check('DR-F11 turned up in the middle of a bar: the chord starts at once', up[1] >= 6, up);
+  check('DR-F11 a quick down and up does not double the chord', blip[0] > 0 && blip[1] === 0, blip);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL OK review-perf');
 process.exitCode = fails.length ? 1 : 0;
