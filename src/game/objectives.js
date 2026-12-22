@@ -200,7 +200,9 @@ export const snd = {
     if (!D.length && !(bomb && bomb.at)) return endRound(att, 'Defenders eliminated');
     showSitePrompt();
   },
-  interact() { return true; }, // E is the plant/defuse key here (held)
+  // E is the plant/defuse key only while that hint is up. DR-A3: it used to swallow every press on the whole map, so guns
+  // on the floor, care packages and doors did nothing though the prompt named them.
+  interact() { return !!sitePrompt(); },
   netHostMsg(u, m) { if (u && m.obj != null) u.objHold = !!m.obj; },
   clientUpdate() {
     const P = G.player, hold = !!input.keys[G.profile.settings.keys.interact];

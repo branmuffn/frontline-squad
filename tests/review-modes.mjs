@@ -52,6 +52,16 @@ await T('DR-A2 Search & Destroy shows the round clock and the bomb countdown', (
   o.planted = !!G.match.hook.netState()[4]; o.bomb = see(); K.go({ mode: 'ffa', limits: { ffa: { time: 0 } } }); o.noLimit = see(); return o;
 }, (r) => r.round.every((t) => +t > 80 && +t <= 100) && r.planted && r.bomb.every((t) => +t > 25 && +t <= 35) && r.noLimit.join() === '∞');
 
+// A3: the Use key did nothing anywhere in Search & Destroy but plant and defuse
+await T('DR-A3 Use picks up guns and opens care packages in Search & Destroy', () => {
+  const F = window.__frontline, G = F.G, st = F.streakState, P = K.go({ mode: 'snd', count: 4 }), o = {};
+  F.worldprops.dropWeapon('rpg', P.x, P.y, P.z, null, true); K.step(3); o.prompt = K.$('prompt').textContent; K.key('KeyE'); K.step(2); o.gun = P.weapons.includes('rpg');
+  st.ready.push('care'); P.pitch = -1.2; K.step(2); K.key('KeyF'); K.step(240); o.dropped = st.crates.length; if (st.crates[0]) K.put(P, st.crates[0]); K.step(2); K.key('KeyE'); K.step(2); o.left = st.crates.length;
+  // on a site E still belongs to the bomb: a gun lying there stays on the floor
+  let site = null; for (const u of G.bots) if (u.team === P.team) { const g = G.match.hook.botGoal(u); if (g) site = g; }
+  K.put(P, site); F.worldprops.dropWeapon('m249', P.x, P.y, P.z, null, true); K.step(3); o.plantHint = K.$('prompt').textContent; K.key('KeyE'); K.step(2); o.tookOnSite = P.weapons.includes('m249'); return o;
+}, (r) => /RPG/.test(r.prompt) && r.gun && r.dropped === 1 && r.left === 0 && /plant/.test(r.plantHint) && !r.tookOnSite);
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));
