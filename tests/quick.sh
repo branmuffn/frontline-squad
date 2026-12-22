@@ -9,6 +9,8 @@ node scripts/build-standalone.mjs >/dev/null
 failed=()
 t() { node "$@" | tail -1 || failed+=("${*#tests/}"); }
 t tests/buildlabel.mjs
+t tests/deadcode.mjs
+t tests/review-sw.mjs
 t tests/power.mjs
 t tests/persist.mjs
 t tests/touch.mjs

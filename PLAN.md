@@ -288,3 +288,143 @@ See docs/ONE_PAGER.md "Roadmap" (17 suggestions: netcode, performance, content, 
       copy within 5 s. Multiplayer and /api/ are never touched.
 - [x] Offline strip in the menu under the logo (covers nothing; tap folds it to a thin "📴 Offline" band, remembered;
       green for 3 s when back). Multiplayer greyed out offline; tapping it opens the strip. Test: tests/offline.mjs.
+
+## 2026-12-22 Duet (Brian): deep review and fixes (branch duet/deep-review-1222)
+One commit per item (DR-<id>), each with a check that failed on the code before it. Run them all with `bash tests/review.sh`.
+Decisions still open for Brian are in the pull request, not here.
+
+### Match and modes (`tests/review-modes.mjs`)
+- [x] DR-A1 The respawn countdown keeps counting through the whole match, and "No lives left" shows only when it is true (Survival and Zombies).
+- [x] DR-A2 Search & Destroy shows its round clock and the bomb countdown.
+- [x] DR-A3 Use picks up guns and opens care packages (and doors) in Search & Destroy.
+- [x] DR-A4 Redeploy leaves a carried flag where you were.
+- [x] DR-A6 Infected players keep their speed after Redeploy.
+- [x] DR-A7 Quitting from a vehicle no longer hides the crosshair and ammo in the next match.
+- [x] DR-A8 A gun you buy back in Zombies comes loaded.
+- [x] DR-A9 The end after your last life waits while you are paused.
+- [x] DR-A10 Round 1 of Search & Destroy says attack or defend, and a joiner hears only its own side.
+- [x] DR-A11, B23 A new round starts clean, and survivors keep their killstreak.
+- [x] DR-A12 Counter-UAV in the Sandbox weapon menu works.
+- [x] DR-A13 Match rules say what the limit counts (menu and multiplayer lobby).
+- [x] DR-A14 Best kills are kept for Domination, King of the Hill and Search & Destroy; the Range line shows drill bests.
+- [x] DR-A15 Gun Game: a full tie is a draw, the text is true, tiers stop at 12.
+- [x] DR-A16 A care package never gives a reward you already hold.
+- [x] DR-A17 Sticky grenade kills count as grenade kills.
+- [x] DR-A18 Looking at Standard keeps your Overkill guns.
+- [x] DR-A19 A match you quit adds nothing to Career; a finished one adds everything once.
+- [x] DR-A20 Nothing from the last match hangs behind the menu.
+- [x] DR-A21 The Custom Map tile shows what you built.
+- [x] DR-A22 The HUD shows only the killstreaks you picked.
+- [x] DR-A23 Vests change your speed in Infection, as the loadout screen says.
+- [x] DR-A24 The care package help is true and names your own Use key.
+- [x] DR-F10 Opening your care package makes the pick-up sound (joiners too).
+- [x] DR-A25 A joiner no longer reads "Your team won the round" after losing, or "You're down!" when the host went down.
+
+### Guns, movement and vehicles (`tests/review-combat.mjs`, `tests/review-vehicles.mjs`, `tests/review-combat-mp.mjs`)
+- [x] DR-B2 Holding a smoke, flash or sticky no longer blows a frag up in your hand.
+- [x] DR-B2b In multiplayer, a joiner who cooks a frag too long now really gets blown up, like the host and solo players.
+- [x] DR-B26 Infinite ammo also covers a frag cooked too long.
+- [x] DR-B3 A bot, vehicle gunner or joiner who attacks right after spawning can be hurt again. Your own grenade throw ends your protection too.
+- [x] DR-B7 The knife no longer hits through walls. Over a low wall and into a jeep it still does.
+- [x] DR-B8, B9 A rocket or grenade used while touching a wall goes off on your side of it.
+- [x] DR-B10 Closed boxcar doors and vehicles stop grenades. One that lands on a jeep rides along.
+- [x] DR-B11 Smoke hides you from vehicle guns, phone auto-fire and aim assist.
+- [x] DR-B12 "Passive bots" don't shoot from vehicles or throw frags.
+- [x] DR-B14 After the last sniper round, swapping to the pistol doesn't reload the pistol.
+- [x] DR-B15 Q (last weapon) works after picking up a gun.
+- [x] DR-B17 A resupply no longer takes away the Bandolier's extra ammo.
+- [x] DR-B18 Jumps reach the same height, and mounted guns fire at the same rate, at 20 to 144 fps.
+- [x] DR-B4 Bot drivers get free when they are stuck.
+- [x] DR-B5 Stepping out of a low helicopter doesn't hurt because you got in higher up.
+- [x] DR-B6 No kill for a teammate's crash, and none for a hit more than 8 s ago.
+- [x] DR-B13 God mode survives your own wreck.
+- [x] DR-B16, F4 No engine sound in the pause menu, the final replay or the end screen.
+- [x] DR-F5 Helicopters get quieter with distance. Near you, and for the pilot, they sound as before.
+- [x] DR-B19 An ATV only runs over what it touches. Jeep unchanged.
+- [x] DR-B20 You don't get out of a vehicle on the far side of a wall.
+- [x] DR-B21, F7 Vehicles don't respawn inside each other; their graphics memory is freed.
+- [x] DR-B22 A bot that dies on its way to a jeep gives the seat up.
+- [x] DR-B24 Getting in a vehicle stops the cooking; you keep the grenade.
+- [x] DR-B25 Boarding while prone no longer gives a tiny hit box.
+
+### Multiplayer rooms (`tests/review-session.mjs`)
+- [x] DR-C1 If your connection blinks and the match ends meanwhile, you land in the lobby with a reason instead of on a frozen map.
+- [x] DR-C2 When the host leaves, somebody who is still there takes over, even if the first in line had left.
+- [x] DR-C25 Joiners see every bot in its real uniform (team, operator, wave type, zombie, infected), exactly like the host.
+- [x] DR-C4 After a host change in a team mode you stay on your side, and so does the score.
+- [x] DR-C3 A player the host renamed (BOB2) can take over too and keeps their kills.
+- [x] DR-C6 Only the real winner gets Victory; all final boards agree; a joiner gets XP for the winning kill.
+- [x] DR-C17 Play again works after a late join, a reconnect or a host change; if someone isn't ready the host sees who.
+- [x] DR-C11 Guns, claymores, sentries, care packages and power-ups already out there show up for late joiners.
+- [x] DR-C5 A host change in the warm-up still leads to the real match, and the new host's lobby shows the right settings.
+- [x] DR-C7 Gun Game keeps your tier and gun over a reconnect or a host change.
+- [x] DR-C8 Infection: a reconnect is no cure; if one side is empty for 8 s the match ends or someone new is infected; infected joiners keep their speed after a respawn (new, same cause).
+- [x] DR-C9 Search & Destroy: dead stays dead for the round, also after a reconnect.
+- [x] DR-C19 A join you gave up can't change the room you are in now.
+- [x] DR-F3 Coming back from another app is quiet: no minute of gunfire and grenades at once.
+- [x] DR-C22 Joiners get the flag-captured banner and the zone-captured notice.
+- [x] DR-C22b "HOST has your flag" instead of "HOST has the your flag" (found on the way).
+- [x] DR-C23 Everyone is told that a power weapon is up, not only the host.
+- [x] DR-C10 Assists count and give XP for joiners.
+- [x] DR-C12 Watching a match counts for nothing in Career, with a neutral "Match over".
+- [x] DR-C26 A warm-up never counts as a won match.
+- [x] DR-C13 The host opening the gun rack no longer freezes the shared range.
+- [x] DR-C14 A surrender vote can't leak into the next match, and only people in the match count.
+- [x] DR-D12 As C14: a friend who quit to the lobby no longer blocks a surrender.
+- [x] DR-C20 A late watcher follows a host change.
+- [x] DR-C15 No more "undefined is taking over".
+- [x] DR-C16 Joining while the host is away shows the Host paused note.
+- [x] DR-C18 The match after a warm-up starts once.
+- [x] DR-C21 Kicked in the lobby: back to the first screen with the reason.
+- [x] DR-D11 Time played counts matches you joined.
+
+### Messages from other players (`tests/review-messages.mjs`, `tests/guard.mjs`)
+- [x] DR-D1 A host's text can no longer run as part of your page.
+- [x] DR-D2 One broken driving message can no longer freeze the host's picture.
+- [x] DR-D3 A host can no longer wipe your saved Career.
+- [x] DR-D4 No more leftover copies of a player standing around.
+- [x] DR-D5 Nobody can be impossible to hit by sending text as a position.
+- [x] DR-D6 Hits count no faster than the gun can fire, with wide room for lag.
+- [x] DR-D7 A connection that isn't in the player list can't chat or start votes, and gives its seat back after 20 s.
+- [x] DR-D8 The host passes on only a grenade's own data.
+- [x] DR-D9 Nobody can lay an endless mine field in one life.
+- [x] DR-D10 An unknown gun or a huge count from the host can't freeze your picture.
+
+### Phones, menus, offline (`tests/review-menus.mjs`, `tests/review-sw.mjs`)
+- [x] DR-E1 With bars on the phone but no answer, the installed game now starts after 5 seconds instead of never.
+- [x] DR-E11 On a slow connection the new version is kept for the next start instead of being thrown away every time.
+- [x] DR-E12 Opening a picture from the site in a tab no longer replaces the offline game with that picture.
+- [x] DR-E2 After Esc, the keyboard works in the pause menu, its Settings and the weapon menu.
+- [x] DR-E3 Crosshair sliders can be dragged.
+- [x] DR-E4 Reset on a phone keeps the sharp picture, and the next graphics choice sticks.
+- [x] DR-E5 The backup reminder no longer sits on top of a match; it is back in the next menu.
+- [x] DR-E6 Keyboard users see a focus ring on the main buttons.
+- [x] DR-E7 Keyboard and screen reader focus follows every screen and stays on the option just chosen.
+- [x] DR-E8 Screen readers say which option is chosen.
+- [x] DR-E13 Reset also resets right-click aim and brings touch controls back.
+- [x] DR-E14 A second finger brushing the stick no longer stops you.
+- [x] DR-E15 You no longer come back lying down or crouched because a thumb was on Crouch at a death or pause.
+- [x] DR-E16 Leaving the key bindings page cancels "Press a key".
+- [x] DR-E17 Picking a Chinese, Japanese or Korean word with Enter no longer sends the chat (computers).
+- [x] DR-E18 A profile with unknown gear no longer kills Deploy and Loadout.
+- [x] DR-E19 An invite link says what to do in a browser that blocks site data.
+- [x] DR-E20 Menus stay clear of a camera cut-out at the side.
+- [x] DR-E22 Sliders, key buttons, killstreak buttons and status lines are read out properly.
+- [x] DR-E23 Crosshair Copy says Copied only when it worked.
+
+### Memory, drawing, music (`tests/review-perf.mjs`)
+- [x] DR-F1 Playing several maps no longer fills the graphics memory (24 MB per map before).
+- [x] DR-F1b A map picked in the menu now shows in sunlight straight away, and a match no longer starts with one dark frame.
+- [x] DR-F2 Nothing visible; a little less memory used per map.
+- [x] DR-F8 Nothing visible; ping markers no longer leave memory behind.
+- [x] DR-F9 Nothing visible; less work per frame.
+- [x] DR-F11 Nothing audible; with music at 0 the menu stops making silent notes.
+- [x] DR-F6 Smaller stutters when a hostile with a new look comes in, and memory stays level over a long session.
+
+### Second look at the joined branch, and tidy-up
+- [x] A joiner's bullets on a vehicle count in full after a lag spike (`NET_LIMITS.vehBurst`). `tests/guard.mjs`.
+- [x] Joining late never shows guns, claymores, sentries or care packages twice, and a late watcher always sees the players. `tests/review-session.mjs 2`.
+- [x] A power weapon doesn't vanish from a joiner's screen in a busy match. `tests/review-session.mjs 2`.
+- [x] A care package and Zombies wall ammo fill the Bandolier too, instead of taking rounds away. `tests/review-combat.mjs`.
+- [x] A match that ends while Settings waits for a key no longer rebinds that key. `tests/review-menus.mjs`.
+- [x] DR-F12, B27, E24 Dead code: 19 unused imports, unused functions, values and 35 lines of CSS removed; `tests/deadcode.mjs` keeps imports clean.

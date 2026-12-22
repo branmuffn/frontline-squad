@@ -118,3 +118,12 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `docnumbers.mjs` — node only, no browser: README.md, docs/overview.html and docs/ONE_PAGER.md give the same modes, maps, room size and test-script numbers, and they match the code (LK-3).
 - `names.mjs`: node only, no browser (a small fake page, `fakedom.mjs`): no name or number the player reads shows "undefined", "null", "NaN" or "Infinity": kill feed, death screen, bot callsigns past 14, joiner kill lines when a player just left, Domination / KotH "No limit", Gun Game tiers, Survival wave break, times and pings (KF-1 to KF-4, SW-1 to SW-5).
 - `fakedom.mjs`: not a test; a tiny stand-in for document, window and localStorage so game modules can be imported in node.
+- `review.sh`: every test of the December 2026 deep review (the DR-* items in PLAN.md) one after the other; run it with `bash tests/review.sh` after a build. The files it runs:
+  - `review-modes.mjs`: match flow and mode rules (respawn countdown, Search & Destroy clock and rounds, Redeploy, Zombies buy back, care package, Career, Gun Game end).
+  - `review-combat.mjs`, `review-vehicles.mjs`, `review-combat-mp.mjs`: guns, grenades, knife, spawn protection, ammo and jump height at every frame rate; vehicles (exits, wrecks, sound, bot drivers); the same rules between a host and a joiner.
+  - `review-session.mjs 1 | 2 | 3`: joining, reconnecting, host change, watching, warm-up, Play again (manual codes, no internet needed).
+  - `review-messages.mjs`: broken or made-up messages from another player change nothing and never freeze the picture; honest play is never refused.
+  - `review-menus.mjs`: menus by keyboard and screen reader, phone stick and Crouch, saved settings, invite links.
+  - `review-perf.mjs`: graphics memory over map changes and rematches, shadows, particles, soldier looks, menu music.
+  - `review-sw.mjs` (node only, no browser): `web/sw.js` with a pretend cache and network: weak signal, slow site, new version, wrong pages, moving over from the older worker.
+- `deadcode.mjs` (node only, no browser): fails when a file in `src/` imports something it never uses.
