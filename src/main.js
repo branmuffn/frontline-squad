@@ -31,7 +31,7 @@ import { separateUnits } from './entities/units.js';
 import { updateGrenades, throwGrenade, grenades } from './entities/grenades.js';
 import { updatePickups } from './entities/pickups.js';
 import { updateStreaks, useStreak, grantStreak, checkStreak } from './entities/streaks.js';
-import { startMatch, updateMatch, abandonMatch, pickSpawn, endMatch } from './game/match.js';
+import { startMatch, updateMatch, abandonMatch, pickSpawn, endMatch, redeployCosts } from './game/match.js';
 import { initHud, updateHud, toggleBoard, setFps, setWeapon as setWeaponHud } from './ui/hud.js';
 import { setNameStyle, WEAPONS, ALL_GUNS } from './core/config.js';
 import { initMenus, showScreen, showPause, showArmory, showLoadout } from './ui/menus.js';
@@ -191,12 +191,12 @@ function resume() {
   wantResume = true;
   requestLock();
 }
-// Pause-menu escape hatch: a fresh spawn without a death (Survival charges a life by counting it as one).
+// Pause-menu escape hatch: a fresh spawn without a death (Survival and Zombies charge a life by counting it as one).
 function redeploy() {
   const P = G.player;
   if (G.state !== 'paused' || G.pausedFrom !== 'playing' || !P || !P.alive || G.now - P.lastHitAt < 4) return;
   G.state = 'playing';
-  if (G.match.mode === 'survival') kill(P, null, { weapon: 'redeploy', noStreak: true });
+  if (redeployCosts()) kill(P, null, { weapon: 'redeploy', noStreak: true });
   else { const H = G.match.hook; if (H && H.onRedeploy) H.onRedeploy(P); const streak = P.streak, s = pickSpawn(P); spawnPlayer(s.x, s.y, s.z, s.yaw); P.streak = streak; if (H && H.onSpawn) H.onSpawn(P); } // DR-A6: a mode's own spawn setup (an infected player's speed)
   G.pausedFrom = G.state; G.state = 'paused';
   resume();

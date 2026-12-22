@@ -144,6 +144,8 @@ function addBot(o) {
   return b;
 }
 
+// modes with lives: a redeploy costs one (it was a free full heal in Zombies)
+export const redeployCosts = () => { const m = G.match; return !!m && (m.mode === 'survival' || !!(m.hook && m.hook.waves)); };
 function hookSpawn(u) { const h = G.match && G.match.hook; if (h && h.onSpawn) h.onSpawn(u); }
 // helpers modes use to add and remove wave enemies
 G.spawnBot = (o) => { const b = addBot(o); const sp = pickSpawn(b); resetBotForSpawn(b, sp.x, sp.y, sp.z, sp.yaw); b.protectUntil = 0; return b; };

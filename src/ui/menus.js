@@ -8,6 +8,7 @@ import { input } from '../core/input.js';
 import { touchCapable, phoneGraphics } from '../core/touch.js';
 import { MAP_LIST } from '../world/maps/index.js';
 import { rankProgress, rankFor } from '../game/progression.js';
+import { redeployCosts } from '../game/match.js';
 import { badgeSVG } from './badges.js';
 import { showPreview, gunThumb } from './preview.js';
 import { setScene, stinger } from '../engine/music.js';
@@ -495,7 +496,7 @@ export function showPause(lockError) {
   $('relock').classList.toggle('hidden', !input.freeLook);
   const underFire = P && G.now - P.lastHitAt < 4;
   $('redeploy').disabled = underFire;
-  $('redeploy').textContent = underFire ? 'Redeploy (not while under fire)' : G.match && G.match.mode === 'survival' ? 'Redeploy (costs a life)' : 'Redeploy';
+  $('redeploy').textContent = underFire ? 'Redeploy (not while under fire)' : redeployCosts() ? 'Redeploy (costs a life)' : 'Redeploy';
   showScreen('pause');
 }
 

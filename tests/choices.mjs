@@ -29,6 +29,16 @@ await T('8A bots can walk from every spawn to the middle, on every map', () => {
   return out;
 }, (r) => Object.values(r).every((l) => !l.length));
 
+// 9A: Redeploy in Zombies was a free full heal. It is a death now, as in Survival; other modes stay as they were (choice 10).
+await T('9A Redeploy in Zombies costs a life, and the button says so', () => {
+  const G = window.__frontline.G, o = {};
+  for (const mode of ['zombies', 'survival', 'ffa']) {
+    const P = K.go({ mode }); G.match.nextSpawnAt = 1e9; P.health = 20; const lives = G.match.lives; K.pause(); const label = K.$('redeploy').textContent; K.$('redeploy').click(); K.step(3);
+    o[mode] = { label, cost: lives - G.match.lives, state: G.state }; for (let i = 0; i < 8; i++) K.step(15, 50); o[mode].back = [G.state, P.alive, P.health];
+  }
+  const P = K.go({ mode: 'zombies' }); G.match.nextSpawnAt = 1e9; G.match.lives = 1; K.pause(); K.$('redeploy').click(); K.step(60, 50); o.last = [G.match.ended, P.alive]; return o;
+}, (r) => ['zombies', 'survival'].every((m) => r[m].label === 'Redeploy (costs a life)' && r[m].cost === 1 && r[m].state === 'dead' && r[m].back.join() === 'playing,true,100') && r.ffa.label === 'Redeploy' && r.ffa.cost === 0 && r.ffa.state === 'playing' && r.last.join() === 'true,false');
+
 // ---- more
 
 await browser.close();
