@@ -147,6 +147,19 @@ T1.C17 = async () => {
   check('C17: a warm-up does not make anyone ready', String(await ev(H, () => window.__frontline.net.notReady())) === 'ANNA', await ev(H, () => window.__frontline.net.notReady()));
 };
 
+// C7: Gun Game. BEN is on tier 4 and reconnects: same tier, same gun. The same after a host change, for the new host and the others.
+T1.C7 = async () => {
+  await room(H, { mode: 'gungame' }, [[A, 'ANNA'], [B, 'BEN']]);
+  await ev(H, () => { const G = window.__frontline.G, u = (n) => G.units.find((q) => q.name === n); Object.assign(u('ANNA'), { gg: 7, kills: 7 }); Object.assign(u('BEN'), { gg: 3, kills: 3 }); }); await run([H, A, B], 24);
+  const mine = (p) => ev(p, () => { const P = window.__frontline.G.player; return { gg: P.gg, gun: P.weapons[0], kills: P.kills }; });
+  await drop(H, B); await join(H, B, 'BEN'); await run([H, A, B], 24); const u = await unit(H, 'BEN'), b0 = await mine(B);
+  check('C7: a reconnect keeps the Gun Game tier and its gun', u.gg === 3 && u.kills === 3 && b0.gg === 3 && b0.gun === 'mp5', { u, b0 });
+  await ev(H, () => window.__frontline.net.leave()); await sleep(80); await run([A], 8); const a2 = { ...(await mine(A)), role: (await me(A)).role };
+  check('C7: the new host keeps the tier and gun', a2.role === 'host' && a2.gg === 7 && a2.gun === 'l96', a2);
+  await ev(B, () => window.__frontline.net.leave()); await join(A, B, 'BEN'); await run([A, B], 24); const b = await mine(B);
+  check('C7: the others keep theirs after a host change', b.gg === 3 && b.gun === 'mp5', b);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

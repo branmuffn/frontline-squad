@@ -7,7 +7,7 @@ import { input } from '../core/input.js';
 import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook } from '../core/config.js';
 import { makeUnit, isEnemy, noise, damage, nameOf, setName } from '../entities/units.js';
 import { swipe, restyleSoldier, makeSoldier, setSoldierGun, startDeath, disposeSoldier, animateSoldier, setFlash } from '../entities/soldier.js';
-import { spawnPlayer, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
+import { spawnPlayer, giveWeapons, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
 import { throwGrenade } from '../entities/grenades.js';
 import { fireRocket } from '../entities/projectiles.js';
 import { damageBarrel, killBarrel, dropWeapon, drops, removeDrop } from '../entities/worldprops.js';
@@ -113,7 +113,7 @@ function addLink(L) {
 function dropRemote(r, why) {
   const i = S.remotes.indexOf(r); if (i < 0) return;
   S.remotes.splice(i, 1); clearInterval(r.pingT);
-  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team }; // MP-14: no score kept on a kick
+  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, gg: r.unit.gg }; // MP-14: no score kept on a kick
   if (r.unit) removeRemoteUnit(r);
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
@@ -328,7 +328,7 @@ function sendSuccession() {
 }
 // everyone's kills/deaths, taken before a rejoin attempt clears the other players off the map (MP-1)
 function scoreSnap() {
-  const s = {}; for (const u of G.units) if (u.isPlayer || u.human) s[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team };
+  const s = {}; for (const u of G.units) if (u.isPlayer || u.human) s[u.isPlayer ? S.name : u.name] = { kills: u.kills, deaths: u.deaths, team: u.team, gg: u.gg };
   return s;
 }
 function migrate(saved) {
@@ -346,7 +346,7 @@ function migrate(saved) {
     S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
     const mine = keep.scores[me];
     S.cb.deploy(mine && mine.team < 2 ? { ...cfg, hostTeam: mine.team } : cfg); // DR-C4: the new host stays on their side (only this deploy: not in S.liveCfg)
-    const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; }
+    const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; if (cfg.mode === 'gungame' && mine.gg) { P.gg = mine.gg; giveWeapons(G.match.hook.weapons(P)); } } // DR-C7: their Gun Game tier too
     G.match.time = keep.time; if (keep.ts) G.match.teamScores = keep.ts; G.state = 'playing';
     chat.add('', 'You are now the host. Others are reconnecting…', 'sys');
     if (cap !== null) chat.add('', `Phone host: bots set to ${cap}${G.match.teams ? ' a side' : ''} to keep it smooth.`, 'sys');
@@ -369,11 +369,12 @@ function lateJoin(r) {
   const back = S.dropped[r.name];
   if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = 0; else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
   const [u] = makeRemoteUnits(mode, [r]);
-  if (back) { u.kills = back.kills; u.deaths = back.deaths; delete S.dropped[r.name]; }
+  if (back) { u.kills = back.kills; u.deaths = back.deaths; u.gg = back.gg || 0; delete S.dropped[r.name]; }
   spawnRemote(u, S.cb.pickSpawn(u), false);
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
   r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true });
   sendRoster(true);
+  if (mode === 'gungame' && u.gg) S.toRemote(u, { t: 'mode', gg: u.gg }); // DR-C7: back on their tier, with its gun
   sendSuccession();
   const msg = `${r.name} ${back ? 'rejoined (score kept)' : 'joined the match'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }, r);
 }
