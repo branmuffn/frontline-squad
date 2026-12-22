@@ -2,7 +2,7 @@ import { navWorkerOn, requestPath } from '../world/navworker.js';
 import { botVehicle } from './vehicles.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { PHYS, WEAPONS, OPERATORS, operatorLook } from '../core/config.js';
+import { INF_CROWD, PHYS, WEAPONS, OPERATORS, operatorLook } from '../core/config.js';
 import { clamp, damp, rand, randInt, chance, angleDiff, coneDir } from '../core/util.js';
 import { moveBody, updateVertical, losClear, rayWorld, canStand, surfaceAt, stepSound, inWater } from '../world/physics.js';
 import { smoothPath, findPath, randomNode, nearestNode } from '../world/nav.js';
@@ -59,9 +59,12 @@ export function createBot(o) {
   return u;
 }
 
+// The more infected bots there are, the longer each rests (INFECTED.crowd), so the last survivors aren't rushed by all at once.
+// A small group has fewer guns to hold them off, so the rest is longer there, and shorter in a big one (INF_CROWD: the size it is tuned at)
+const infRest = () => { const I = G.match.ai.inf; return I.rest * clamp((INF_CROWD / G.units.length) ** 2, 0.4, 3) * (1 + I.crowd * Math.max(0, G.bots.filter((q) => q.brain.type === 'infected').length - 1)); };
 // Mode conversions (Infection): new role, gun and accent colour, keeping the same soldier
 export function convertBot(u, type, weapon) {
-  const b = u.brain; b.T = TYPES[type]; b.type = type; b.guns = [weapon]; setBotWeapon(u, weapon, false);
+  const b = u.brain; b.T = TYPES[type]; b.type = type; b.guns = [weapon]; if (type === 'infected') { u.maxHealth = u.health = Math.round(G.match.ai.inf.health); b.restUntil = G.now + infRest(); } setBotWeapon(u, weapon, false);
   b.alwaysHunt = true; b.target = null; b.state = 'patrol';
   u.look = { ...u.look, accent: type === 'infected' ? 0x6fbf4a : 0x888888 };
   if (u.soldier) restyleSoldier(u.soldier, type === 'infected' ? 'infected' : 'soldier', u.look.accent);
@@ -159,6 +162,7 @@ export function resetBotForSpawn(u, x, y, z, yaw) {
   u.damagers.clear();
   const b = u.brain;
   if (b.guns[0] !== b.weapon) setBotWeapon(u, b.guns[0], false);
+  if (b.type === 'infected') b.restUntil = G.now + infRest();
   b.climb = null; b.loot = null; b.board = null; u.onLadder = false; // DR-B22: a reserved vehicle seat too
   b.wantCrouch = false; // a bot that died crouched in cover comes back standing (same bug as the player's, Brian 12-20)
   Object.assign(b, { state: 'patrol', path: null, pathI: 0, goal: null, target: null, visible: false, lastSeen: -99, lastKnown: null, burst: 0, mag: b.magMax, reloadUntil: 0, cover: null, wantCover: false, investigate: null, evade: null, grenades: 1, thinkAt: G.now + rand(0.1, 0.4), reactAt: G.now + 0.6, stuck: 0, aimStart: 0, wantCrouch: false });
@@ -234,11 +238,14 @@ function think(u, cfg) {
   const b = u.brain, mode = G.match.mode;
   const eye = u.y + u.h - 0.15;
   const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw);
+  // infected bots hunt as well as the bot skill says (config.js INFECTED); after a rest or when shot at
+  const I = b.type === 'infected' ? cfg.inf : null, rest = I && G.now < b.restUntil && G.now - (u.lastHitAt || -99) > 3, sight = I ? I.sight : 80;
   let best = null, bestScore = -1e9;
   for (const t of G.units) {
+    if (rest) break;
     if (!t.alive || t.downed || !isEnemy(u, t)) continue;
     const dx = t.x - u.x, dz = t.z - u.z, d = Math.hypot(dx, dz);
-    if (d > 80) continue;
+    if (d > sight) continue;
     const dot = (dx * fx + dz * fz) / (d || 1);
     const hitBy = u.lastAttacker === t && G.now - u.lastHitAt < 2.5;
     if (!(dot > 0.4 || d < 5 || hitBy || (t === b.target && G.now - b.lastSeen < 1.5))) continue;
@@ -276,10 +283,10 @@ function think(u, cfg) {
     b.lastKnown = { x: hT.x + rand(-4, 4), y: hT.y, z: hT.z + rand(-4, 4) };
   }
   // zombies and the infected always sense the nearest living enemy
-  if (b.alwaysHunt && !b.visible && G.now > (b.huntPing || 0)) {
-    let best = null, bd = Infinity;
+  if (b.alwaysHunt && !rest && !b.visible && G.now > (b.huntPing || 0)) {
+    let best = null, bd = I ? I.sense : Infinity;
     for (const t of G.units) if (t.alive && !t.downed && isEnemy(u, t)) { const d = Math.hypot(t.x - u.x, t.z - u.z); if (d < bd) { bd = d; best = t; } }
-    if (best) { b.huntPing = G.now + 1.5; b.target = best; b.lastSeen = Math.max(b.lastSeen, G.now - 2); b.lastKnown = { x: best.x, y: best.y, z: best.z }; }
+    if (best) { b.huntPing = G.now + (I ? I.ping : 1.5); b.target = best; b.lastSeen = Math.max(b.lastSeen, G.now - 2); b.lastKnown = { x: best.x, y: best.y, z: best.z }; }
   }
   // hearing
   if (!b.visible) {
@@ -416,11 +423,12 @@ function fire(u, cfg) {
   if (u.moveSpeed > 1) err += 0.012;
   err += (b.scoped ? 0.002 : w.spread.hip * 0.3);
   if (G.now - (u.lastHitAt || -9) < 0.7) err *= cfg.flinch || 1; // being shot throws a bot's aim off for a moment
+  const vsInf = t.brain && t.brain.type === 'infected' ? cfg.inf : null; if (vsInf) err *= vsInf.aim; // a survivor bot holds its own at every setting
   err *= b.T.acc;
   if (G.match.mode === 'survival') err *= Math.max(0.7, 1 - (G.match.wave - 1) * 0.03);
   const dir = { x: 0, y: 0, z: 0 };
   let anyEnd = null, e0 = null;
-  const mul = cfg.dmgMul * b.T.dmg;
+  const mul = Math.max(cfg.dmgMul, vsInf ? vsInf.hurt : 0) * b.T.dmg;
   for (let k = 0; k < w.pellets; k++) {
     coneDir(dx, dy, dz, err + (w.pellets > 1 ? w.spread.hip * 0.9 : 0), dir);
     if (w.velocity) { fireBullet(u, b.weapon, mx, my, mz, dir.x, dir.y, dir.z, mul, [mx, my, mz], 0xffb46a); anyEnd = 1; if (!e0) { const wh = rayWorld(mx, my, mz, dir.x, dir.y, dir.z, w.range), tt = wh ? wh.t : w.range; e0 = [mx + dir.x * tt, my + dir.y * tt, mz + dir.z * tt]; } continue; }
@@ -453,7 +461,7 @@ export function updateBots(dt) {
     // ---- desired movement ----
     let mvx = 0, mvz = 0;
     // same speeds as the player: walk = PHYS.walk x gun handling, sprint = x sprintMul when not fighting
-    const baseSpeed = PHYS.walk * (WEAPONS[b.weapon].speed || 1) * cfg.speed * b.T.speed * (b.speedMul || 1), sprint = baseSpeed * PHYS.sprintMul;
+    const baseSpeed = PHYS.walk * (WEAPONS[b.weapon].speed || 1) * cfg.speed * b.T.speed * (b.type === 'infected' ? cfg.inf.speed : 1) * (b.speedMul || 1), sprint = baseSpeed * PHYS.sprintMul;
     let speed = baseSpeed;
     if (b.state === 'evade' && b.evade) {
       const dx = u.x - b.evade.x, dz = u.z - b.evade.z, l = Math.hypot(dx, dz) || 1;
@@ -512,14 +520,16 @@ export function updateBots(dt) {
     if (canShoot) {
       const w = WEAPONS[b.weapon];
       if (b.melee) {
+        const I = b.type === 'infected' ? cfg.inf : null, near = Math.hypot(t.x - u.x, t.z - u.z) < (I ? I.reach : 1.9) && Math.abs(t.y - u.y) < 1.3;
+        if (!near) b.nearAt = 0; else if (!b.nearAt) b.nearAt = G.now;
         if (t.downed) b.target = null;
-        else if (Math.hypot(t.x - u.x, t.z - u.z) < 1.9 && Math.abs(t.y - u.y) < 1.3 && G.now >= b.nextShot) {
+        else if (near && !(I && G.now < b.nearAt + I.wind) && G.now >= b.nextShot) {
           // zombie claws: own damage (difficulty + round), slower swing, short grace after each hit so a swarm can't
           // delete you in one frame
-          b.nextShot = G.now + (u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; u.protectUntil = 0; if (u.soldier && b.T.claws) swipe(u.soldier);
+          b.nextShot = G.now + (I ? I.gap : u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; u.protectUntil = 0; if (u.soldier && b.T.claws) swipe(u.soldier);
           play('knife', { x: u.x, y: u.y + 1.4, z: u.z }, { gain: 0.8 });
           if (u.clawDmg && G.now < (t.clawGrace || 0)) { /* grace */ } else { if (u.clawDmg) t.clawGrace = G.now + 0.6;
-          damage(t, u.clawDmg || WEAPONS.knife.damage * cfg.dmgMul * b.T.dmg, u, { weapon: b.T.claws ? 'claws' : 'knife', melee: true, sx: u.x, sz: u.z, dist: 1.5 }); }
+          damage(t, u.clawDmg || WEAPONS.knife.damage * (I ? I.dmg : cfg.dmgMul) * b.T.dmg, u, { weapon: b.T.claws ? 'claws' : 'knife', melee: true, sx: u.x, sz: u.z, dist: 1.5 }); }
         }
       } else if (b.scoped) {
         if (!b.aimStart) b.aimStart = G.now;

@@ -355,6 +355,18 @@ export const DIFFICULTY = {
     spot: 0.12, flinch: 1.3, vReact: [0.4, 0.65], vBurst: [1.4, 2.4], vGap: [0.45, 0.8],
   },
 };
+// Infection bots by band (recruit, easy, normal, hard, elite; botSkill() mixes them for the skills in between). They used to
+// be the same at every setting, while the bots they hunt shoot worse the easier it is: the easier, the sooner all were lost.
+//   speed: x their full speed. sense / ping: how far (m) and how often (s) they know where the nearest survivor is without
+//   seeing them. sight: how far they notice somebody (m). rest: seconds of wandering after they are infected or come back.
+//   crowd: how much longer that rest gets for every other infected bot (x). wind: seconds within reach before the knife comes. reach (m), dmg (x the knife), health. gap: seconds between stabs.
+//   aim / hurt: survivor bots against infected bots: x their aim error, and the least their damage is multiplied by.
+export const INF_CROWD = 8; // people and bots in an Infection match these are tuned at (7 bots and you)
+export const INFECTED = {
+  speed: [0.5, 0.55, 0.65, 0.92, 1], sense: [15, 20, 30, 70, 200], ping: [5, 4, 3, 1.5, 1.5], sight: [25, 30, 40, 70, 80],
+  rest: [8, 7, 5, 1.5, 0.5], crowd: [1, 0.6, 0.75, 0.1, 0], wind: [0.8, 0.6, 0.4, 0.1, 0], reach: [1.6, 1.7, 1.8, 1.9, 1.9], gap: [1.5, 1.2, 0.95, 0.75, 0.75],
+  dmg: [0.4, 0.55, 0.8, 1, 1], health: [60, 75, 90, 100, 100], aim: [0.3, 0.35, 0.37, 0.85, 1], hurt: [1, 1, 1, 1, 1],
+};
 // Bot skill 1-10: bands for labels/records, AI numbers interpolated between the anchors above.
 export const SKILL_BANDS = [['recruit', 1, 2], ['easy', 3, 4], ['normal', 5, 6], ['hard', 7, 8], ['elite', 9, 10]];
 export const skillBand = (n) => (SKILL_BANDS.find(([, a, b]) => n >= a && n <= b) || SKILL_BANDS[2])[0];
@@ -365,6 +377,7 @@ export function botSkill(n) {
   const A = L[i], B = L[i + 1], k = Math.max(0, Math.min(1, (x - A.skill) / (B.skill - A.skill)));
   const mix = (a, b) => (Array.isArray(a) ? a.map((v, j) => v + (b[j] - v) * k) : typeof a === 'number' ? a + (b - a) * k : a);
   const out = {}; for (const key of Object.keys(B)) out[key] = mix(A[key], B[key]);
+  out.inf = {}; for (const key in INFECTED) out.inf[key] = mix(INFECTED[key][i], INFECTED[key][i + 1]);
   out.label = DIFFICULTY[skillBand(Math.round(x))].label; out.skill = x;
   return out;
 }
