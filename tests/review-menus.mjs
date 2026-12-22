@@ -55,6 +55,22 @@ await ev(HELP);
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), pads = [...css.matchAll(/body\.touch \.screen \{[^}]*padding:([^;}]*)/g)].map((m) => m[1].trim()), pop = (/body\.touch \.bot-pop \{([^}]*)\}/.exec(css) || [])[1] || '';
   check('DR-E20 phone screens and the Rules pop-up add the safe area at the sides, and stay 10 px without one', /viewport-fit=cover/.test(html) && pads.length === 1 && pads[0] === '6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px))' && /right: max\(clamp\(12px, 3vw, 40px\), env\(safe-area-inset-right, 0px\)\)/.test(pop), [pads, pop]);
 }
+{ // DR-E7: the keyboard focus moves with the screens and survives rebuilt lists
+  await ev(() => { window.kb = (el) => { el.focus(); key('Enter', el); el.click(); }; window.tapOn = (el) => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.focus(); el.click(); };
+    // where the focus is: 'title:<screen>', an id, or '<list id> <data>'; '!' in front = on nothing useful
+    window.at = () => { const a = document.activeElement; if (!a || a === document.body || !a.isConnected || a.closest('.hidden')) return '!'; if (/^H[12]$/.test(a.tagName)) return 'title:' + a.closest('.screen').id; return a.id || a.parentElement.closest('[id]').id + ' ' + [...a.attributes].filter((t) => t.name.startsWith('data-')).map((t) => t.value).join(' '); }; });
+  const r = await ev(() => { const o = []; $('openSettings') && kb($('openSettings')); o.push(at()); kb($('settingsDone')); o.push(at());
+    kb($('openSettings')); for (const [t, x] of [['graphics', '#qualSel [data-v=max]'], ['graphics', '#set_autoRes'], ['gameplay', '#crossSel [data-v="#7dff9a"]']]) { kb(q(`#setTabs [data-tab=${t}]`)); kb(q(x)); o.push(at()); } kb($('resetSettings')); kb($('settingsDone'));
+    kb($('openLoadout')); for (const x of ['#loRow [data-v=ak47]', '#loTabs [data-t=vest]', '#presetTabs [data-v="1"]', '#presetTabs [data-v="0"]']) { kb(q(x)); o.push(at()); } kb($('loadoutDone')); o.push(at());
+    kb($('openStreaks')); kb(q('.sk-step[data-k=uav][data-d="1"]')); o.push(at()); kb(q('.sk-step[data-k=uav][data-d="-1"]')); kb($('streaksDone'));
+    kb(q('#modeSel [data-v=sandbox]')); kb(q('#ruleSel [data-k=god]')); o.push(at()); kb(q('#ruleSel [data-k=god]')); kb($('botRulesBtn')); kb(q('#botRuleSel [data-k=loot]')); o.push(at()); kb(q('#botRuleSel [data-k=loot]')); kb($('botOptsX')); return o; });
+  check('DR-E7 menus: a new screen starts at its title, Done returns to the button, pressed choices keep the focus', eq(r, ['title:settings', 'openSettings', 'qualSel max', 'set_autoRes', 'crossSel #7dff9a', 'loRow ak47', 'loTabs vest', 'presetTabs 1', 'presetTabs 0', 'openLoadout', 'streakCards uav 1', 'ruleSel god', 'botRuleSel loot']), r);
+  const m = await ev(() => { const o = []; play(); key('Escape', document.body); o.push(at()); kb($('pauseSettings')); o.push(at()); kb($('settingsDone')); o.push(at()); kb($('resume')); __step(5); o.push(F.G.state); F.endMatch('time'); __step(900); o.push(at()); kb($('endMenu')); o.push(at(), F.G.state);
+    play({ mode: 'range', count: 0 }); key('KeyB', document.body); o.push(at()); kb(q('#armPrimary [data-r=l96]')); o.push(at()); kb(q('#armPrimary [data-r=l96]')); key('Escape', document.body); key('Escape', document.body); leave(); return o; });
+  check('DR-E7 match: pause, end screen and weapon menu start at their title; back from Settings to its button', eq(m, ['title:pause', 'title:settings', 'pauseSettings', 'playing', 'title:end', 'title:menu', 'menu', 'title:armory', 'armPrimary l96']), m);
+  const p = await ev(() => { const o = []; tapOn($('openSettings')); o.push(at()); const b = q('#qualSel [data-v=max]'); tapOn(b); o.push(at()); tapOn($('resetSettings')); tapOn($('settingsDone')); o.push(at()); return o; });
+  check('DR-E7 mouse and touch: no button is ever given the focus (so no ring can appear), titles have no ring', eq(p, ['title:settings', '!', 'title:menu']) && /h1:focus, h2:focus \{ outline: none; \}/.test(css), p);
+}
 //--next
 //--phone
 { // a phone, 915x412

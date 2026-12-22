@@ -15,14 +15,17 @@ import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
 import { requestPersist } from '../engine/persist.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
+import { initFocus, leaveScreen, enterScreen, keepFocus } from './focus.js';
 
 const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls', 'pause', 'end', 'armory', 'mp'];
 let cb = null, back = 'menu';
 
 export function showScreen(id) {
+  leaveScreen();
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   document.body.classList.toggle('in-menu', !!id);
   if (id === 'menu') refreshMenu();
+  enterScreen(id); // DR-E7: the keyboard focus moves along
 }
 const open = (id, from) => { back = from || 'menu'; showScreen(id); };
 
@@ -97,13 +100,13 @@ function refreshSkill() {
   if (z) { seg($('diffSel'), ZD.map(([v, html]) => ({ v, html })), L.zdiff || 'normal', (v) => { L.zdiff = v; saveProfile(); }); $('botOpts').classList.add('hidden'); return; }
   seg($('diffSel'), SKILL_BANDS.map(([k, a]) => ({ v: k, html: DIFFICULTY[k].label })), skillBand(L.skill), (v) => { L.skill = SKILL_BANDS.find((b) => b[0] === v)[1]; L.difficulty = v; saveProfile(); refreshBest(); refreshBotOpts(); });
 }
-function refreshBotOpts() {
+const refreshBotOpts = keepFocus(() => {
   const L = G.profile.lobby, box = $('botOpts'); if (box.classList.contains('hidden')) return;
   $('skillVal').textContent = `${L.skill} · ${DIFFICULTY[skillBand(L.skill)].label}`; $('skillRange').value = L.skill;
   $('botRuleSel').innerHTML = BOT_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${L.bots[k] ? 'on' : ''}" aria-pressed="${!!L.bots[k]}">${label}</button>`).join('');
   $('botRuleSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { L.bots[bt.dataset.k] = !L.bots[bt.dataset.k]; saveProfile(); refreshBotOpts(); }));
   if (!$('skillRange').dataset.on) { $('skillRange').dataset.on = '1'; $('skillRange').addEventListener('input', (e) => { L.skill = +e.target.value; L.difficulty = skillBand(L.skill); saveProfile(); refreshSkill(); refreshBest(); refreshBotOpts(); }); }
-}
+});
 // Match rules card: score and time limits per mode (where they apply) and the health/ammo pickups toggle
 const limText = (k, v) => k === 'score' ? (v === -1 ? 'Auto' : v === 0 ? 'No limit' : String(v)) : (v === 0 ? 'No limit' : v + ' min');
 function refreshMatchOpts() {
@@ -118,13 +121,13 @@ function refreshMatchOpts() {
   seg($('powerSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.power === false ? 'off' : 'on', (v) => { L.power = v === 'on'; saveProfile(); });
   seg($('pickupSel'), [{ v: 'on', html: 'On' }, { v: 'off', html: 'Off' }], L.pickups ? 'on' : 'off', (v) => { L.pickups = v === 'on'; saveProfile(); });
 }
-function refreshSandbox() {
+const refreshSandbox = keepFocus(() => {
   const L = G.profile.lobby;
   $('sandboxOpts').classList.toggle('hidden', L.mode !== 'sandbox');
   if (L.mode !== 'sandbox') return;
   $('ruleSel').innerHTML = SANDBOX_RULES.map(([k, label]) => `<button type="button" data-k="${k}" class="${L.sandbox[k] ? 'on' : ''}" aria-pressed="${!!L.sandbox[k]}">${label}</button>`).join('');
   $('ruleSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { L.sandbox[bt.dataset.k] = !L.sandbox[bt.dataset.k]; saveProfile(); refreshSandbox(); }));
-}
+});
 // no bots (Sandbox 0): bot skill and rules don't apply
 function refreshSkillVis() { const L = G.profile.lobby, none = MODES[L.mode].counts && (L.counts[L.mode] ?? MODES[L.mode].defaultCount) === 0; $('diffSel').parentElement.classList.toggle('hidden', !!none); if (none) $('botOpts').classList.add('hidden'); }
 function refreshCounts() {
@@ -187,7 +190,7 @@ const ICON = {
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 80 64" aria-hidden="true">${ICON[k] || ICON.none}</svg>`;
 // Loadout: tabs for every slot; each tab is one side-scrolling row of picture cards; the operator on the right wears it all
-function refreshLoadout() {
+const refreshLoadout = keepFocus(() => {
   const pr = G.profile, lo = pr.loadout, rank = rankFor(pr.xp), sandbox = prematch && pr.lobby.mode === 'sandbox';
   for (const [k, d] of [['grenade', 'frag'], ['equip', 'claymore'], ['vest', 'standard'], ['belt', 'none']]) if (!lo[k]) lo[k] = d;
   let mode = pr.settings.slots;
@@ -243,7 +246,7 @@ function refreshLoadout() {
   const gi = loTab[0] === 'g' ? +loTab[1] : 0;
   showPreview($('loPreview'), { ...skinLook(pr.skin), accent: 0x7a6a48, weapon: guns[gi], vest: lo.vest, belt: lo.belt });
   $('loSummary').textContent = `${guns.map((g) => WEAPONS[g].name).join(' · ')} · ${NADES[lo.grenade].name} · ${EQUIPMENT[lo.equip].name} · ${VESTS[lo.vest].name} · ${BELTS[lo.belt].name}`;
-}
+});
 // uniform / pattern / helmet pickers (operator tab), locked until the listed rank
 function fillSkins() {
   const sk = G.profile.skin, rank = rankFor(G.profile.xp);
@@ -253,14 +256,14 @@ function fillSkins() {
 }
 // ---------- killstreaks ----------
 export const streakHow = (s) => hud.howText(s.how);
-function refreshStreaks() {
+const refreshStreaks = keepFocus(() => {
   const st = G.profile.streaks, picks = st.picks;
   $('streakCards').innerHTML = `<p class="small-note">Pick three (${picks.length}/3). Kill counts are yours to tune; in multiplayer the host's counts apply to everyone.</p>` + [...STREAKS].sort((a, b) => (st.kills[a.id] ?? a.kills) - (st.kills[b.id] ?? b.kills)).map((s) => { const on = picks.includes(s.id), k = st.kills[s.id] ?? s.kills;
     return `<div class="streak-card ${on ? 'on' : ''}"><div class="sk-kills"><button type="button" class="sk-step" data-k="${s.id}" data-d="-1" aria-label="Fewer kills">−</button><b>${k}</b><button type="button" class="sk-step" data-k="${s.id}" data-d="1" aria-label="More kills">+</button><small>kills</small></div><div><h3>${esc(s.name)}</h3><p>${esc(streakHow(s))}</p></div><button type="button" class="sk-pick ${on ? 'on' : ''}" data-p="${s.id}">${on ? 'Equipped' : 'Equip'}</button></div>`; }).join('');
   $('streakCards').querySelectorAll('.sk-step').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.k, def = STREAKS.find((s) => s.id === id); st.kills[id] = Math.max(2, Math.min(30, (st.kills[id] ?? def.kills) + Number(b.dataset.d))); saveProfile(); refreshStreaks(); }));
   $('streakCards').querySelectorAll('.sk-pick').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.p, i = picks.indexOf(id); if (i >= 0) { if (picks.length > 1) picks.splice(i, 1); } else { if (picks.length >= 3) picks.shift(); picks.push(id); } saveProfile(); refreshStreaks(); }));
   $('streakRules').innerHTML = STREAK_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
-}
+});
 function streakSummary() {
   const st = G.profile.streaks;
   return `<div class="sk-summary"><span class="flabel">Killstreaks</span>${st.picks.map((id) => STREAKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<span title="${esc(s.desc)}"><b>${st.kills[s.id] ?? s.kills}</b> ${esc(s.name)}</span>`).join('')}</div>`;
@@ -316,7 +319,7 @@ function refreshXh() {
   $('xhChk').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { x[i.dataset.k] = i.checked; saveProfile(); paintXh(); }));
   paintXh();
 }
-function refreshSettings() {
+const refreshSettings = keepFocus(() => {
   const s = G.profile.settings;
   const tOk = touchCapable() || s.touch !== 'auto'; // touch settings: only on touch screens (or when switched on by hand)
   const SL = SLIDERS.filter((r) => !r[6] || tOk);
@@ -372,7 +375,7 @@ function refreshSettings() {
     };
   }));
   $('ctrlWarn').classList.toggle('hidden', !Object.values(s.keys).some((c) => c.startsWith('Control')));
-}
+});
 
 // ---------- career ----------
 function refreshCareer() {
@@ -432,7 +435,7 @@ export function showEnd(r) {
 }
 
 // ---------- sandbox weapon menu ----------
-export function showArmory() {
+export const showArmory = keepFocus(() => {
   const P = G.player, cur = P.weapons, isRange = G.match && G.match.mode === 'range';
   $('armTitle').textContent = isRange ? 'Range rack' : 'Weapon menu';
   $('armLede').textContent = input.touch
@@ -455,7 +458,7 @@ export function showArmory() {
     + '<button type="button" data-a="refill"><b>REFILL AMMO</b><small>Full ammo and three grenades</small></button><button type="button" data-a="heal"><b>FULL HEALTH</b><small>Back to 100</small></button>';
   document.querySelectorAll('#armory .arm-grid button').forEach((bt) => bt.addEventListener('click', () => cb.onArmory(bt.dataset.w ? { weapon: bt.dataset.w } : { action: bt.dataset.a })));
   showScreen('armory');
-}
+});
 
 // ---------- pause ----------
 // Second look, point 3 (2026-12): the buttons that throw a match away ask once ("Tap again to ..."); the ask runs out
@@ -493,7 +496,7 @@ export function showPause(lockError) {
 }
 
 export function initMenus(callbacks) {
-  cb = callbacks;
+  cb = callbacks; initFocus();
   $('deploy').addEventListener('click', () => showLoadout(true));
   $('openLoadout').addEventListener('click', () => showLoadout(false));
   $('mpLoadout').addEventListener('click', () => showLoadout(false, 'g0', 'mp'));

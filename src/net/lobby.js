@@ -11,6 +11,7 @@ import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
 import { goFullscreen } from '../core/touch.js';
 import { copyText } from '../ui/clip.js';
+import { keepFocus } from '../ui/focus.js';
 
 const KEY = 'frontline_mp_v1';
 // bot counts in multiplayer (0 = humans only)
@@ -259,7 +260,7 @@ export function initLobby(cb) {
   $('mpWatch').addEventListener('click', () => join(true));
   $('mpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); e.stopPropagation(); });
   for (const id of ['mpMode', 'mpMap', 'mpDiff', 'mpZdiff', 'mpCount', 'mpTeams', 'mpVeh', 'mpScore', 'mpTime', 'mpPick', 'mpBig', 'mpPower', 'mpHostPlay']) $(id).addEventListener('change', () => { if (net.session.host) readSettings(); });
-  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; readSettings(); });
+  $('mpBotRules').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k || !net.session.host) return; saved.cfg.bots[k] = !saved.cfg.bots[k]; keepFocus(readSettings)(); });
   $('mpCopyCode').addEventListener('click', (e) => copy($('mpRoomCode').textContent, e.target));
   $('mpInvite').addEventListener('click', async () => {
     if (!net.session.host) { setState('host'); fillSettings(saved.cfg); net.hostOpen(name(), { ...saved.cfg }, G.profile.skin); }
