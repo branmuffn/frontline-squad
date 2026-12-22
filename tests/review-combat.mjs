@@ -69,6 +69,22 @@ await page.evaluate(() => {
   check('B7 knife: hits in the open and over a low wall, not through a full one', r.open && r.overLowWall && !r.wall, r);
 }
 
+{ // B8, B9: rockets and grenades start on your side of a wall you touch
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {}, P = go({ count: 1 }), b = G.bots[0], c = clear(6); b.dummy = true;
+    const alive = () => { while (!P.alive || !b.alive || G.state !== 'playing') __step(10); P.health = b.health = 100; };
+    F.giveWeapons(['rpg', 'usp', 'knife']); __step(60);
+    const rocket = () => { alive(); P.ammo.rpg = { mag: 1, res: 4 }; if (P.weapons[P.slot] !== 'rpg') { F.giveWeapons(['rpg', 'usp', 'knife']); __step(60); P.ammo.rpg.mag = 1; } put(P, c.x, 0, c.z); put(b, c.x, 0, c.z - 5); __step(1);
+      F.input.fire = true; __step(1); F.input.fire = false; const q = F.rockets[0], z = q ? r2(q.z - c.z) : null; __step(30); const o = { start: z, me: r2(P.health), behindWall: r2(b.health) }; __step(90); return o; };
+    out.rocketOpen = rocket();
+    for (const th of [0.2, 0.4]) { wall(c.x - 5, c.x + 5, 0, 5, c.z - 0.37 - th, c.z - 0.37); out['rocket' + th] = rocket(); unwall(); }
+    // a frag at a thick wall in front of your nose, a bot beside you
+    wall(c.x - 5, c.x + 5, 0, 5, c.z - 2.37, c.z - 0.37); alive(); P.grenades = 2; put(P, c.x, 0, c.z); put(b, c.x + 1.5, 0, c.z); __step(2); tap('KeyG'); const g = F.grenades[0]; let deepest = 9;
+    for (let i = 0; i < 175 && F.grenades.length; i++) { deepest = Math.min(deepest, g.z - c.z); put(b, c.x + 1.5, 0, c.z); __step(1); } __step(20); out.frag = { inWall: deepest < -0.37, bot: b.alive ? r2(b.health) : 0 }; unwall(); return out; });
+  check('B8 a rocket in the open starts where it did', r.rocketOpen.start !== null && r.rocketOpen.start < -0.75, r.rocketOpen);
+  check('B8 a rocket at a thin wall goes off on your side', ['rocket0.2', 'rocket0.4'].every((k) => r[k].behindWall === 100 && r[k].me < 100), r);
+  check('B9 a frag thrown at a wall you touch works', !r.frag.inWall && r.frag.bot < 100, r.frag);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

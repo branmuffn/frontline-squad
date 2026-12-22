@@ -31,6 +31,16 @@ function inside(x, y, z, r) {
   return null;
 }
 
+// DR-B8/B9: where a rocket or grenade leaves your hands. The spot ahead of the eye can lie inside or behind a wall you
+// are touching: step it back toward the eye until it's clear.
+export function handSpot(o, x, y, z, r) {
+  for (let k = 1; k > 0.05; k -= 0.1) {
+    const p = [o.x + (x - o.x) * k, o.y + (y - o.y) * k, o.z + (z - o.z) * k];
+    if (!inside(p[0], p[1], p[2], r) && losClear(o.x, o.y, o.z, p[0], p[1], p[2])) return p;
+  }
+  return [o.x, o.y, o.z];
+}
+
 export function updateGrenades(dt) {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const g = grenades[i];

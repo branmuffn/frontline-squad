@@ -12,7 +12,7 @@ import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, ste
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise } from './units.js';
 import { updateViewmodel, vmFire, vmLand, ejectShell, vmModel } from './viewmodel.js';
-import { throwGrenade, explode } from './grenades.js';
+import { throwGrenade, explode, handSpot } from './grenades.js';
 import { fireRocket } from './projectiles.js';
 import { damageBarrel } from './worldprops.js';
 import { play, setListener } from '../engine/audio.js';
@@ -230,7 +230,7 @@ function fireOnce() {
   const dir = { x: 0, y: 0, z: 0 };
   if (w.projectile) {
     coneDir(_d.x, _d.y, _d.z, spread, dir);
-    fireRocket(P, o.x + dir.x * 0.8, o.y + dir.y * 0.8 - 0.05, o.z + dir.z * 0.8, dir.x, dir.y, dir.z, w.lob ? 36 : 55, w.lob ? 'gl' : 'rpg');
+    fireRocket(P, ...handSpot(o, o.x + dir.x * 0.8, o.y + dir.y * 0.8 - 0.05, o.z + dir.z * 0.8, 0.05), dir.x, dir.y, dir.z, w.lob ? 36 : 55, w.lob ? 'gl' : 'rpg');
   }
   for (let k = 0; k < (w.projectile ? 0 : w.pellets); k++) {
     coneDir(_d.x, _d.y, _d.z, spread, dir);
@@ -343,7 +343,7 @@ export function grenadeRelease() {
   P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; P.throwStart = G.now; P.protectUntil = 0; // DR-B3: like a shot or a stab
   aimDir(_d);
   const o = cam(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-  throwGrenade(P, o.x + _d.x * 0.4 - rx * 0.15, o.y + _d.y * 0.4 - 0.05, o.z + _d.z * 0.4 - rz * 0.15,
+  throwGrenade(P, ...handSpot(o, o.x + _d.x * 0.4 - rx * 0.15, o.y + _d.y * 0.4 - 0.05, o.z + _d.z * 0.4 - rz * 0.15, 0.08),
     _d.x * GRENADE.throwSpeed + P.vx * 0.6, _d.y * GRENADE.throwSpeed + 3.2, _d.z * GRENADE.throwSpeed + P.vz * 0.6, Math.max(0.05, GRENADE.fuse - held), P.nade || 'frag');
   play('throw');
   hud.setAmmo(P);
