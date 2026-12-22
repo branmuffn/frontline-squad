@@ -678,7 +678,7 @@ export function botVehicle(u, dt) {
 }
 // may this bot's vehicle gun fire now? (after reacting, and only inside a burst)
 function vTrigger(u) {
-  if (G.now < (u.vReadyAt || 0)) return false;
+  if (G.now < (u.vReadyAt || 0) || (G.match.rules && G.match.rules.passive)) return false; // DR-B12: passive bots hold fire here too
   const A = G.match.ai, B = A.vBurst || [1, 1.6], P = A.vGap || [0.8, 1.4];
   if (!u.vBurstEnd || G.now > u.vBurstEnd + (u.vGapLen || 0)) { u.vBurstEnd = G.now + B[0] + Math.random() * (B[1] - B[0]); u.vGapLen = P[0] + Math.random() * (P[1] - P[0]); }
   return G.now <= u.vBurstEnd;

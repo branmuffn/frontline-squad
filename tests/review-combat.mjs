@@ -100,6 +100,14 @@ await page.evaluate(() => {
   check('B11 auto-fire and aim assist: enemy seen in the clear, not through smoke', r.clear.autoFire && r.clear.slowdown && !r.smoke.autoFire && !r.smoke.slowdown, r);
 }
 
+{ // B12: passive bots throw no frags
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    for (const passive of [false, true]) { const P = go({ map: 'radar', count: 5, skill: 10 }, {}, {}, { passive, god: true }), c = clear(8), seen = new Set(); G.match.ai = { ...G.match.ai, grenade: 1 };
+      for (let i = 0; i < 400; i++) { put(P, c.x, 0, c.z + 7); if (i % 20 === 0) for (const b of G.bots) if (b.alive) { put(b, c.x + (b.id % 5) - 2, 0, c.z - 7, Math.PI); b.brain.grenadeAt = 0; b.brain.grenades = 1; } __step(1); for (const g of F.grenades) if (g.owner !== P) seen.add(g); }
+      out[passive ? 'passive' : 'normal'] = seen.size; } return out; });
+  check('B12 passive bots throw no frags (normal ones do)', r.passive === 0 && r.normal > 0, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

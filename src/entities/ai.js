@@ -299,7 +299,7 @@ function think(u, cfg) {
   // grenade throw at a hiding target
   if (b.target && b.grenades > 0 && G.now > b.grenadeAt && b.lastKnown && !b.evade) {
     const d = Math.hypot(b.lastKnown.x - u.x, b.lastKnown.z - u.z);
-    if (d > 9 && d < 24 && (!b.visible || chance(0.25)) && G.now - b.lastSeen < 3 && G.match.bots.grenades && chance(cfg.grenade)) botThrow(u, b.lastKnown, d);
+    if (d > 9 && d < 24 && (!b.visible || chance(0.25)) && G.now - b.lastSeen < 3 && G.match.bots.grenades && !(G.match.rules && G.match.rules.passive) && chance(cfg.grenade)) botThrow(u, b.lastKnown, d);
     b.grenadeAt = Math.max(b.grenadeAt, G.now + 2);
   }
   // decide state

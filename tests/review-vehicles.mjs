@@ -68,6 +68,12 @@ await page.evaluate(() => {
   check('B11 gunner aims at you in the clear, not through smoke', r.clear > 90 && r.smoke === 0, r);
 }
 
+{ // B12: passive bots don't fire a vehicle gun
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    for (const passive of [false, true]) { const P = go({ map: 'radar', count: 1, skill: 10 }, {}, { vehicles: true }, { passive, god: true }), v = V('jeep'), b = G.bots[0], c = clear(8); park(v, c.x, c.z); F.enterVehicle(b, v, 1); const n = G.mgShots || 0; for (let i = 0; i < 200; i++) { put(P, c.x, 0, c.z - 7); __step(1); } out[passive ? 'passive' : 'normal'] = (G.mgShots || 0) - n; } return out; });
+  check('B12 a passive jeep gunner holds fire (a normal one shoots)', r.passive === 0 && r.normal > 3, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
