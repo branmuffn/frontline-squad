@@ -171,8 +171,6 @@ export function inWater(u) {
   for (const a of w) if (u.x > a.minX && u.x < a.maxX && u.z > a.minZ && u.z < a.maxZ) return true;
   return false;
 }
-// materials thin enough for bullets to punch through
-export const PENETRABLE = new Set(['wood']);
 
 export function canStand(u) {
   return ceiling(u.x, u.z, u.r * 0.9, u.y + PHYS.crouchH) > u.y + PHYS.standH;
@@ -183,8 +181,6 @@ export function canCrouch(u) {
 }
 
 // ---------- Ray casting ----------
-const hitOut = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, mat: 'ground' };
-
 // Returns a fresh hit object or null. any=true returns on the first blocking hit (for line-of-sight checks).
 export function rayWorld(ox, oy, oz, dx, dy, dz, tmax, any = false) {
   const w = G.world;

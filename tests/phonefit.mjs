@@ -46,7 +46,7 @@ for (const [w, h] of SIZES) {
       const scrollsX = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
       const scrollsY = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
       const clips = (el) => { const cs = getComputedStyle(el); return /(hidden|clip)/.test(cs.overflowX + cs.overflowY) || cs.clipPath !== 'none'; };
-      const sel = 'button, input, select, textarea, summary, [role=tab], label.toggle, .tile, .wcard, .lo-card, h2';
+      const sel = 'button, input, select, textarea, summary, [role=tab], label.toggle, .tile, .lo-card, h2';
       for (const el of scr.querySelectorAll(sel)) {
         if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
         if (el.checkVisibility && !el.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;

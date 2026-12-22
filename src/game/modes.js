@@ -93,7 +93,6 @@ const infection = {
     if (!first) return;
     if (first.remote) { first.team = 1; if (first.soldier) restyleSoldier(first.soldier, 'infected', first.look && first.look.accent); } // its start message carries team 1
     else infect(first);
-    m.firstInfected = first;
   },
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
   netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },

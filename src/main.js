@@ -9,7 +9,7 @@ import { $ } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
 import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js';
 import { initFx, updateFx } from './engine/fx.js';
-import { initAudio, setVolume, play, ambienceTick } from './engine/audio.js';
+import { initAudio, setVolume, ambienceTick } from './engine/audio.js';
 import { setScene, stinger, setMusicVolume, musicScene } from './engine/music.js';
 import { loadMap, setShadows, setShadowSize, MAP_LIST } from './world/maps/index.js';
 import { doPing, updatePings, clearPings } from './ui/ping.js';

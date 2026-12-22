@@ -58,7 +58,6 @@ export function resize() {
   G.renderer.setSize(w, h);
   G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
   G.vmCamera.aspect = w / h; G.vmCamera.updateProjectionMatrix();
-  G.viewH = h;
 }
 
 export function render(showViewmodel) {

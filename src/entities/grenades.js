@@ -1,7 +1,7 @@
 import { explodeNearVehicles, obbCircle } from './vehicles.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { GRENADE, EXPLOSIONS } from '../core/config.js';
+import { EXPLOSIONS } from '../core/config.js';
 import { query, losClear, supportHeight } from '../world/physics.js';
 import { damage, noise, isEnemy } from './units.js';
 import { play } from '../engine/audio.js';

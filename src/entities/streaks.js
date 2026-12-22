@@ -1,7 +1,7 @@
 import { saveProfile } from '../core/storage.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { STREAKS, STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
+import { STREAK_PICKS, streakDef, WEAPONS } from '../core/config.js';
 import { makeHeliMesh } from './vehicles.js';
 import { rand, angleDiff, coneDir } from '../core/util.js';
 import { rayWorld, rayUnits, losClear, blocked, supportHeight } from '../world/physics.js';
@@ -300,7 +300,7 @@ function callChopper(owner) { const c = newChopper(owner); const b = G.world.bou
 const freeChopper = (c) => { disposeObject(c.m.root); disposeObject(c.m.blob); };
 function chopperDown(c, boom) {
   const i = streakState.choppers.indexOf(c); if (i >= 0) streakState.choppers.splice(i, 1);
-  freeChopper(c); if (c.m.engine) c.m.engine = null;
+  freeChopper(c);
   if (boom) { explode(c.x, c.y, c.z, null, 'mortar'); hud.notice('Attack chopper down'); }
   const m = host(); if (m && !c.ghost) m.bcast({ t: 'chp', k: c.key, x: boom ? 2 : 1 });
 }

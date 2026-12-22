@@ -66,4 +66,3 @@ export function initOffline() {
     ['meta', { name: 'theme-color', content: '#0e1114' }]]) { const el = document.createElement(tag); Object.assign(el, attrs); document.head.appendChild(el); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
-export const offlineState = { down: () => down };

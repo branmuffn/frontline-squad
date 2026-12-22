@@ -206,7 +206,7 @@ export const WEAPONS = {
     spread: { hip: 0.02, ads: 0.004, move: 0.02, air: 0.04, bloom: 0, bloomMax: 0, recover: 1 },
     recoil: { v: 0.03, h: 0.01, drift: 0, recover: 5 },
     reload: 2.6, reloadEmpty: 2.6, draw: 0.8, speed: 0.9, adsZoom: 0.8, adsTime: 0.22, heavy: true,
-    sound: 'rpg', noise: 50, tracer: 0, sandboxOnly: true, power: true,
+    sound: 'rpg', noise: 50, tracer: 0, power: true,
     desc: 'Power weapon: unguided rocket. Also in Sandbox.',
     stats: { damage: 1, rate: 0.05, accuracy: 0.6, range: 0.8, mobility: 0.4 },
   },
