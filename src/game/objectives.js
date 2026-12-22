@@ -118,7 +118,7 @@ export const koth = {
 // =========================== SEARCH & DESTROY ===========================
 // Rounds of one life. Attackers (alternating each round) plant at A or B (hold E 3 s), defenders defuse (hold E 5 s).
 // A round ends when a side is wiped out, the bomb explodes (35 s), it's defused or the 100 s clock runs out (defenders).
-const SND = { plant: 3, defuse: 5, fuse: 35, round: 100, gap: 4, r: 3 };
+const SND = { plant: 3, defuse: 5, fuse: 35, round: 100, gap: 4, r: 3, calm: 1, close: 9, late: 15 }; // calm: s without a hit before a bot plants or defuses; close: m; late: s
 let sites = [], bomb = null, sd = null;
 function bombMesh(p) {
   const g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.3), new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.6 }));
@@ -127,6 +127,21 @@ function bombMesh(p) {
 }
 function clearBomb() { if (bomb && bomb.mesh) disposeObject(bomb.mesh.g); bomb = null; } // PF-3: freed every round
 function alive(t) { return G.units.filter((u) => u.alive && u.team === t); }
+// The bot that goes for the bomb job (plant, or defuse once it ticks): the nearest one alive, until it is down. It used to
+// be nobody's job: any bot with an enemy in sight, however far, stopped to shoot, so on easy settings rounds ran out unplanted.
+// It keeps going and works unless it was just hit or an enemy is close; late in the round nothing but death stops it.
+function doer() {
+  const team = bomb && bomb.at ? 1 - sd.att : sd.att, p = bomb && bomb.at ? bomb : sites[sd.site], d = sd.doer;
+  if (d && d.alive && d.team === team && d.brain && G.units.includes(d)) return d;
+  let best = null, bd = Infinity; for (const u of G.bots) if (u.alive && u.team === team) { const q = Math.hypot(u.x - p.x, u.z - p.z); if (q < bd) { bd = q; best = u; } }
+  return (sd.doer = best);
+}
+const underFire = (u) => G.now - (u.lastHitAt || -99) < SND.calm;
+function pressed(u) {
+  if (bomb && bomb.at ? bomb.at - G.now < SND.defuse + SND.late : sd.until - G.now < SND.late * 2) return false;
+  const t = u.brain.target; return underFire(u) || !!(u.brain.visible && t && Math.hypot(t.x - u.x, t.z - u.z) < SND.close);
+}
+const working = (u) => (u === doer() ? !underFire(u) : !u.brain.visible);
 function newRound(first) {
   const m = G.match; clearBomb();
   sd.round++; sd.att = first ? 0 : 1 - sd.att; sd.state = 'live'; sd.until = G.now + SND.round; sd.site = Math.random() < 0.5 ? 0 : 1; sd.prog = 0;
@@ -188,15 +203,15 @@ export const snd = {
     const att = sd.att, def = 1 - att, A = alive(att), D = alive(def);
     if (bomb && bomb.at) { // planted: defenders defuse
       if (G.now >= bomb.at) { const b = bomb; explode(b.x, b.y + 0.3, b.z, b.planter, 'frag', 2.2); for (const u of G.units) if (u.alive && Math.hypot(u.x - b.x, u.z - b.z) < 9) damage(u, 300, b.planter && b.planter.alive ? b.planter : null, { weapon: 'bomb', explosive: true }); clearBomb(); return endRound(att, 'The bomb went off'); }
-      const by = D.find((u) => Math.hypot(u.x - bomb.x, u.z - bomb.z) < 1.6 && (u.brain ? !u.brain.visible : holdingE(u)));
+      const by = D.find((u) => Math.hypot(u.x - bomb.x, u.z - bomb.z) < 1.6 && (u.brain ? working(u) : holdingE(u)));
       bomb.def = by ? bomb.def + dt : Math.max(0, bomb.def - dt * 2);
       if (bomb.def >= SND.defuse) { clearBomb(); return endRound(def, 'Bomb defused'); }
       if (!D.length) return endRound(att, 'Defenders eliminated');
     } else {
       if (!A.length) return endRound(def, 'Attackers eliminated');
       if (G.now > sd.until) return endRound(def, 'Time ran out');
-      for (const u of A) { // plant: hold E inside a site (bots: when nobody's shooting at them)
-        const s = sites.find((z) => inZone(u, z)), on = s && (u.brain ? !u.brain.visible : holdingE(u));
+      for (const u of A) { // plant: hold E inside a site (bots: working())
+        const s = sites.find((z) => inZone(u, z)), on = s && (u.brain ? working(u) : holdingE(u));
         u.plantT = on ? (u.plantT || 0) + dt : 0;
         if (u.plantT >= SND.plant) {
           bomb = { x: u.x, y: u.y, z: u.z, at: G.now + SND.fuse, def: 0, planter: u, site: s.name }; bomb.mesh = bombMesh(bomb); u.plantT = 0;
@@ -218,8 +233,10 @@ export const snd = {
     if (bomb && bomb.mesh) bomb.mesh.led.visible = Math.sin(G.now * 10) > 0;
     showSitePrompt(); // joiners see the hints too (and get the Use button at the sites on phones)
   },
+  isCarrier: (u) => !!sd && sd.state === 'live' && u === doer() && !pressed(u), // goes on although an enemy is in sight (ai.js)
   botGoal(u) {
     if (!sd || sd.state !== 'live') return null;
+    if (bomb && bomb.at && u === doer()) return { x: bomb.x, y: bomb.y, z: bomb.z };
     if (bomb && bomb.at) return { x: bomb.x + (u.team === sd.att ? Math.sin(u.id) * 4 : 0), y: bomb.y, z: bomb.z + (u.team === sd.att ? Math.cos(u.id) * 4 : 0) };
     const s = u.team === sd.att ? sites[sd.site] : sites[u.id % 2];
     return s ? { x: s.x + Math.sin(u.id * 1.7) * 1.2, y: s.y, z: s.z + Math.cos(u.id * 1.7) * 1.2 } : null;
