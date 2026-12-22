@@ -4,7 +4,7 @@
 // drops, deaths and respawns are decided by the host.
 import { G } from '../core/state.js';
 import { input } from '../core/input.js';
-import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook, NET_LIMITS } from '../core/config.js';
+import { WEAPONS, PHYS, UNIFORMS, ACCENTS, TEAMS, SKINS, skinLook, OPERATORS, operatorLook, NET_LIMITS, ALONE_WAIT } from '../core/config.js';
 import { makeUnit, isEnemy, noise, damage, nameOf, setName } from '../entities/units.js';
 import { swipe, restyleSoldier, makeSoldier, setSoldierGun, startDeath, disposeSoldier, animateSoldier, setFlash } from '../entities/soldier.js';
 import { spawnPlayer, giveWeapons, onPlayerDeath, refillAmmo, pickupAmmo, takeWeapon, pickupSlot } from '../entities/player.js';
@@ -17,7 +17,7 @@ import { tracer, enemyFlash } from '../engine/fx.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 import { award, awardKill } from '../game/progression.js';
-import { pickSpawn, endMatch, tellPower } from '../game/match.js';
+import { pickSpawn, endMatch, makeWay, tellPower } from '../game/match.js';
 import { showPing } from '../ui/ping.js';
 import { hostRoom, joinRoom, manualInvite, manualReply, routeOf } from './transport.js';
 import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
@@ -107,13 +107,13 @@ function addLink(L) {
   if (L.pc) setTimeout(() => routeOf(L.pc).then((k) => { r.route = k; refreshUi(); bcast({ t: 'lobby', p: players(), cfg: S.cfg }); }), 1500);
   S.remotes.push(r);
   L.onmsg = (m) => hostMsg(r, m);
-  L.onclose = () => dropRemote(r, 'left');
+  L.onclose = () => dropRemote(r, 'left', true);
   r.pingT = setInterval(() => L.send({ t: 'pi', c: now() }), 1000);
 }
-function dropRemote(r, why) {
+function dropRemote(r, why, closed) { // closed: the link went without a goodbye
   const i = S.remotes.indexOf(r); if (i < 0) return;
   S.remotes.splice(i, 1); clearInterval(r.pingT);
-  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, assists: r.unit.assists, gg: r.unit.gg, out: !r.unit.alive && r.unit.respawnAt > 1e8 ? G.match.hook.roundNo() : 0 }; // MP-14: no score kept on a kick
+  if (r.unit && S.live && why !== 'kicked') S.dropped[r.name] = { kills: r.unit.kills, deaths: r.unit.deaths, team: r.unit.team, assists: r.unit.assists, gg: r.unit.gg, round: G.match.hook && G.match.hook.roundNo ? G.match.hook.roundNo() : 0, out: !r.unit.alive && r.unit.respawnAt > 1e8 ? G.match.hook.roundNo() : 0 }; // MP-14: no score kept on a kick
   if (r.unit) removeRemoteUnit(r);
   if (r.hello) { const msg = `${r.name} ${why === 'left' ? 'left the game' : why === 'kicked' ? 'was removed by the host' : 'was disconnected'}`; hud.notice(msg); chat.add('', msg, 'sys'); bcast({ t: 'chat', n: '', m: msg, k: 'sys' }); }
   status(why === 'lost' ? `Lost the connection to ${r.name}. They can join again with the room code.` : `${r.name} left.`, 'warn');
@@ -121,10 +121,15 @@ function dropRemote(r, why) {
   sendSuccession(); // DR-C2: someone who left can't be the one who takes over
   refreshUi();
   // Brian (2026-11-19): everyone else left mid-match, so end it now instead of playing on alone (bots don't count)
-  if (r.hello && S.host && S.live && G.match && !G.match.ended && !S.remotes.some((o) => o.hello && !o.spec)) {
-    hud.notice('Everyone else left, so the match is over.'); endMatch('time');
+  if (r.hello && S.host && S.live && G.match && !G.match.ended && alone()) {
+    if (closed || why === 'lost') { // choice 18B: a dropped line often comes back, so wait a moment (Leave and a kick still end it now)
+      S.aloneAt = G.now + ALONE_WAIT; G.match.waiting = true;
+      const msg = `Waiting ${ALONE_WAIT} seconds for ${r.name} to come back.`; hud.notice(msg); chat.add('', msg, 'sys');
+    } else aloneOver();
   }
 }
+const alone = () => !S.remotes.some((o) => o.hello && !o.spec);
+function aloneOver() { S.aloneAt = 0; G.match.waiting = false; hud.notice('Everyone else left, so the match is over.'); endMatch('time'); }
 // Brian (2026-11-19): lobby shows who plays on a phone/tablet vs a computer. Touch-only screen = phone (touch laptops count as computers).
 export function myDevice() { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'phone' : 'pc'; } catch { return input.touch ? 'phone' : 'pc'; } }
 function bcast(o, except) { for (const r of S.remotes) if (r !== except && r.hello) r.link.send(o); }
@@ -348,7 +353,7 @@ function migrate(saved) {
     // DR-C5: the room keeps the settings the old host's lobby showed; the live match's own (a warm-up's, say) are only for this match
     const lob = { ...(S.lobbyCfg || cfg), hostWatch: false }, lcap = cap !== null ? phoneBotCap(lob) : null; if (lcap !== null) lob.count = lcap;
     hostOpen(me, lob, skin, sc.code);
-    S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
+    S.liveCfg = cfg; S.aloneAt = 0; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
     const mine = keep.scores[me];
     S.cb.deploy(mine && mine.team < 2 ? { ...cfg, hostTeam: mine.team } : cfg); // DR-C4: the new host stays on their side (only this deploy: not in S.liveCfg)
     const P = G.player; if (mine) { P.kills = mine.kills; P.deaths = mine.deaths; P.assists = mine.assists || 0; if (cfg.mode === 'gungame' && mine.gg) { P.gg = mine.gg; giveWeapons(G.match.hook.weapons(P)); } } // DR-C7: their Gun Game tier too
@@ -368,17 +373,24 @@ function migrate(saved) {
   }
   return true;
 }
+const outNow = (u) => (!u.alive && u.respawnAt > 1e8 ? 1 : 0); // out until the next round
 function lateJoin(r) {
   const cfg = S.liveCfg, mode = cfg.mode;
   if (r.spec) { sendSpecStart(r, cfg); sendRoster(true); catchUp(r); sendSuccession(); /* DR-C20: a late watcher follows a host change too */ chat.add('', `${r.name} is spectating`, 'sys'); return; }
   const back = S.dropped[r.name];
   if (COOP(mode)) r.team = 0; else if (mode === 'infection') r.team = back && back.team === 1 ? 1 : 0; /* DR-C8: a reconnect is no cure */ else if (['tdm', 'ctf', 'dom', 'koth', 'snd'].includes(mode)) { const n = [0, 1].map((t) => G.units.filter((u) => u.team === t && (u.isPlayer || u.remote)).length); r.team = back && back.team < 2 ? back.team : cfg.sameTeam ? 0 : n[0] <= n[1] ? 0 : 1; } else r.team = 100 + r.slot;
+  S.aloneAt = 0; G.match.waiting = false; // choice 18B: somebody is here again
   const [u] = makeRemoteUnits(mode, [r]);
   if (back) { u.kills = back.kills; u.deaths = back.deaths; u.assists = back.assists || 0; u.gg = back.gg || 0; delete S.dropped[r.name]; }
   if (mode === 'infection' && r.team === 1) restyleSoldier(u.soldier, 'infected', u.look.accent);
   spawnRemote(u, S.cb.pickSpawn(u), false);
+  // choice 21B: one life a round (Search & Destroy): a newcomer watches until the next round. Not somebody back in the same
+  // round (alive: they play on; dead: below), nor when their side has nobody else, nor before the round has begun.
+  const H = G.match.hook, rounds = !!(H && H.holdRespawn), same = rounds && back && (back.round === undefined || back.round === H.roundNo());
+  if (rounds && !same && G.state !== 'deploy' && G.units.some((q) => q !== u && q.team === u.team)) { u.alive = false; u.health = 0; u.respawnAt = 1e9; u.y = -50; u.soldier.root.visible = false; }
+  makeWay(rounds); // choice 20B
   Object.assign(r, { go: false, startT: Date.now(), resends: 0 });
-  r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true });
+  r.link.send({ t: 'start', cfg, uid: u.id, team: u.team, sp: spawnOf(u), seq: r.seq, hostName: S.name, late: true, out: outNow(u) });
   sendRoster(true); catchUp(r);
   if (back && back.out && back.out === G.match.hook.roundNo()) { // DR-C9: one life per round, also after a reconnect: out until the next one
     u.alive = false; u.health = 0; u.respawnAt = 1e9; u.soldier.root.visible = false;
@@ -401,7 +413,7 @@ export function hostStart() {
 function launch(cfg) {
   dealTeams(cfg.mode);
   if (S.vote && S.vote.kind === 'surrender') S.vote = null; // DR-C14: it was about the last match
-  S.liveCfg = cfg; S.dropped = {};
+  S.liveCfg = cfg; S.dropped = {}; S.aloneAt = 0;
   S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
   S.cb.deploy(cfg);         // startMatch → makeRemoteUnits + spawnRemote
   if (cfg.hostWatch) hostWatch();
@@ -429,7 +441,7 @@ function resendStart(r) {
   if (!S.live || !r.hello) return;
   if (r.spec) { if (!r.out) { sendSpecStart(r, S.liveCfg, true); sendRoster(true); } return; } // the roster too: a start clears it, and nobody was to be seen
   if (!r.unit) return;
-  r.link.send({ t: 'start', cfg: S.liveCfg, uid: r.unit.id, team: r.unit.team, sp: spawnOf(r.unit), seq: r.seq, hostName: S.name, late: true });
+  r.link.send({ t: 'start', cfg: S.liveCfg, uid: r.unit.id, team: r.unit.team, sp: spawnOf(r.unit), seq: r.seq, hostName: S.name, late: true, out: outNow(r.unit) });
   sendRoster(true);
 }
 // called by startMatch on the host: one unit per connected player (bots count is adjusted by match.js)
@@ -698,12 +710,16 @@ function clientStart(m) {
   if (m.spec) { G.spectating = { i: 0, fp: false }; P.alive = false; P.x = 0; P.y = -50; P.z = 0; G.state = 'playing'; hud.notice(input.touch ? 'Spectating · tap: next player' : 'Spectating · click: next player · right-click: previous · V: their eyes / chase cam'); return; }
   G.spectating = null;
   if (!S.ready && !m.cfg.warmup) setReady(true); // DR-C17: playing counts as ready for the rematch, also after a late join or a host change (a warm-up doesn't)
+  if (m.out) { // choice 21B: joined in the middle of a round: watch, the host's 'spawn' brings us in
+    Object.assign(P, { alive: false, x: 0, y: -50, z: 0 }); G.spectating = { i: 0, fp: false }; G.state = 'playing';
+    hud.notice('You join in at the next round. Until then you watch.'); return;
+  }
   spawnPlayer(m.sp.x, m.sp.y, m.sp.z, m.sp.yaw); hookSpawned();
   if (m.late) { G.state = 'playing'; hud.notice('Joined a match in progress'); } // no deploy countdown when joining late
 }
 const hookSpawned = () => { const H = G.match.hook; if (H && H.onSpawn) H.onSpawn(G.player); }; // DR-C8: the mode's own spawn rules, as on the host (an infected joiner lost the speed at every respawn)
 function clientSpawn(m) {
-  S.seq = m.seq;
+  S.seq = m.seq; G.spectating = null;
   spawnPlayer(m.x, m.y, m.z, m.yaw); hookSpawned();
   if (G.state === 'dead') { G.state = 'playing'; hud.hideDeath(); }
 }
@@ -786,6 +802,7 @@ function netAssists(list) {
 }
 function hostUpdate(dt) {
   const m = G.match;
+  if (S.aloneAt && G.now >= S.aloneAt && !m.ended && alone()) { aloneOver(); return; }
   for (const r of S.remotes) {
     const u = r.unit; if (!u) continue;
     if (u.alive) {

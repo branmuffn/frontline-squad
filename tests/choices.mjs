@@ -1,5 +1,5 @@
 // The gameplay choices Brian picked on 2026-12-22 (numbers as in that list), one player and bots. The multiplayer half is
-// choices-mp.mjs. usage: node tests/choices.mjs [15B]        (one choice only)
+// review-session.mjs 4. usage: node tests/choices.mjs [15B]        (one choice only)
 import { open } from './harness.mjs';
 const fail = [], only = process.argv[2];
 const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };

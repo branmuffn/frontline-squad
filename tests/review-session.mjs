@@ -2,6 +2,7 @@
 //   node tests/review-session.mjs 1   who takes over, joining and leaving, the end of a match, rematches
 //   node tests/review-session.mjs 2   what a reconnect or a late join brings back; votes
 //   node tests/review-session.mjs 3   what joiners see and hear, watchers, hidden pages
+//   node tests/review-session.mjs 4   the multiplayer half of Brian's choices of 2026-12-22 (tests/choices.mjs has the rest)
 //   Add ids to run only those (node tests/review-session.mjs 2 C8).
 // Pages connect with manual codes; no room broker is needed (__NET_OPTS.fakeRooms answers for it). A reconnect is played
 // by closing the joiner's link the way a dropped network does and joining again with a fresh manual code.
@@ -17,7 +18,7 @@ window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__
 performance.now=function(){return window.__t;};window.__gains=0;if(window.AudioContext)window.AudioContext=class extends window.AudioContext{createGain(){window.__gains++;return super.createGain();}};window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'},fakeRooms:{}};`;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
 const html = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
-const errors = [], fail = [], part = +process.argv[2] || 1, only = process.argv.slice(2).filter((a) => /^[CDF]\d/.test(a));
+const errors = [], fail = [], part = +process.argv[2] || 1, only = process.argv.slice(2).filter((a) => /^([CDF]\d|\d+[AB]$)/.test(a));
 const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(info))); if (!ok) fail.push(n); };
 const T0 = Date.now(), lap = (n) => { if (process.env.LAP) console.log('      ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s ' + n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (p, f, a) => p.evaluate(f, a);
@@ -57,7 +58,7 @@ async function drop(H, C) {
 const hidden = (p, on) => ev(p, (h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, on);
 const me = (p) => ev(p, () => { const F = window.__frontline, G = F.G, S = F.net.session; return { role: S.role, live: !!S.live, reconnecting: !!S.reconnecting, link: !!S.link, state: G.state, team: G.player && G.player.team, scr: [...document.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(','), status: document.getElementById('mpStatus').textContent, banner: document.getElementById('banner').textContent.trim() }; });
 const unit = (H, name) => ev(H, (n) => { const u = window.__frontline.G.units.find((q) => (q.isPlayer ? 'me' : q.name) === n); return u ? { alive: u.alive, team: u.team, kills: u.kills, deaths: u.deaths, gg: u.gg, assists: u.assists, style: u.soldier && u.soldier.style } : null; }, name);
-const T1 = {}, T2 = {}, T3 = {};
+const T1 = {}, T2 = {}, T3 = {}, T4 = {};
 const H = await mk('HOST'), A = await mk('ANNA'), B = await mk('BEN'), pages = [H, A, B]; lap('pages');
 
 // C1: ANNA's link drops, the match ends while she is away, and she gets back into the room: her old map must go away.
@@ -393,8 +394,78 @@ T3.D11 = async () => {
   await ev(H, () => window.__frontline.endMatch('time')); await sleep(60); await endScreen(A); const s = (await career(A))[3] - c0[3]; check('D11: a match you joined adds to Time played', s >= 6 && s < 10, s);
 };
 
+// ---- 4: choices of 2026-12-22 ----
+const size = (p) => ev(p, () => { const F = window.__frontline, n = [0, 0], h = [0, 0]; for (const u of F.G.units) { n[u.team] = (n[u.team] || 0) + 1; if (!u.brain) h[u.team] = (h[u.team] || 0) + 1; } return { n, h, all: F.G.units.length, bots: F.G.bots.length }; });
+const secs = async (ps, s) => { for (let i = 0; i < s * 20; i += 8) { for (const p of ps) await ev(p, () => window.__step(8, 50)); await sleep(6); } }; // game seconds
+const still = (H) => ev(H, () => { for (const b of window.__frontline.G.bots) b.brain.stunUntil = 1e9; window.__frontline.G.player.protectUntil = 1e9; });
+const wipe = (H, t) => ev(H, (t) => { const F = window.__frontline; for (const q of F.G.units.slice()) if (q.team === t && q.alive) { q.protectUntil = 0; F.damage(q, 999, null, { weapon: 'fall' }); } }, t);
+
+// 13B: a joiner who is infected has no grenades or claymore either, and the host refuses them
+T4['13B'] = async () => {
+  await room(H, { mode: 'infection' }, [[A, 'ANNA'], [B, 'BEN']]); await still(H);
+  const who = await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.remote && q.team === 0); u.protectUntil = 0; F.damage(u, 999, null, { weapon: 'fall' }); return u.name; }), J = who === 'ANNA' ? A : B;
+  await secs(pages, 4.4); const a = await ev(J, () => { const F = window.__frontline, P = F.G.player; return { team: P.team, alive: P.alive, n: P.grenades, eq: P.equipLeft }; });
+  await ev(J, () => { const F = window.__frontline, P = F.G.player; F.throwGrenade(P, P.x, P.y + 1.5, P.z, 0, 3, 5, 3, 'frag'); F.net.session.link.send({ t: 'clay', x: P.x, y: P.y, z: P.z, yaw: 0 }); }); await sleep(60);
+  const h = await ev(H, () => ({ g: window.__frontline.grenades.length, c: window.__frontline.claymores.length }));
+  check('13B: an infected joiner has none, and the host refuses theirs', a.team === 1 && a.alive && a.n === 0 && a.eq === 0 && h.g === 0 && h.c === 0, { a, h, who });
+};
+// 14B: a joiner's screen loses the chopper too
+T4['14B'] = async () => {
+  await room(H, { mode: 'snd', count: 2 }, [[A, 'ANNA']]); await still(H);
+  await ev(H, () => { const F = window.__frontline; F.streakState.ready.push('chopper', 'gunship'); for (let i = 0; i < 2; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF' })); } });
+  await run([H, A], 12);
+  const air = (p) => ev(p, () => { const s = window.__frontline.streakState; return [s.choppers.length, s.gunships.length]; }), was = [await air(H), await air(A)];
+  await wipe(H, 1); await secs([H, A], 5); const now = [await air(H), await air(A)];
+  check('14B: chopper and gunship leave on every screen', was[0][0] === 1 && was[1][0] === 1 && was[0][1] === 1 && now.flat().join() === '0,0,0,0', { was, now });
+};
+// 16A for a joiner: the seat next to the host (an enemy in Free for all) is refused, by their own game and by the host
+T4['16A'] = async () => {
+  await room(H, { mode: 'ffa', map: 'radar', vehicles: true }, [[A, 'ANNA']]);
+  const v = await ev(H, () => { const F = window.__frontline, i = F.vehicles.findIndex((q) => q.seats.length > 1); F.enterVehicle(F.G.player, F.vehicles[i], 0); return i; }); await run([H, A], 24);
+  const a = await ev(A, (i) => { const F = window.__frontline, P = F.G.player, v = F.vehicles[i]; Object.assign(P, { x: v.x + v.spec.hw + 1, y: v.y, z: v.z, vx: 0, vy: 0, vz: 0 }); window.__step(3); const prompt = document.getElementById('prompt').textContent; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); F.net.session.link.send({ t: 'ven', i: v.vid, s: 1, x: P.x, z: P.z }); return prompt; }, v);
+  await run([H, A], 24); const h = await ev(H, (i) => !!window.__frontline.vehicles[i].seats[1], v), r = await ev(A, () => !!window.__frontline.G.player.vehicle);
+  check('16A: refused for a joiner', /^Enemies are in this/.test(a) && !h && !r, { a, h, r });
+};
+// 18B: the only other player drops: 15 s to come back; Leave ends the match at once
+T4['18B'] = async () => {
+  const st = () => ev(H, () => { const G = window.__frontline.G; return { state: G.state, ended: G.match.ended, wait: !!G.match.waiting, now: G.now }; });
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await ev(H, () => { window.__frontline.G.units.find((u) => u.remote).kills = 4; });
+  await drop(H, A); const a = await st(); await secs([H], 12); const b = await st(); await join(H, A, 'ANNA'); await run([H, A], 24); await secs([H, A], 6); const c = await st(), k = await unit(H, 'ANNA');
+  check('18B: back within 15 s: the match goes on with their score', !a.ended && a.wait && !b.ended && !c.ended && !c.wait && k.kills === 4, { a, b, c, k });
+  await drop(H, A); const t0 = (await st()).now; await secs([H], 13.5); const d = await st(); await secs([H], 2.5); const e = await st();
+  check('18B: not back after 15 s: the match is over', !d.ended && e.ended, { t0, d, e });
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await ev(A, () => window.__frontline.net.leave()); await until(H, () => !window.__frontline.net.session.remotes.length); await run([H], 8); check('18B: Leave still ends it at once', (await st()).ended, await st());
+  // one against one in Search & Destroy: the empty side doesn't lose the round while we wait
+  await room(H, { mode: 'snd', count: 0 }, [[A, 'ANNA']]); await drop(H, A); await secs([H], 10); const s = await ev(H, () => { const m = window.__frontline.G.match; return { ts: m.teamScores.join(), r: m.hook.roundNo(), ended: m.ended }; });
+  await join(H, A, 'ANNA'); await run([H, A], 24); const u = await unit(H, 'ANNA'); check('18B: Search & Destroy holds the round, and they are back in it', s.ts === '0,0' && s.r === 1 && !s.ended && u.alive && (await me(A)).state === 'playing', { s, u });
+};
+// 20B: late joiners in team modes were added on top of the bots
+T4['20B'] = async () => {
+  await room(H, { mode: 'tdm', count: 3 }, [[A, 'ANNA']]); await still(H); const a = await size(H); await join(H, B, 'BEN'); await run(pages, 24); const b = await size(H), c = await size(A);
+  check('20B: Team Deathmatch stays 3 v 3', a.n.join() === '3,3' && b.n.join() === '3,3' && b.h[0] + b.h[1] === 3 && b.bots === 3 && c.n.join() === '3,3', { a, b, c });
+  await drop(H, B); await join(H, B, 'BEN'); await run(pages, 24); const d = await size(H); check('20B: coming back takes no second bot', d.n.join() === '3,3' && d.bots === 3, d);
+  await room(H, { mode: 'ctf', count: 1 }, [[A, 'ANNA']]); const e = await size(H); await join(H, B, 'BEN'); await run(pages, 12); const f = await size(H); check('20B: no bots left to go: people are never removed', e.bots === 0 && f.all === 3, { e, f });
+  await room(H, { mode: 'ffa', count: 18 }, [[A, 'ANNA']]); const g = await size(H); await join(H, B, 'BEN'); await run(pages, 12); const h = await size(H); check('20B: never more than 20 in a match', g.all === 20 && h.all === 20 && h.bots === 17, { g, h });
+};
+// 21B: somebody who joins Search & Destroy in the middle of a round watches, and plays from the next
+T4['21B'] = async () => {
+  await room(H, { mode: 'snd', count: 3 }, [[A, 'ANNA']]); await still(H); const n0 = await size(H); await join(H, B, 'BEN'); await run(pages, 24);
+  const see = () => ev(B, () => { const G = window.__frontline.G; return { alive: G.player.alive, watch: !!G.spectating, state: G.state, tag: document.getElementById('specTag').textContent }; });
+  const u = await unit(H, 'BEN'), b = await see(), n1 = await size(H), r0 = await ev(H, () => window.__frontline.G.match.hook.roundNo());
+  check('21B: watches first; nobody who is alive vanishes', !u.alive && !b.alive && b.watch && b.state === 'playing' && /^Spectating/.test(b.tag) && n1.bots === n0.bots, { u, b, n0, n1 });
+  await wipe(H, 1); await secs(pages, 5); const u2 = await unit(H, 'BEN'), b2 = await see(), n2 = await size(H), r1 = await ev(H, () => window.__frontline.G.match.hook.roundNo());
+  check('21B: plays from the next round, and a bot has made way', r1 === r0 + 1 && u2.alive && b2.alive && !b2.watch && n2.n.join() === '3,3' && n2.bots === n0.bots - 1, { r0, r1, u2, b2, n2 });
+};
+// 23A in a match: Esc in Settings goes back to the pause menu, and in the room it leaves nothing
+T4['23A'] = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']], false); await ev(A, () => { window.__frontline.G.state = 'menu'; document.querySelector('#mp .panel').dataset.state = 'client'; /* as the Join button does */ }); const esc = () => ev(A, () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); return [...document.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(); });
+  const lob = await esc(), link = (await me(A)).link; await ev(A, () => document.getElementById('mpLoadout').click()); const lo = await esc();
+  await ready(A); await start(H, [H, A]); const p = await esc(); await ev(A, () => document.getElementById('pauseSettings').click()); const s = await esc(), live = (await me(A)).live;
+  check('23A: in a room Esc never leaves it; from the match\'s Settings it goes back to the pause menu', lob === 'mp' && link && lo === 'mp' && p === 'pause' && s === 'pause' && live, { lob, link, lo, p, s, live });
+};
+
 //--- end of checks
-const list = [T1, T2, T3][part - 1];
+const list = [T1, T2, T3, T4][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
 check('no page errors', !errors.length, errors.slice(0, 4));
 console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-session ' + part);

@@ -117,7 +117,8 @@ const infection = {
   },
   // DR-C8: a side can also empty because people leave. No survivors: over. Nobody infected: someone new is.
   update(dt) {
-    const m = G.match; let n = 0; for (const u of G.units) if (u.team === 1) n++;
+    const m = G.match; if (m.waiting) return; // the only other player dropped and may be back (choice 18B)
+    let n = 0; for (const u of G.units) if (u.team === 1) n++;
     m.oneSide = n && n < G.units.length ? 0 : (m.oneSide || 0) + dt;
     if (m.oneSide < INFECTION.grace) return;
     if (n) return 'end';

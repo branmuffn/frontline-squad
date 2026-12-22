@@ -184,6 +184,7 @@ export const snd = {
     if (isClient()) return;
     if (sd.say) roundBanner();
     if (sd.state === 'over') { if (G.now > sd.next) { if (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit) return 'end'; newRound(false); } return; }
+    if (m.waiting && [0, 1].some((t) => !G.units.some((u) => u.team === t))) { sd.until += dt; if (bomb && bomb.at) bomb.at += dt; return; } // choice 18B: the only opponent dropped and may be back
     const att = sd.att, def = 1 - att, A = alive(att), D = alive(def);
     if (bomb && bomb.at) { // planted: defenders defuse
       if (G.now >= bomb.at) { const b = bomb; explode(b.x, b.y + 0.3, b.z, b.planter, 'frag', 2.2); for (const u of G.units) if (u.alive && Math.hypot(u.x - b.x, u.z - b.z) < 9) damage(u, 300, b.planter && b.planter.alive ? b.planter : null, { weapon: 'bomb', explosive: true }); clearBomb(); return endRound(att, 'The bomb went off'); }

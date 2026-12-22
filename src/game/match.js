@@ -2,7 +2,7 @@ import { initNavWorker } from '../world/navworker.js';
 import { objectivePoints } from './objectives.js';
 import { dropWeapon, drops } from '../entities/worldprops.js';
 import { G } from '../core/state.js';
-import { POWER, WEAPONS, loadoutGuns, SLOT_MODES, ALL_GUNS } from '../core/config.js';
+import { MAX_UNITS, POWER, WEAPONS, loadoutGuns, SLOT_MODES, ALL_GUNS } from '../core/config.js';
 import { rankFor } from './progression.js';
 import { LIMITS, MODES, BOT_NAMES, UNIFORMS, ACCENTS, TEAMS, DIFFICULTY, botSkill, skillBand, skillFor, botRulesDefault } from '../core/config.js';
 import { rand, pick, shuffle, chance } from '../core/util.js';
@@ -26,7 +26,7 @@ import * as hud from '../ui/hud.js';
 import { showEnd } from '../ui/menus.js';
 import { onDeathCam, resetKillcam, startFinale } from './killcam.js';
 import { resetGear, claymores, removeClaymore } from '../entities/gear.js';
-import { resetVehicles } from '../entities/vehicles.js';
+import { resetVehicles, exitVehicle } from '../entities/vehicles.js';
 function resetVehiclesHard() { const keep = G.profile.lobby.vehicles; G.profile.lobby.vehicles = false; resetVehicles(); G.profile.lobby.vehicles = keep; }
 import { HOOKS } from './modes.js';
 
@@ -70,7 +70,7 @@ export function startMatch(cfg) {
   G.units = [P]; G.bots = [];
   const names = botNames(40); // more than any room holds (20 units), so names[i] is always a name
   if (mpc) { /* the host runs every bot */ } else if (!m.teams && !waves) {
-    const nb = Math.min(cfg.count, Math.max(0, 20 - 1 - rt.length)); // big rooms: bots make way for people (20 units max)
+    const nb = Math.min(cfg.count, Math.max(0, MAX_UNITS - 1 - rt.length)); // big rooms: bots make way for people
     for (let i = 0; i < nb; i++) addBot({ name: names[i], team: i + 1, weapon: pickWeapon(), uniform: UNIFORMS[i % UNIFORMS.length], accent: ACCENTS[i % ACCENTS.length] });
   } else if (m.teams) {
     const squads = cfg.mode === 'tdm' || mode.teamSize;
@@ -89,7 +89,7 @@ export function startMatch(cfg) {
   // enemy spawn). Removing them tells joiners; their own smoke, grenades and shells they clear themselves (snd.netApply).
   m.clearRound = (own) => { if (!own) while (claymores.length) removeClaymore(claymores[0], false); clearPlaced(own); clearGrenades(); };
   m.resetRound = () => {
-    m.clearRound();
+    m.clearRound(); if (G.mp && G.mp.live && G.mp.host) makeWay(); // before everyone gets a spawn
     for (const u of G.units) {
       const streak = u.alive ? u.streak : 0; // a new round isn't a new life: whoever survived keeps their kill count (DR-A11)
       if (u.isPlayer) { if (G.state === 'dead') u.respawnAt = G.now; else { const s = pickSpawn(u); spawnPlayer(s.x, s.y, s.z, s.yaw); hookSpawn(u); } }
@@ -150,6 +150,22 @@ function hookSpawn(u) { const h = G.match && G.match.hook; if (h && h.onSpawn) h
 // helpers modes use to add and remove wave enemies
 G.spawnBot = (o) => { const b = addBot(o); const sp = pickSpawn(b); resetBotForSpawn(b, sp.x, sp.y, sp.z, sp.yaw); b.protectUntil = 0; return b; };
 G.removeBot = (b) => { disposeBot(b); G.bots.splice(G.bots.indexOf(b), 1); G.units.splice(G.units.indexOf(b), 1); };
+
+// Choice 20B: somebody joined a running match (host only): a bot makes way, so the sides keep the size picked in the
+// lobby (they used to be added on top), and no mode goes past MAX_UNITS. One that is down goes first, then the one with
+// the fewest kills. deadOnly: one life a round (Search & Destroy): nobody who is alive vanishes, the rest go before the
+// next round. Wave enemies and the range's dummies never go.
+export function makeWay(deadOnly) {
+  const m = G.match; if (!m || m.mode === 'survival' || m.mode === 'range' || (m.hook && m.hook.waves)) return;
+  const size = (t) => G.units.reduce((n, u) => n + (u.team === t ? 1 : 0), 0), sides = m.mode === 'tdm' || !!m.def.teamSize;
+  const go = (fits) => {
+    const b = G.bots.filter((u) => fits(u) && !(deadOnly && u.alive)).sort((p, q) => p.alive - q.alive || !!p.vehicle - !!q.vehicle || p.kills - q.kills)[0]; if (!b) return false;
+    b.alive = false; exitVehicle(b); if (m.hook && m.hook.onRedeploy) m.hook.onRedeploy(b); // a flag they carry stays there
+    G.removeBot(b); return true;
+  };
+  if (sides) for (const t of [0, 1]) while (size(t) > m.count && go((u) => u.team === t));
+  while (G.units.length > MAX_UNITS && go((u) => sides || m.mode !== 'infection' || size(u.team) > 1));
+}
 
 export function cleanupMatch() {
   if (G.mp) G.mp.cleanup();
