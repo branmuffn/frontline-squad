@@ -4,14 +4,15 @@ import { mergeStatic } from '../engine/merge.js';
 // Bullets that hit its lower body damage it; occupants sit higher up and stay hittable. Explosions damage it.
 // At 0 health it blows up with everyone inside and respawns at its home spot after a while.
 import * as THREE from 'three';
-import { shared } from '../engine/dispose.js';
+import { shared, disposeObject } from '../engine/dispose.js';
 import { G } from '../core/state.js';
-import { WEAPONS } from '../core/config.js';
+import { PHYS, VEHICLE_CREDIT, WEAPONS } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
 import { input, down } from '../core/input.js';
 import { blocked, supportHeight, rayWorld, losClear } from '../world/physics.js';
 import { Builder, rbox, cyl, sphere, makeSoldier, poseSoldier, setSoldierGun } from './soldier.js';
 import { damage, kill, isEnemy } from './units.js';
+import { smokeBlocks } from './gear.js';
 import { newShot, traceSegment } from './ballistics.js';
 import { tracer, explosion } from '../engine/fx.js';
 import { play, audioCtx, masterNode } from '../engine/audio.js';
@@ -111,7 +112,7 @@ export function vehiclesEnabled() {
 }
 
 export function resetVehicles() {
-  for (const v of vehicles) { G.scene.remove(v.m.root); stopEngine(v); }
+  for (const v of vehicles) { disposeObject(v.m.root); stopEngine(v); } // DR-F7
   vehicles.length = 0; hidePlayerBody(); hud.vehicleHud(null); crewAt = 0; // G.now restarts at 0 each match; DR-A7: the panel must not stay up in a match without vehicles
   if (G.world) G.world.dynamic = (G.world.dynamic || []).filter((d) => !d.vehicle);
   if (!vehiclesEnabled()) return;
@@ -145,18 +146,25 @@ export function nearestVehicle(u, range = 3.4) {
 export function enterVehicle(u, v, seat) {
   if (seat === undefined) seat = v.seats.findIndex((s) => !s);
   if (!seatOk(v, seat) || v.seats[seat]) return false;
-  v.seats[seat] = u; u.vehicle = v; u.seat = seat; u.vx = u.vz = u.vy = 0; u.prone = false;
-  if (u.isPlayer) { u.adsT = 0; play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7 }); }
+  v.seats[seat] = u; u.vehicle = v; u.seat = seat; u.vx = u.vz = u.vy = 0; u.prone = u.crouch = false; u.h = PHYS.standH; // DR-B25: a seated body is a full-size target
+  if (u.isPlayer) { u.adsT = 0; u.cookStart = -1; /* DR-B24: keep the grenade, stop cooking it */ play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.7 }); }
   placeOccupant(v, u);
   return true;
 }
 export function exitVehicle(u) {
   const v = u.vehicle; if (!v) return false;
   v.seats[u.seat] = null; u.vehicle = null; u.seat = -1;
+  // DR-B20: the way there from the seat must be clear too (a wall next to the door), not only the spot itself
+  const way = (x, y, z) => { const n = Math.ceil(Math.hypot(x - u.x, z - u.z) / 0.25); let ok = true; G.ignoreDyn = v.dyn; for (let i = 1; i < n && ok; i++) ok = !blocked(u.x + (x - u.x) * i / n, u.z + (z - u.z) * i / n, 0.15, Math.max(y, v.y), u.h); G.ignoreDyn = null; return ok; };
+  let spot = null;
   for (const [lx, lz] of [[-2.0, -0.2], [2.0, -0.2], [0, 3.2], [-2.0, 1.2], [2.0, 1.2], [0, -3.3]]) {
     const [x, z] = world(v, lx, lz), y = Math.max(supportHeight(x, z, 0.3, v.y + 1.2), v.spec.fly ? v.y : -1e9);
-    if (!blocked(x, z, u.r, y, u.h)) { u.x = x; u.z = z; u.y = y; break; }
+    if (blocked(x, z, u.r, y, u.h)) continue;
+    if (way(x, y, z)) { spot = [x, y, z]; break; }
+    spot = spot || [x, y, z];
   }
+  if (spot) [u.x, u.y, u.z] = spot;
+  u.airPeak = u.y; u.fallH = 0; // DR-B5: the fall starts here, not where you got in
   u.crouchT = 0; u.vy = 0; u.grounded = supportHeight(u.x, u.z, 0.3, u.y + 0.1) >= u.y - 0.05;
   if (u.isPlayer) { u.yaw = Math.atan2(Math.sin(u.yaw), Math.cos(u.yaw)); play('doorOpen', { x: v.x, y: v.y + 1, z: v.z }, { gain: 0.6 }); }
   return true;
@@ -187,10 +195,10 @@ export function damageVehicle(v, amount, attacker, kind = 'bullet') {
   // own team's fire doesn't hurt a crewed jeep (same rule as units)
   const crew = v.seats.find((s) => s);
   if (attacker && crew && attacker !== crew && !isEnemy(attacker, crew)) return;
-  v.hp -= amount; v.lastHitBy = attacker || v.lastHitBy;
+  v.hp -= amount; if (attacker) { v.lastHitBy = attacker; v.lastHitT = G.now; }
   if (attacker && attacker.isPlayer && kind === 'bullet') hud.hitMarker('hit');
   if (v.seats.includes(G.player)) G.shake = Math.min(0.05, (G.shake || 0) + amount * 0.0004);
-  if (v.hp <= 0) destroyVehicle(v, attacker || v.lastHitBy);
+  if (v.hp <= 0) destroyVehicle(v, v.lastHitBy && G.now - v.lastHitT < VEHICLE_CREDIT ? v.lastHitBy : null); // DR-B6
 }
 // called by grenades.explode
 export function explodeNearVehicles(x, y, z, R, maxD, owner) {
@@ -206,13 +214,12 @@ export function wreckVehicle(v) {
   explosion(v.x, v.y + 1, v.z, 1.6);
   play('explosion', { x: v.x, y: v.y + 1, z: v.z }, { important: true, range: 180, ref: 14 });
   stopEngine(v);
-  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material = wreckMat(); }); v.m.gun.visible = false;
-  v.m.wheels.forEach((w) => { w.w.material = wreckMat(); });
+  charMesh(v);
   for (const u of v.seats) if (u && u.vehicle === v) { u.vehicle = null; u.seat = -1; }
   v.seats = [null, null];
 }
 export function respawnVehicleNow(v) { // joiner: the host respawned it
-  G.scene.remove(v.m.root); stopEngine(v);
+  disposeObject(v.m.root); stopEngine(v);
   const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1);
   const j = G.world.dynamic.indexOf(v.dyn); if (j >= 0) G.world.dynamic.splice(j, 1);
   return spawnVehicle(v.home);
@@ -221,19 +228,24 @@ function destroyVehicle(v, attacker) {
   v.alive = false; v.deadAt = G.now; v.speed = 0;
   explosion(v.x, v.y + 1, v.z, 1.6);
   play('explosion', { x: v.x, y: v.y + 1, z: v.z }, { important: true, range: 180, ref: 14 });
-  for (const u of v.seats) if (u) { exitVehicle(u); if (u.alive) kill(u, attacker && attacker !== u ? attacker : null, { weapon: 'vehicle', explosive: true }); }
+  for (const u of v.seats) if (u) { // DR-B13: god mode holds here too
+    exitVehicle(u); if (u.alive && !(u.isPlayer && G.match.rules && G.match.rules.god)) kill(u, attacker && isEnemy(attacker, u) ? attacker : null, { weapon: 'vehicle', explosive: true }); }
   for (const u of G.units) { // blast around the wreck
     if (!u.alive) continue;
     const d = Math.hypot(u.x - v.x, u.y + 1 - (v.y + 1), u.z - v.z);
     if (d < 6) damage(u, 120 * (1 - d / 6) + 10, attacker, { weapon: 'vehicle', explosive: true, sx: v.x, sz: v.z });
   }
   stopEngine(v);
-  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material = wreckMat(); }); v.m.gun.visible = false;
-  v.m.wheels.forEach((w) => { w.w.material = wreckMat(); });
+  charMesh(v);
   if (G.player && G.player.vehicle === v) exitVehicle(G.player);
 }
 let wreckM = null;
-const wreckMat = () => wreckM || (wreckM = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2a2624, roughness: 0.95 }));
+const wreckMat = () => wreckM || (wreckM = shared(new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2a2624, roughness: 0.95 })));
+function charMesh(v) { // the burnt look; the paint it replaces is freed unless other vehicles share it (DR-F7)
+  const char = (o) => { if (!(o.material.userData && o.material.userData.shared)) o.material.dispose(); o.material = wreckMat(); };
+  v.m.body.traverse((o) => { if (o.isMesh && !o.material.transparent) char(o); }); v.m.gun.visible = false;
+  v.m.wheels.forEach((w) => char(w.w));
+}
 
 // ---------- driving ----------
 function drive(v, dt, thr, steerIn, handbrake) {
@@ -417,22 +429,23 @@ function runOver(v, driver) {
   if (Math.abs(v.speed) < 2) return;
   for (const u of G.units) {
     if (!u.alive || u.vehicle === v) continue;
-    if (u.y > v.y + JEEP.y1 || u.y + u.h < v.y) continue;
+    if (u.y > v.y + v.spec.y1 || u.y + u.h < v.y) continue;
     const [lx, lz] = local(v, u.x, u.z);
-    if (Math.abs(lx) > JEEP.hw + u.r || Math.abs(lz) > JEEP.hd + u.r) continue;
+    if (Math.abs(lx) > v.spec.hw + u.r || Math.abs(lz) > v.spec.hd + u.r) continue; // DR-B19: its own size, not the jeep's
     const sp = Math.abs(v.speed);
     if (sp > 5.5 && (!driver || isEnemy(driver, u) || !driver.team && driver !== u)) { damage(u, 40 + sp * 9, driver, { weapon: 'roadkill', sx: v.x, sz: v.z }); v.speed *= 0.85; }
     // shove them aside
-    const side = lx >= 0 ? 1 : -1, [px, pz] = world(v, side * (JEEP.hw + u.r + 0.05), lz);
+    const side = lx >= 0 ? 1 : -1, [px, pz] = world(v, side * (v.spec.hw + u.r + 0.05), lz);
     if (!blocked(px, pz, u.r, u.y, u.h)) { u.x = px; u.z = pz; }
   }
 }
 
 // ---------- mounted gun ----------
-function fireMG(v, u, dirx, diry, dirz, ox, oy, oz, spread = 0.02) {
-  if (v.overheated || G.now < v.fireAt) return;
-  const w = WEAPONS.m2;
-  v.fireAt = G.now + w.rate; v.heat = Math.min(1, v.heat + 0.032); G.mgShots = (G.mgShots || 0) + (u.isPlayer ? 0 : 1);
+const MG_GAP = Math.ceil(WEAPONS.m2.rate / PHYS.tick - 1e-6) * PHYS.tick; // DR-B18: the time between shots at 60 fps
+function fireMG(v, u, dirx, diry, dirz, ox, oy, oz, dt, spread = 0.02) {
+  if (v.overheated || G.now < v.fireAt - 0.002) return;
+  const w = WEAPONS.m2; u.protectUntil = 0; // DR-B3
+  v.fireAt = (G.now - v.fireAt < dt * 0.9 ? v.fireAt : G.now) + MG_GAP; v.heat = Math.min(1, v.heat + 0.032); G.mgShots = (G.mgShots || 0) + (u.isPlayer ? 0 : 1);
   if (v.heat >= 1) { v.overheated = true; play('dry', null, { gain: 0.8 }); }
   const d = { x: 0, y: 0, z: 0 }; coneDir(dirx, diry, dirz, u.isPlayer ? 0.008 : spread, d);
   const s = newShot(u, 'm2', ox, oy, oz, 1, 0); G.ignoreDyn = v.dyn; traceSegment(s, d.x, d.y, d.z, w.range); G.ignoreDyn = null;
@@ -479,7 +492,7 @@ export function playerVehicle(P, dt) {
       const fwd = new THREE.Vector3(0, 0, -1).applyEuler(cam.rotation), hit = (G.ignoreDyn = v.dyn, rayWorld(cam.position.x, cam.position.y, cam.position.z, fwd.x, fwd.y, fwd.z, 220)); G.ignoreDyn = null;
       const T = hit ? [hit.x, hit.y, hit.z] : [cam.position.x + fwd.x * 220, cam.position.y + fwd.y * 220, cam.position.z + fwd.z * 220];
       const [nx, nz] = world(v, 0, -2.5), ny = v.y + 0.75, dx = T[0] - nx, dy = T[1] - ny, dz = T[2] - nz, dl = Math.hypot(dx, dy, dz) || 1;
-      if ((dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw)) / dl > 0.5) fireMG(v, P, dx / dl, dy / dl, dz / dl, nx, ny, nz); // nose gun only covers the front
+      if ((dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw)) / dl > 0.5) fireMG(v, P, dx / dl, dy / dl, dz / dl, nx, ny, nz, dt); // nose gun only covers the front
     }
   } else if (P.seat === 0) { // chase camera, mouse orbits; pulled in by walls
     P.pitch = clamp(P.pitch, -0.6, 0.5);
@@ -494,7 +507,7 @@ export function playerVehicle(P, dt) {
     P.pitch = v.gunPitch; P.yaw = v.yaw + v.gunYaw; // the view stops where the gun's arc stops
     const back = v.spec.fly ? 0.2 : 0.5; cam.position.set(a.ox - a.dx * back, a.oy + (v.spec.fly ? 0.44 : 0.5), a.oz - a.dz * back);
     cam.rotation.set(P.pitch - 0.05, P.yaw, 0);
-    if (!frozen && input.fire) fireMG(v, P, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9);
+    if (!frozen && input.fire) fireMG(v, P, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, dt);
   }
   cam.fov = damp(cam.fov, G.profile.settings.fov + (P.seat === 0 ? Math.min(8, Math.abs(v.speed) * 0.35) : 0), 6, dt); cam.updateProjectionMatrix();
   hud.vehicleHud(v, P.seat, Math.abs(v.speed) * 3.6, v.heat, v.overheated, heli ? Math.max(0, v.y - supportHeight(v.x, v.z, 0.5, v.y + 0.1)) : -1);
@@ -546,11 +559,13 @@ export function updateVehicles(dt) {
 }
 
 function respawnVehicle(v) {
-  G.scene.remove(v.m.root);
+  // only respawn if the home spot is clear of units, and of other working vehicles (DR-B21: two in one spot can't move)
+  const H = v.home, taken = G.units.some((u) => u.alive && Math.hypot(u.x - H.x, u.z - H.z) < 3)
+    || vehicles.some((o) => o !== v && o.alive && Math.hypot(o.x - H.x, o.z - H.z) < o.spec.hd + v.spec.hd && Math.abs(o.y - (H.y || 0)) < 3);
+  if (taken) { v.deadAt = G.now - v.spec.respawn + 2; return; }
+  disposeObject(v.m.root); // DR-F7
   const i = vehicles.indexOf(v); vehicles.splice(i, 1);
   const j = G.world.dynamic.indexOf(v.dyn); if (j >= 0) G.world.dynamic.splice(j, 1);
-  // only respawn if the home spot is clear of units
-  for (const u of G.units) if (u.alive && Math.hypot(u.x - v.home.x, u.z - v.home.z) < 3) { vehicles.splice(i, 0, v); G.world.dynamic.push(v.dyn); G.scene.add(v.m.root); v.deadAt = G.now - v.spec.respawn + 2; return; }
   spawnVehicle(v.home);
 }
 
@@ -582,14 +597,18 @@ function engineSound(v) {
     o.connect(f); o2.connect(f); f.connect(g); g.connect(masterNode()); o.start(); o2.start();
     v.engine = { o, o2, f, g };
   }
-  if (v.spec.fly && !v.engine.lfo) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 11; lg.gain.value = 0.06; lfo.connect(lg); lg.connect(v.engine.g.gain); lfo.start(); v.engine.lfo = lfo; v.engine.o.type = 'triangle'; }
+  if (v.spec.fly && !v.engine.lfo) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 11; lg.gain.value = 0.06; lfo.connect(lg); lg.connect(v.engine.g.gain); lfo.start(); v.engine.lfo = lfo; v.engine.lg = lg; v.engine.o.type = 'triangle'; }
   const L = G.camera.position, d = Math.hypot(L.x - v.x, L.y - v.y, L.z - v.z), sp = v.spec.fly ? Math.min(1, (v.rotorSpeed || 0) / 30) : Math.abs(v.speed) / JEEP.maxF;
-  if (v.engine.lfo) { v.engine.lfo.frequency.setTargetAtTime(4 + sp * 8, ctx.currentTime, 0.2); }
+  if (v.engine.lfo) {
+    v.engine.lfo.frequency.setTargetAtTime(4 + sp * 8, ctx.currentTime, 0.2);
+    v.engine.lg.gain.setTargetAtTime(0.06 * Math.min(1, (1 + 144 * 0.012) / (1 + d * d * 0.012)), ctx.currentTime, 0.08); // DR-F5: the throb fades like the engine does; full out to 12 m (the pilot's own camera)
+  }
   const t = ctx.currentTime;
   v.engine.o.frequency.setTargetAtTime(42 + sp * 70, t, 0.08); v.engine.o2.frequency.setTargetAtTime(21 + sp * 35, t, 0.08);
   v.engine.f.frequency.setTargetAtTime(300 + sp * 700, t, 0.1);
   v.engine.g.gain.setTargetAtTime(0.11 * (0.55 + sp * 0.6) / (1 + d * d * 0.012), t, 0.08);
 }
+export function quietEngines() { for (const v of vehicles) stopEngine(v); } // DR-B16: pause, replay, end screen (main loop)
 function stopEngine(v) { if (!v.engine) return; try { v.engine.o.stop(); v.engine.o2.stop(); if (v.engine.lfo) v.engine.lfo.stop(); v.engine.g.disconnect(); } catch (e) { /* already stopped */ } v.engine = null; }
 
 // ---------- geometry queries used by physics ----------
@@ -654,7 +673,7 @@ function findTarget(u, v, ox, oy, oz, range) {
   for (const t of G.units) {
     if (!t.alive || t === u || !isEnemy(u, t) || t.vehicle === v) continue;
     const d = Math.hypot(t.x - ox, t.y + 1 - oy, t.z - oz);
-    if (d < bd && losClear(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z)) { bd = d; best = t; }
+    if (d < bd && losClear(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z) && !smokeBlocks(ox, oy, oz, t.x, t.y + (t.h || 1.6) * 0.6, t.z)) { bd = d; best = t; }
   }
   G.ignoreDyn = null;
   return best;
@@ -677,7 +696,7 @@ export function botVehicle(u, dt) {
 }
 // may this bot's vehicle gun fire now? (after reacting, and only inside a burst)
 function vTrigger(u) {
-  if (G.now < (u.vReadyAt || 0)) return false;
+  if (G.now < (u.vReadyAt || 0) || (G.match.rules && G.match.rules.passive)) return false; // DR-B12: passive bots hold fire here too
   const A = G.match.ai, B = A.vBurst || [1, 1.6], P = A.vGap || [0.8, 1.4];
   if (!u.vBurstEnd || G.now > u.vBurstEnd + (u.vGapLen || 0)) { u.vBurstEnd = G.now + B[0] + Math.random() * (B[1] - B[0]); u.vGapLen = P[0] + Math.random() * (P[1] - P[0]); }
   return G.now <= u.vBurstEnd;
@@ -690,18 +709,19 @@ function botGunner(u, v, dt, t) {
   const cur = v.yaw + v.gunYaw, dy = wrapA(wantYaw - cur), turn = 1.8 * dt;
   const a = aimGun(v, cur + clamp(dy, -turn, turn), v.gunPitch + clamp(wantPitch - v.gunPitch, -turn, turn));
   const moving = Math.abs(v.speed || 0) > 2 ? 1.5 : 1; // shooting from a moving vehicle is harder
-  if (Math.abs(dy) < 0.09 && Math.abs(wantPitch - v.gunPitch) < 0.09 && vTrigger(u)) fireMG(v, u, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, (G.match.ai.mg || 0.03) * moving);
+  if (Math.abs(dy) < 0.09 && Math.abs(wantPitch - v.gunPitch) < 0.09 && vTrigger(u)) fireMG(v, u, a.dx, a.dy, a.dz, a.ox + a.dx * 0.9, a.oy + 0.04, a.oz + a.dz * 0.9, dt, (G.match.ai.mg || 0.03) * moving);
 }
 function botDriver(u, v, dt, t) {
   const r = u.vRoute; if (!r) { drive(v, dt, 0, 0, true); return; }
-  // stuck: back up with the wheel turned the other way
-  if (Math.abs(v.speed) < 0.8) u.vStuck = (u.vStuck || 0) + dt; else u.vStuck = 0;
-  if (u.vStuck > 1.4) { u.vReverseUntil = G.now + 1.2; u.vStuck = 0; }
+  const gunnerBusy = t && v.seats[1] && Math.hypot(t.x - v.x, t.z - v.z) < 45;
+  // stuck: back up with the wheel turned the other way. DR-B4: judged by the ground covered (v.speed stays at 2 to 3 m/s
+  // while pushing along a wall), then on to the next waypoint instead of back to the same rock
+  if (!(Math.hypot(v.x - u.vAx, v.z - u.vAz) < 1.1)) { u.vAx = v.x; u.vAz = v.z; u.vAt = G.now; }
+  else if (G.now - u.vAt > 1.4) { u.vAt = u.vReverseUntil = G.now + 1.2; if (!gunnerBusy) u.vWp++; }
   const wp = r.pts[u.vWp % r.pts.length], dx = wp[0] - v.x, dz = wp[1] - v.z;
   if (Math.hypot(dx, dz) < 5) u.vWp++;
   const diff = wrapA(Math.atan2(-dx, -dz) - v.yaw), steer = clamp(diff * 2.2, -1, 1);
   if (G.now < (u.vReverseUntil || 0)) { drive(v, dt, -1, -steer, false); return; }
-  const gunnerBusy = t && v.seats[1] && Math.hypot(t.x - v.x, t.z - v.z) < 45;
   const thr = gunnerBusy ? (Math.abs(v.speed) > 3 ? -1 : 0) : Math.abs(diff) > 1.1 && v.speed > 7 ? -1 : 1;
   drive(v, dt, thr, steer, false);
   runOver(v, u);
@@ -714,7 +734,7 @@ function botPilot(u, v, dt, t) {
     const d = Math.hypot(t.x - v.x, t.z - v.z); fwd = d > 60 ? 0.6 : d < 25 ? -0.4 : 0;
     if (Math.abs(wrapA(wantYaw - v.yaw)) < 0.12 && v.y > g + 4 && vTrigger(u)) {
       const [nx, nz] = world(v, 0, -2.5), ny = v.y + 0.75, tx = t.x - nx, ty = t.y + 1 - ny, tz = t.z - nz, l = Math.hypot(tx, ty, tz) || 1;
-      fireMG(v, u, tx / l, ty / l, tz / l, nx, ny, nz, (G.match.ai.mg || 0.03) * 1.3);
+      fireMG(v, u, tx / l, ty / l, tz / l, nx, ny, nz, dt, (G.match.ai.mg || 0.03) * 1.3);
     }
   } else if (r) {
     const wp = r.pts[u.vWp % r.pts.length], dx = wp[0] - v.x, dz = wp[1] - v.z;

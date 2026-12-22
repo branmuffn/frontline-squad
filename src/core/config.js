@@ -28,6 +28,7 @@ export const PHYS = {
   gravity: 17,
   step: 0.45,          // max height a unit can step up without jumping
   jump: 6.25,          // initial jump velocity (apex ~1.15 m)
+  tick: 1 / 60,        // the frame time that jumps and mounted guns are tuned at; other frame rates match it (DR-B18)
   standH: 1.8,
   crouchH: 1.2,
   proneH: 0.65,
@@ -314,6 +315,7 @@ export const EXPLOSIONS = { sticky: { R: 6, D: 140, big: 0.9 }, frag: { R: 7, D:
 // one run-over counts for. helloSecs: how long a new connection may take to say who it is.
 // clays: claymores a life (you carry one; one more in case the last life's arrives just after a new round starts).
 export const NET_LIMITS = { hitBurst: 5, hitAvg: 1.5, roadkill: 0.1, helloSecs: 20, clays: 2 };
+export const VEHICLE_CREDIT = 8; // s: a hit on a vehicle still earns the kills when it blows up (same as an assist, DR-B6)
 export const GRENADE = { fuse: 3.0, throwSpeed: 17, radius: 7, damage: 135, perLife: 2 };
 
 // Brian (2026-11-21): bots felt too accurate and instant. playerBias lowered (in free-for-all every bot used to prefer
@@ -527,7 +529,7 @@ export const VESTS = {
 };
 export const BELTS = {
   none: { name: 'Plain belt', desc: 'Nothing extra.', price: 0 },
-  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0 },
+  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0, ammo: 1.5 },
   grenadier: { name: 'Grenadier', desc: 'One extra grenade per life.', price: 0 },
   quickdraw: { name: 'Quickdraw', desc: 'Weapon swaps 35% faster.', price: 0 },
 };

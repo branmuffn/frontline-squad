@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { withAttachments, PHYS, WEAPONS, GRENADE, STAMINA, loadoutGuns, magZoom } from '../core/config.js';
+import { withAttachments, BELTS, PHYS, WEAPONS, GRENADE, STAMINA, loadoutGuns, magZoom } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
 import { input, down, consumeMouse, releaseAction } from '../core/input.js';
 import { aimAssistFactor } from './aimassist.js';
@@ -8,11 +8,11 @@ import { updateDeathCam, endDeathCam } from '../game/killcam.js';
 import { ladderBlocked } from './units.js';
 import { applyGear } from './gear.js';
 import { playerVehicle, exitVehicle } from './vehicles.js';
-import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, stepSound, inWater } from '../world/physics.js';
+import { moveBody, updateVertical, canStand, canCrouch, rayWorld, surfaceAt, stepSound, inWater, losClear } from '../world/physics.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise } from './units.js';
 import { updateViewmodel, vmFire, vmLand, ejectShell, vmModel } from './viewmodel.js';
-import { throwGrenade, explode } from './grenades.js';
+import { throwGrenade, explode, handSpot } from './grenades.js';
 import { fireRocket } from './projectiles.js';
 import { damageBarrel } from './worldprops.js';
 import { play, setListener } from '../engine/audio.js';
@@ -47,7 +47,8 @@ const reloading = () => P.reloadStart >= 0;
 export function refillAmmo() {
   P.attW = {}; const att = (G.profile.loadout && G.profile.loadout.att) || {}; // attachments picked on the loadout screen
   for (const id of P.weapons) if (att[id] && att[id].length) P.attW[id] = withAttachments(id, att[id]);
-  for (const id of P.weapons) { const w = wOf(id); if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; }
+  const belt = (BELTS[P.belt] || {}).ammo || 1; // DR-B17: a refill keeps the Bandolier's extra rounds
+  for (const id of P.weapons) { const w = wOf(id); if (!w.melee) P.ammo[id] = { mag: w.mag, res: Math.round(w.reserve * belt) }; }
 }
 
 export function spawnPlayer(x, y, z, yaw) {
@@ -64,8 +65,8 @@ export function spawnPlayer(x, y, z, yaw) {
   releaseAction('crouch'); releaseAction('crouchAlt'); // a new life starts standing (Brian 12-20: died crouched on a phone, came back crouched)
   input.mdx = input.mdy = 0; // spawn looking level: drop any look movement left over from menus or the death cam
   P.weapons = startingWeapons();
-  refillAmmo();
   applyGear(P, G.profile.loadout || {});
+  refillAmmo(); // after the belt is on
   if (G.mp && G.mp.live && G.mp.client) G.mp.send({ t: 'gear', v: P.vest, b: P.belt, pk: (G.profile.streaks || {}).picks });
   P.switchStart = G.now; P.switchDur = WEAPONS[cur()].draw * (P.belt === 'quickdraw' ? 0.65 : 1);
   P.damagers.clear();
@@ -86,8 +87,9 @@ export const knifeSlot = () => P.weapons.length - 1;
 export function giveWeapons(list, select) {
   for (const id of list) if (!WEAPONS[id].melee && !P.ammo[id]) P.ammo[id] = { mag: WEAPONS[id].mag, res: WEAPONS[id].reserve };
   P.weapons = list.slice();
-  P.slot = Math.max(0, select ? P.weapons.indexOf(select) : 0); P.lastSlot = Math.min(1, P.weapons.length - 1);
-  P.reloadStart = -1; P.meleeStart = -1; P.bloom = 0; P.switchStart = G.now; P.switchDur = WEAPONS[P.weapons[P.slot]].draw;
+  P.slot = Math.max(0, select ? P.weapons.indexOf(select) : 0); P.lastSlot = P.slot === 1 ? 0 : Math.min(1, P.weapons.length - 1);
+  P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0; P.switchStart = G.now; // DR-B14: a planned reload belongs to the old gun
+  P.switchDur = WEAPONS[P.weapons[P.slot]].draw;
   play('switch'); hud.setWeapon(P);
 }
 // Which slot a picked-up gun goes into: Classic swaps the same type, Two-Gun/Overkill swap the gun in hand.
@@ -101,7 +103,7 @@ function switchTo(slot) {
   if (slot < 0 || slot >= P.weapons.length) return;
   if (slot === P.slot || !P.alive || P.cookStart >= 0 || P.throwStart >= 0) return;
   P.lastSlot = P.slot; P.slot = slot;
-  P.reloadStart = -1; P.meleeStart = -1; P.meleeHitAt = -1; P.pumpStart = -1; P.boltStart = -1; P.bloom = 0;
+  P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.meleeHitAt = -1; P.pumpStart = -1; P.boltStart = -1; P.bloom = 0;
   const w = W();
   // drawing is quicker when the gun you holster is light; pistols/knife are fastest
   P.switchStart = G.now; P.switchDur = w.draw;
@@ -114,7 +116,8 @@ export function takeWeapon(id, ammo) {
   const w = WEAPONS[id], slot = pickupSlot(id);
   P.weapons[slot] = id; P.ammo[id] = { mag: ammo.mag, res: ammo.res };
   if (G.match.loadout) G.match.loadout.guns[slot] = id;
-  P.lastSlot = P.slot; P.slot = slot; P.reloadStart = -1; P.meleeStart = -1; P.bloom = 0;
+  if (slot !== P.slot) P.lastSlot = P.slot; // DR-B15: swapped the gun in hand: Q still goes to the other one
+  P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
   P.switchStart = G.now; P.switchDur = w.draw;
   hud.setWeapon(P); hud.notice(`Picked up ${w.name}`);
 }
@@ -123,7 +126,8 @@ export function equipWeapon(id) {
   const w = WEAPONS[id], slot = pickupSlot(id);
   P.weapons[slot] = id; P.ammo[id] = { mag: w.mag, res: w.reserve };
   if (G.match.loadout) G.match.loadout.guns[slot] = id;
-  P.lastSlot = P.slot; P.slot = slot; P.reloadStart = -1; P.meleeStart = -1; P.bloom = 0;
+  if (slot !== P.slot) P.lastSlot = P.slot; // DR-B15: swapped the gun in hand: Q still goes to the other one
+  P.slot = slot; P.reloadStart = -1; P.autoReloadAt = -1; P.meleeStart = -1; P.bloom = 0;
   P.switchStart = G.now; P.switchDur = w.draw;
   play('switch'); hud.setWeapon(P);
 }
@@ -230,7 +234,7 @@ function fireOnce() {
   const dir = { x: 0, y: 0, z: 0 };
   if (w.projectile) {
     coneDir(_d.x, _d.y, _d.z, spread, dir);
-    fireRocket(P, o.x + dir.x * 0.8, o.y + dir.y * 0.8 - 0.05, o.z + dir.z * 0.8, dir.x, dir.y, dir.z, w.lob ? 36 : 55, w.lob ? 'gl' : 'rpg');
+    fireRocket(P, ...handSpot(o, o.x + dir.x * 0.8, o.y + dir.y * 0.8 - 0.05, o.z + dir.z * 0.8, 0.05), dir.x, dir.y, dir.z, w.lob ? 36 : 55, w.lob ? 'gl' : 'rpg');
   }
   for (let k = 0; k < (w.projectile ? 0 : w.pellets); k++) {
     coneDir(_d.x, _d.y, _d.z, spread, dir);
@@ -278,6 +282,12 @@ function meleeStart(heavy) {
   play('knife');
 }
 
+// DR-B7: a clear line from the eye to the chest or the head (the target's own vehicle isn't a wall)
+function canStab(u) {
+  const o = cam(); G.ignoreDyn = u.vehicle ? u.vehicle.dyn : null;
+  const ok = losClear(o.x, o.y, o.z, u.x, u.y + u.h * 0.6, u.z) || losClear(o.x, o.y, o.z, u.x, u.y + u.h - 0.17, u.z);
+  G.ignoreDyn = null; return ok;
+}
 function meleeResolve() {
   const w = WEAPONS.knife, heavy = P.meleeHeavy, range = w.range + (heavy ? 0.3 : 0);
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -287,7 +297,7 @@ function meleeResolve() {
     const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz);
     if (d > range + u.r || Math.abs(u.y - P.y) > 1.4) continue;
     if ((dx * fx + dz * fz) / (d || 1) < 0.5) continue;
-    if (d < bd) { bd = d; best = u; }
+    if (d < bd && canStab(u)) { bd = d; best = u; }
   }
   if (best) {
     const dx = best.x - P.x, dz = best.z - P.z, d = Math.hypot(dx, dz) || 1;
@@ -334,10 +344,10 @@ export function grenadePress() {
 export function grenadeRelease() {
   if (!P || P.cookStart < 0 || !P.alive) return;
   const held = G.now - P.cookStart;
-  P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; P.throwStart = G.now;
+  P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; P.throwStart = G.now; P.protectUntil = 0; // DR-B3: like a shot or a stab
   aimDir(_d);
   const o = cam(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-  throwGrenade(P, o.x + _d.x * 0.4 - rx * 0.15, o.y + _d.y * 0.4 - 0.05, o.z + _d.z * 0.4 - rz * 0.15,
+  throwGrenade(P, ...handSpot(o, o.x + _d.x * 0.4 - rx * 0.15, o.y + _d.y * 0.4 - 0.05, o.z + _d.z * 0.4 - rz * 0.15, 0.08),
     _d.x * GRENADE.throwSpeed + P.vx * 0.6, _d.y * GRENADE.throwSpeed + 3.2, _d.z * GRENADE.throwSpeed + P.vz * 0.6, Math.max(0.05, GRENADE.fuse - held), P.nade || 'frag');
   play('throw');
   hud.setAmmo(P);
@@ -465,9 +475,10 @@ export function updatePlayer(dt) {
   const canAds = !frozen && input.aim && !w.melee && !P.sprinting && raised() && !reloading() && P.cookStart < 0 && P.throwStart < 0 && G.now > P.adsBlockUntil;
   P.adsT = clamp(P.adsT + (canAds ? 1 : -1) * dt / (w.adsTime || 0.15), 0, 1);
   updateReload();
-  if (P.cookStart >= 0 && G.now - P.cookStart >= GRENADE.fuse) {
-    P.cookStart = -1; P.grenades--;
-    explode(P.x, P.y + 1.2, P.z, P, 'frag');
+  if (P.cookStart >= 0 && (P.nade || 'frag') === 'frag' && G.now - P.cookStart >= GRENADE.fuse) { // DR-B2: only a frag goes off in the hand
+    P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; // DR-B26: as in grenadeRelease
+    if (G.mp && G.mp.live && G.mp.client) throwGrenade(P, P.x, P.y + 1.2, P.z, 0, 0, 0, 0.05, 'frag'); // DR-B2b: the host owns the blast
+    else explode(P.x, P.y + 1.2, P.z, P, 'frag');
   }
   if (P.throwStart >= 0 && G.now - P.throwStart > 0.45) P.throwStart = -1;
   if (P.meleeHitAt > 0 && G.now >= P.meleeHitAt) { P.meleeHitAt = -1; meleeResolve(); }
@@ -521,7 +532,7 @@ export function updatePlayer(dt) {
     pump: P.pumpStart >= 0 && G.now >= P.pumpStart ? (G.now - P.pumpStart) / 0.45 : -1,
     bolt: P.boltStart >= 0 && G.now >= P.boltStart ? (G.now - P.boltStart) / 0.55 : -1,
   });
-  hud.updatePlayerHud(P, { spread: lerp(w.spread ? w.spread.hip : 0.02, w.spread ? w.spread.ads : 0, P.adsT) + Math.min(1, P.moveSpeed / 6) * (w.spread ? w.spread.move : 0) + P.bloom + (P.grounded ? 0 : 0.03), reloadP, cook: P.cookStart >= 0 ? GRENADE.fuse - (G.now - P.cookStart) : -1 });
+  hud.updatePlayerHud(P, { spread: lerp(w.spread ? w.spread.hip : 0.02, w.spread ? w.spread.ads : 0, P.adsT) + Math.min(1, P.moveSpeed / 6) * (w.spread ? w.spread.move : 0) + P.bloom + (P.grounded ? 0 : 0.03), reloadP, cook: P.cookStart >= 0 && P.nade !== 'smoke' && P.nade !== 'sticky' ? Math.max(0, GRENADE.fuse - (G.now - P.cookStart)) : -1 }); // holding a smoke or sticky doesn't shorten its timer: no countdown
 }
 
 export function onPlayerDeath() {

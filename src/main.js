@@ -1,5 +1,5 @@
 import * as chat from './ui/chat.js';
-import { aimAssistFactor } from './entities/aimassist.js';
+import { aimAssistFactor, enemyUnderCrosshair } from './entities/aimassist.js';
 import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
@@ -46,7 +46,7 @@ import { spectateStep, spectateCycle, spectateToggleView, spectateToggleFree } f
 import { updateGear, useEquipment, claymores, placeClaymore, smokes } from './entities/gear.js';
 import { openCrate } from './entities/streaks.js';
 import { updateDoors, doorInteract } from './world/doors.js';
-import { updateVehicles, vehicleInteract, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
+import { updateVehicles, quietEngines, vehicleInteract, enterVehicle, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
 import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
@@ -100,7 +100,7 @@ function boot() {
   { const xf = document.getElementById('exitFull'), sync = () => xf.classList.toggle('hidden', !document.fullscreenElement);
     document.addEventListener('fullscreenchange', sync); sync();
     xf.addEventListener('click', () => { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) { /* not supported */ } document.exitFullscreen?.().catch(() => {}); }); }
-  window.__frontline = { smokes, zones: objectivePoints, claymores, placeClaymore, aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
+  window.__frontline = { enterVehicle, enemyUnderCrosshair, giveWeapons, smokes, zones: objectivePoints, claymores, placeClaymore, aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
   G.state = 'menu';
   showScreen('menu');
   $('loader').classList.add('hidden');
@@ -358,6 +358,7 @@ function loop(t) {
     if (Math.abs(G.camera.fov - 62) > 0.1) { G.camera.fov = 62; G.camera.updateProjectionMatrix(); }
   }
   if (G.mapGroup) { const cl = G.mapGroup.getObjectByName('clouds'); if (cl) cl.material.map.offset.x += dt * 0.0015; }
+  if (!isLive()) quietEngines(); // DR-B16: updateVehicles doesn't run now; the next live frame starts them again
   updateFx(dt); updatePings(); editorTick(); touchTick();
   render(isLive() && G.player && (G.player.alive || killcamActive()) || (G.state === 'paused' && G.player && G.player.alive) || (G.state === 'finale' && finaleVM === true));
   perfTick();

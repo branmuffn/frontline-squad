@@ -1,4 +1,4 @@
-import { explodeNearVehicles } from './vehicles.js';
+import { explodeNearVehicles, obbCircle } from './vehicles.js';
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { GRENADE, EXPLOSIONS } from '../core/config.js';
@@ -31,10 +31,34 @@ function inside(x, y, z, r) {
   return null;
 }
 
+// DR-B10: moving boxes (boxcar doors, vehicles) stop grenades too
+const inDyn = (d, x, y, z, r) => y > d.y0 - r && y < d.y1 + r && obbCircle(d, x, z, r);
+function hitDyn(g, x, y, z, r) {
+  for (const d of G.world.dynamic || []) if (inDyn(d, x, y, z, r) && !inDyn(d, g.x, g.y, g.z, r)) return d; // already inside: a vehicle drove over it, let it drop out
+  return null;
+}
+function bounceDyn(g, d, r) {
+  if (g.y >= d.y1 + r || g.y <= d.y0 - r) { g.vy = -g.vy * 0.35; g.vx *= 0.7; g.vz *= 0.7; return; }
+  const c = Math.cos(d.yaw), s = Math.sin(d.yaw), side = Math.abs((g.x - d.x) * c - (g.z - d.z) * s) > d.hw; // came at its side, or its front / back
+  const lx = (g.vx * c - g.vz * s) * (side ? -0.4 : 0.8), lz = (g.vx * s + g.vz * c) * (side ? 0.8 : -0.4);
+  g.vx = lx * c + lz * s; g.vz = lz * c - lx * s;
+}
+
+// DR-B8/B9: where a rocket or grenade leaves your hands. The spot ahead of the eye can lie inside or behind a wall you
+// are touching: step it back toward the eye until it's clear.
+export function handSpot(o, x, y, z, r) {
+  for (let k = 1; k > 0.05; k -= 0.1) {
+    const p = [o.x + (x - o.x) * k, o.y + (y - o.y) * k, o.z + (z - o.z) * k];
+    if (!inside(p[0], p[1], p[2], r) && !(G.world.dynamic || []).some((d) => inDyn(d, p[0], p[1], p[2], r)) && losClear(o.x, o.y, o.z, p[0], p[1], p[2])) return p;
+  }
+  return [o.x, o.y, o.z];
+}
+
 export function updateGrenades(dt) {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const g = grenades[i];
     if (g.stuck) { const u = g.stuck; g.x = u.x + g.sx; g.y = u.y + g.sy; g.z = u.z + g.sz; g.mesh.position.set(g.x, g.y, g.z); }
+    if (g.ride) { const { d, lx, lz, h } = g.ride, c = Math.cos(d.yaw), s = Math.sin(d.yaw); g.x = d.x + lx * c + lz * s; g.z = d.z + lz * c - lx * s; g.y = d.y0 + h; g.mesh.position.set(g.x, g.y, g.z); }
     if (G.now >= g.explodeAt) {
       if (g.kind === 'flash') flashbang(g.x, g.y, g.z, g.owner); else if (g.kind === 'smoke') smokeCloud(g.x, g.y - 0.05, g.z); else explode(g.x, g.y, g.z, g.owner, g.kind === 'sticky' ? 'sticky' : 'frag');
       G.scene.remove(g.mesh); grenades.splice(i, 1); continue;
@@ -49,7 +73,7 @@ export function updateGrenades(dt) {
       g.vy -= 19 * (G.gravMul || 1) * h;
       const nx = g.x + g.vx * h, ny = g.y + g.vy * h, nz = g.z + g.vz * h;
       let bounced = false;
-      const c = inside(nx, ny, nz, r);
+      const c = inside(nx, ny, nz, r), d = c ? null : hitDyn(g, nx, ny, nz, r);
       if (c) {
         // reflect along the axis we entered through
         const wasX = g.x > c.minX - r && g.x < c.maxX + r, wasY = g.y > c.minY - r && g.y < c.maxY + r, wasZ = g.z > c.minZ - r && g.z < c.maxZ + r;
@@ -57,10 +81,11 @@ export function updateGrenades(dt) {
         else if (!wasX) { g.vx = -g.vx * 0.4; g.vz *= 0.8; }
         else if (!wasZ) { g.vz = -g.vz * 0.4; g.vx *= 0.8; }
         else { g.vx = -g.vx * 0.3; g.vz = -g.vz * 0.3; g.vy = Math.abs(g.vy) * 0.2; }
-        bounced = true;
-      } else {
+        bounced = true; g.on = null;
+      } else if (d) { bounceDyn(g, d, r); bounced = true; g.on = d; }
+      else {
         const floor = supportHeight(nx, nz, 0.05, g.y + 0.05) + r;
-        if (ny < floor) { g.y = floor; g.vy = -g.vy * 0.32; g.vx *= 0.68; g.vz *= 0.68; bounced = true; g.x = nx; g.z = nz; }
+        if (ny < floor) { g.y = floor; g.vy = -g.vy * 0.32; g.vx *= 0.68; g.vz *= 0.68; bounced = true; g.x = nx; g.z = nz; g.on = null; }
         else { g.x = nx; g.y = ny; g.z = nz; }
       }
       const b = G.world.bounds;
@@ -68,7 +93,10 @@ export function updateGrenades(dt) {
       if (g.z < b.minZ || g.z > b.maxZ) { g.vz = -g.vz * 0.4; g.z = Math.max(b.minZ, Math.min(b.maxZ, g.z)); bounced = true; }
       if (bounced && Math.hypot(g.vx, g.vy, g.vz) > 2 && G.now - g.lastBounce > 0.08) { g.lastBounce = G.now; play('bounce', g); }
     }
-    if ((Math.hypot(g.vx, g.vy, g.vz) < 0.35 && Math.abs(g.vy) < 0.5) || (g.kind === 'sticky' && g.lastBounce > 0)) { g.rest = true; g.vx = g.vy = g.vz = 0; }
+    if ((Math.hypot(g.vx, g.vy, g.vz) < 0.35 && Math.abs(g.vy) < 0.5) || (g.kind === 'sticky' && g.lastBounce > 0)) {
+      g.rest = true; g.vx = g.vy = g.vz = 0;
+      if (g.on) { const d = g.on, c = Math.cos(d.yaw), s = Math.sin(d.yaw), x = g.x - d.x, z = g.z - d.z; g.ride = { d, lx: x * c - z * s, lz: x * s + z * c, h: g.y - d.y0 }; } // it lies on (or sticks to) a vehicle or door
+    }
     g.mesh.position.set(g.x, g.y, g.z);
     g.mesh.rotation.x += dt * Math.hypot(g.vx, g.vz) * 3; g.mesh.rotation.z += dt * 4;
   }
