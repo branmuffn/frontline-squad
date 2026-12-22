@@ -1,6 +1,6 @@
 // LK-3 (Duet find pass, 2026-12): README.md, docs/overview.html and docs/ONE_PAGER.md give the same numbers, and the
 // numbers match the code: modes (MODES in src/core/config.js, all pickable in the mode list), maps (MAPS in
-// src/world/maps/index.js), room size (maxPlayers in src/net/net.js: normal and Experimental) and test scripts
+// src/world/maps/index.js; also in index.html's link preview), room size (maxPlayers in src/net/net.js: normal and Experimental) and test scripts
 // (tests/*.mjs minus the helpers other tests import). The test count is written as "N+" so it doesn't go stale with
 // every new test; N must stay true and close (at least 75% of the real count). No browser: node tests/docnumbers.mjs
 import fs from 'fs';
@@ -14,7 +14,7 @@ const nums = (s, re) => [...s.matchAll(re)].map((m) => m[1]);
 // ---- the truth, from the code
 const modes = Object.keys(MODES).length;
 const mapsSrc = read('src/world/maps/index.js').match(/export const MAPS = \{([^}]*)\}/);
-const maps = mapsSrc ? mapsSrc[1].split(',').filter((k) => k.trim()).length : 0;
+const maps = mapsSrc ? mapsSrc[1].split(',').map((k) => k.trim()).filter((k) => k && k !== 'custom' && k !== 'range').length : 0;   // the editor's empty map and the firing range aren't counted (the portfolio says 7 too)
 const room = read('src/net/net.js').match(/export function maxPlayers\(\) \{[^}]*c\.big \? (\d+) : (\d+)/);
 const big = room && +room[1], normal = room && +room[2];
 const helpers = new Set([...fs.readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.mjs'))
@@ -28,8 +28,8 @@ check('code: every mode is in the pickable mode list', /seg\(\$\('modeSel'\), Ob
 const modeClaims = [...nums(readme, /\*\*(\d+) modes:\*\*/g), ...nums(one, /\*\*(\d+) modes:\*\*/g), ...nums(over, /<b>(\d+)<\/b><small>game modes/g), ...nums(over, /(\d+) modes \+ objectives/g)];
 check(`modes: every doc says ${modes}`, modeClaims.length === 4 && modeClaims.every((n) => +n === modes), modeClaims);
 // ---- maps
-const mapClaims = [...nums(readme, /\*\*(\d+) maps\*\*/g), ...nums(one, /\*\*(\d+) maps:\*\*/g), ...nums(over, /<b>(\d+)<\/b><small>maps/g)];
-check(`maps: every doc says ${maps}`, mapClaims.length === 3 && mapClaims.every((n) => +n === maps), mapClaims);
+const mapClaims = [...nums(readme, /\*\*(\d+) maps\*\*/g), ...nums(one, /\*\*(\d+) maps:\*\*/g), ...nums(over, /<b>(\d+)<\/b><small>maps/g), ...nums(read('index.html'), /, (\d+) maps, /g)];
+check(`maps: every doc says ${maps}`, mapClaims.length === 5 && mapClaims.every((n) => +n === maps), mapClaims);
 // ---- players
 check(`players: README says up to ${normal} (${big} Experimental)`, readme.includes(`up to ${normal} players (${big} with the host's Experimental option)`), 'README.md');
 check(`players: overview says up to ${normal} (${big} experimental)`, over.includes(`up to ${normal} players (${big} experimental)`) && over.includes(`<b>${normal}</b><small>players P2P (${big} experimental)`) && over.includes(`${normal} players (${big} exp.)`), 'overview.html');

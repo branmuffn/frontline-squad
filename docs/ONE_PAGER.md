@@ -12,8 +12,8 @@ https://frontlinesquad.vercel.app (or open the file directly). All art, audio an
 - **12 modes:** Free for All, Team Deathmatch, Survival (co-op waves), Gun Game, Infection, Capture the Flag,
   **Domination, King of the Hill, Search & Destroy**, Zombies (co-op, difficulty, revives), Practice range (also co-op,
   range rack, flick/tracking drills), Sandbox, plus a lobby **warm-up**.
-- **9 maps:** Steel Yard, Dust Outpost, Atomic Acres, **Atomic Acres · Night**, **Harbour**, Cascade Gorge,
-  **Snowbound Radar Base**, Firing Range, and your **custom map** from the in-game **map editor** (export/import JSON).
+- **7 maps:** Steel Yard, Dust Outpost, Atomic Acres, **Atomic Acres · Night**, **Harbour**, Cascade Gorge,
+  **Snowbound Radar Base**. Plus the Firing Range, and your **custom map** from the in-game **map editor** (export/import JSON).
 - **17 guns + knife:** rifles (M4A1, AK-47, **SCAR-H**, Mk 14), SMGs (MP5, **Vector**), shotguns, LMG, snipers, **crossbow**,
   pistols; **power weapons** on the map (rocket launcher, **grenade launcher**, **rail gun**); **attachments** (red dot,
   suppressor, extended mag, grip); grenades (frag, flash, smoke, sticky), claymore, vests, belts; 6 operators.
