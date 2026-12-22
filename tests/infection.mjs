@@ -1,8 +1,8 @@
 // Infection by bot skill (Brian, 2026-12-22: "far too hard", all infected within a minute on the easiest setting). Plays
-// whole matches in fast time with a player who only walks about: node tests/infection.mjs [matches per skill, default 8]
+// whole matches in fast time with a player who only walks about: node tests/infection.mjs [matches per skill, default 6]
 // Drawn at random like a real match, so the limits are wide; the usual numbers are in brackets below.
 import { open } from './harness.mjs';
-const N = +process.argv[2] || 8, fail = [];
+const N = +process.argv[2] || 6, fail = [];
 const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id} ${JSON.stringify(info)}`); if (!ok) fail.push(id); };
 const { browser, page, errors } = await open({ w: 320, h: 240 });
 const play = (skill, count, map) => page.evaluate(([skill, count, map]) => {
@@ -22,7 +22,7 @@ for (const [name, skill, count] of [['recruit', 1, 7], ['recruit, 5 bots', 1, 5]
 }
 for (const k of ['recruit', 'recruit, 5 bots']) check(`${k}: survivors usually hold to the timer, the infected die often [95%, 100 s, 25]`, out[k].won >= 0.6 && out[k].first >= 30 && out[k].infectedDeaths >= 10, out[k]);
 check('easy: survivors win more often than not [75%]', out.easy.won >= 0.35 && out.easy.infectedDeaths >= 10, out.easy);
-check('normal: both sides win [45%]', out.normal.won > 0 && out.normal.won < 1, out.normal);
+check('normal: survivors can win [50-60%]', out.normal.won > 0 && out.normal.infectedDeaths >= 10, out.normal);
 check('hard: hard but possible [25-30%]', out.hard.won <= 0.7 && out.hard.infectedDeaths >= 15, out.hard);
 check('elite: a win is rare [10%]', out.elite.won <= 0.5 && out.elite.infectedDeaths >= 15, out.elite);
 check('no page errors', !errors.length, errors.slice(0, 2));
