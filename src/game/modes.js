@@ -97,7 +97,8 @@ const infection = {
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
   netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },
   onSpawn(u) {
-    if (u.isPlayer) u.speedMul = u.team === 1 ? 1.25 : 1; if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
+    if (u.isPlayer && u.team === 1) u.speedMul = 1.25; // DR-A23: survivors keep their vest's speed, as the loadout screen says
+    if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
     if (u.isPlayer && u.team === 1 && G.match && !G.match.infNoted) infNotice(); // GP-10: patient zero (host or joiner) is told too
   },
   onKill(c, v) {

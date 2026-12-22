@@ -228,6 +228,13 @@ await T('DR-A22 the HUD shows only the killstreaks you picked', () => {
   st.picks = keep; return o;
 }, (r) => r.join('|') === '9|3,11|3,5,7');
 
+// A23: a survivor's vest changed armour but not speed
+await T('DR-A23 vests change a survivor\'s speed in Infection, the infected stay at 1.25', () => {
+  const F = window.__frontline, G = F.G, lo = G.profile.loadout, keep = lo.vest, o = {};
+  for (const v of ['light', 'standard', 'heavy']) { lo.vest = v; let P, n = 0; do P = K.go({ mode: 'infection', count: 5 }, 2); while (P.team === 1 && n++ < 30); o[v] = P.speedMul; if (v === 'heavy') { K.step(200); P.protectUntil = 0; F.damage(P, 999, G.units.find((u) => u.team === 1), { weapon: 'knife', melee: true }); K.step(260); o.infected = [P.team, P.alive, P.speedMul].join(); } }
+  lo.vest = keep; return o;
+}, (r) => r.light === 1.07 && r.standard === 1 && r.heavy === 0.93 && r.infected === '1,true,1.25');
+
 // ---- end solo
 await browser.close();
 
