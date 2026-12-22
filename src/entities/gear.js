@@ -18,6 +18,8 @@ export function applyGear(u, lo) {
   u.speedMul = VESTS[u.vest].speed; u.equipLeft = u.equip === 'claymore' ? 1 : 0;
   if (u.belt === 'grenadier') u.grenades += 1;
 }
+// Infection: the infected carry no grenades or claymore (modes.js)
+export const noGear = (u) => { const H = G.match && G.match.hook; return !!(H && H.noGear && H.noGear(u)); };
 // damage taken through a vest (headshots ignore it)
 export const vestMul = (u, info) => (u.vest === 'heavy' && !info.headshot ? (info.explosive ? 0.88 : 0.8) : 1);
 

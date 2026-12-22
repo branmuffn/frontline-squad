@@ -13,6 +13,7 @@ await page.evaluate(() => {
     // a match that has started, bots standing still
     go(o, frames = 68) { F.input.freeLook = true; F.deploy({ map: 'yard', skill: 1, count: 3, ...o }); window.__step(frames, 50); for (const b of F.G.bots) { b.brain.stunUntil = 1e9; b.protectUntil = 0; } F.G.player.protectUntil = 1e9; return F.G.player; },
     pause() { F.input.freeLook = true; F.G.player.lastHitAt = -10; key('Escape'); },
+    put: (u, p) => Object.assign(u, { x: p.x, y: p.y, z: p.z }),
     screen: () => [...D.querySelectorAll('.screen')].filter((e) => !e.classList.contains('hidden')).map((e) => e.id).join(),
   };
 });
@@ -57,6 +58,18 @@ await T('24B a draw plays only the draw sound', () => {
   }
   A.createOscillator = orig; return o;
 }, (r) => r.draw[0] === 'Draw' && r.draw[1] === 0 && r.draw[2] > 0 && r.defeat[1] > 0 && r.victory[1] > 0);
+
+// 13B: the infected kept their grenades and claymore, and a claymore set as a survivor turned on the survivors
+await T('13B infected players and bots have no grenades or claymore', () => {
+  const F = window.__frontline, G = F.G; G.profile.loadout.equip = 'claymore'; const o = {};
+  let P; do { P = K.go({ mode: 'infection', count: 5 }); } while (P.team === 1); // patient zero is drawn at random
+  o.before = [P.grenades, P.equipLeft]; K.key('KeyV'); K.step(2); const mine = F.claymores.filter((c) => c.owner === P).length; P.equipLeft = 1;
+  const zero = G.bots.find((b) => b.team === 1); P.protectUntil = 0; F.damage(P, 999, zero, { weapon: 'knife', melee: true }); K.step(1); o.mines = [mine, F.claymores.length]; for (let i = 0; i < 6; i++) K.step(15, 50);
+  o.after = [G.state, P.team, P.grenades, P.equipLeft, K.$('nades').children.length]; const n = F.grenades.length; K.key('KeyG'); K.key('KeyV'); K.step(5); o.thrown = [F.grenades.length - n, F.claymores.length];
+  o.bots = G.bots.map((b) => [b.team, b.brain.grenades].join()).sort();
+  const box = G.world.pickups.find((p) => p.type === 'ammo'); K.put(P, { x: box.x, y: F.physics.supportHeight(box.x, box.z, 0.2, 0.5), z: box.z }); K.step(10); o.crate = P.grenades;
+  G.profile.loadout.equip = 'none'; const Q = K.go({ mode: 'ffa' }); o.ffa = Q.grenades; return o;
+}, (r) => r.before.join() === '2,1' && r.mines.join() === '1,0' && r.after.join() === 'playing,1,0,0,0' && r.thrown.join() === '0,0' && r.bots.join(' ') === '0,1 0,1 0,1 0,1 1,0' && r.crate === 0 && r.ffa === 2);
 
 // ---- more
 

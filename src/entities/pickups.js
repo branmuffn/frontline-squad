@@ -3,6 +3,7 @@ import { G } from '../core/state.js';
 import { PICKUP } from '../core/config.js';
 import { play } from '../engine/audio.js';
 import { pickupAmmo } from './player.js';
+import { noGear } from './gear.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
 
@@ -51,7 +52,8 @@ function take(p, u) {
     u.health = Math.min(u.maxHealth, u.health + PICKUP.health);
     if (u.remote) G.mp.toRemote(u, { t: 'pk', k: 'health', a: PICKUP.health });
     if (u.isPlayer) { hud.notice(`Medkit +${PICKUP.health} HP`); }
-  } else if (u.isPlayer) {
+  } else if (noGear(u)) return false;
+  else if (u.isPlayer) {
     pickupAmmo(); hud.notice('Ammo resupplied');
   } else if (u.remote) G.mp.toRemote(u, { t: 'pk', k: 'ammo' });
   else if (u.brain) u.brain.mag = u.brain.magMax;

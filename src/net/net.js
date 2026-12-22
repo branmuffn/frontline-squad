@@ -25,7 +25,7 @@ import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
 import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg, clayOk } from './guard.js';
-import { placeClaymore, netClaymore, claymoreMsgs } from '../entities/gear.js';
+import { placeClaymore, netClaymore, claymoreMsgs, noGear } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer, streakMsgs } from '../entities/streaks.js';
 
@@ -588,7 +588,7 @@ function hostMsg(r, m) {
     }
     case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
     case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
-    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m = spawnMsg(m); m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
+    case 'gr': case 'rk': if (!noGear(u) && spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m = spawnMsg(m); m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
     case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d) toggleDoor(d); break; } // MP-12: range-checked
     case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; if (c && typeof m.a === 'number' && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; } // MP-12
     case 'take': {
@@ -600,7 +600,7 @@ function hostMsg(r, m) {
     }
     case 'drop': { const am = dropOk(u, m.id, m.ammo, now()); if (am !== null) dropWeapon(m.id, u.x, u.y + 0.02, u.z, am); break; } // MP-11: their old gun, once
     case 'use': remoteUseStreak(u, m); break;
-    case 'clay': if (u.alive && clayOk(u, m.p)) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
+    case 'clay': if (u.alive && !noGear(u) && clayOk(u, m.p)) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
     case 'gear': u.vest = m.v; u.belt = m.b; if (Array.isArray(m.pk)) u.picks = m.pk.filter((x) => typeof x === 'string').slice(0, 3); break;
     case 'open': remoteOpenCrate(u, m.k); break;
     case 'chd': remoteChopperDamage(u, m); break;

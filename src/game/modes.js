@@ -2,7 +2,7 @@ import { restyleSoldier, setFlash } from '../entities/soldier.js';
 import { saveProfile } from '../core/storage.js';
 import { RANGE_TARGETS, RANGE_MOVERS } from '../world/maps/firingrange.js';
 // Phase 5 modes as hooks on top of the shared match flow (match.js calls these when present).
-// Hook fields: setup, start (after joiners' units exist), weapons(u), onSpawn(u), onRedeploy(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
+// Hook fields: setup, start (after joiners' units exist), weapons(u), noGear(u), onSpawn(u), onRedeploy(u), onKill, onDamage, modDamage, update, result, score, botGoal, interact, prompting
 import * as THREE from 'three';
 import { G } from '../core/state.js';
 import { WEAPONS, ALL_GUNS, TEAMS, ZOMBIES, INFECTION } from '../core/config.js';
@@ -17,6 +17,7 @@ import { giveWeapons, refillAmmo, fullAmmo } from '../entities/player.js';
 import { play } from '../engine/audio.js';
 import * as hud from '../ui/hud.js';
 import { disposeObject } from '../engine/dispose.js';
+import { claymores, removeClaymore } from '../entities/gear.js';
 import { isIdx } from '../net/guard.js';
 
 const keyE = () => hud.keyName('interact');
@@ -71,8 +72,13 @@ const gungame = {
 // Everyone starts as a survivor; one is infected. Infected are fast knife-only hunters; whoever they kill joins them.
 // Survivors win if anyone is still uninfected when the timer runs out.
 export const INF_TEAMS = [{ name: 'SURVIVORS', color: '#7fb3d9' }, { name: 'INFECTED', color: '#8fd16a' }];
+// the infected hunt with the knife only: no grenades, no claymore, and the ones they set as a survivor don't turn on their old team
+function disarm(u) {
+  if (u.isPlayer) { u.grenades = 0; u.equipLeft = 0; u.cookStart = -1; } else if (u.brain) u.brain.grenades = 0;
+  if (!(G.mp && G.mp.live && G.mp.client)) for (const c of claymores.filter((q) => q.owner === u)) removeClaymore(c, false); // the host's removal tells joiners
+}
 function infect(u) {
-  u.team = 1;
+  u.team = 1; disarm(u);
   if (u.isPlayer) { u.speedMul = 1.25; return; }
   if (u.remote) { G.mp.toRemote(u, { t: 'mode', inf: 1 }); if (u.soldier) restyleSoldier(u.soldier, 'infected', u.look && u.look.accent); return; }
   convertBot(u, 'infected', 'knife');
@@ -95,10 +101,11 @@ const infection = {
     else infect(first);
   },
   weapons(u) { return u.team === 1 ? ['knife'] : null; },
-  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; giveWeapons(['knife']); infNotice(); },
+  noGear: (u) => u.team === 1, // the host refuses theirs, and they leave ammo crates (which hold a grenade) alone
+  netMsg(m) { const P = G.player; if (!m.inf) return; P.team = 1; P.speedMul = 1.25; disarm(P); giveWeapons(['knife']); infNotice(); },
   onSpawn(u) {
     if (u.isPlayer && u.team === 1) u.speedMul = 1.25; // DR-A23: survivors keep their vest's speed, as the loadout screen says
-    if (u.team === 1 && !u.isPlayer) u.brain.alwaysHunt = true;
+    if (u.team === 1) { disarm(u); if (u.isPlayer) hud.setAmmo(u); else if (u.brain) u.brain.alwaysHunt = true; }
     if (u.isPlayer && u.team === 1 && G.match && !G.match.infNoted) infNotice(); // GP-10: patient zero (host or joiner) is told too
   },
   onKill(c, v) {
