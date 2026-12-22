@@ -82,6 +82,16 @@ T1.C2 = async () => {
   check('C2: the next player takes over when the first in line had already left', b.role === 'host' && b.live && b.state === 'playing', b);
 };
 
+// C3: two people called BOB. The host calls the second one BOB2, and BOB2 has to know that when it is told to take over.
+T1.C3 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'BOB'], [B, 'BOB']]);
+  await ev(H, () => { window.__frontline.G.units.find((u) => u.name === 'BOB2').kills = 4; }); await run([H, A, B], 20);
+  check('C3: a renamed player knows its name', (await ev(B, () => window.__frontline.net.session.name)) === 'BOB2', await ev(B, () => window.__frontline.net.session.name));
+  await ev(A, () => window.__frontline.net.leave()); await sleep(80); await ev(H, () => window.__frontline.net.leave()); await sleep(80);
+  const b = await me(B), k = await ev(B, () => window.__frontline.G.player.kills);
+  check('C3: a renamed player takes over, with its score', b.role === 'host' && b.live && k === 4, { b, k });
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

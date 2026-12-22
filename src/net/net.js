@@ -592,7 +592,9 @@ function clientMsg(m) {
       S.why = m.why; S.joined = null; status(m.why, 'warn'); return; // MP-6: a refusal, not a lost link: no reconnect
     case 'kicked': status('The host removed you from the room.', 'warn'); { const was = S.live; S.live = false; leave(true); if (was) S.cb.abort('The host removed you from the room.'); else refreshUi(); } return;
     case 'chat': chat.add(m.n, m.m, m.k === 'sys' ? 'sys' : G.match && G.match.teams && G.player && m.tm === G.player.team ? 'ally' : '', !!m.tt); return;
-    case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg; refreshUi();
+    case 'lobby': S.lobby = m.p; S.lobbyCfg = m.cfg;
+      { const me = (S.lobby || []).find((p) => p.slot === S.slot); if (me && me.name) S.name = me.name; } // DR-C3: the host may have renamed us (BOB2); the take-over list uses that name
+      refreshUi();
       // DR-C1: a running match answers our rejoin with welcome + start before the lobby list. Welcomed, but no start: it ended while we were away
       if (S.reconnecting && !S.live && S.slot !== undefined) { S.reconnecting = false; S.liveCtx = null; S.cb.abort('The match ended while you were reconnecting.'); }
       return;
