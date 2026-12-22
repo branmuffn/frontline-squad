@@ -8,6 +8,7 @@
 //  - DR-D6: hits come no faster than the gun can fire, with room for 3 s of them arriving at once after a lag spike
 //  - DR-D7: a connection that never says hello can't chat or vote, and doesn't keep its seat
 //  - DR-D8: the host passes on only a grenade's own numbers
+//  - DR-D9: a life's worth of claymores
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -209,6 +210,17 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
     await fromJoiner(C, { t: 'gr', o: 0, a: [...p, 1, 2, 0, 2.5, 'y'.repeat(50000)], k: 'smoke', more: 'x'.repeat(50000) }); await sleep(60);
     const s = await ev(H, () => window.__out), n = await ev(C2, () => window.__frontline.grenades.length - window.__n0);
     check('DR-D8: a grenade is passed on without the extra data, and still seen by the others', s.length === 1 && s[0].length < 300 && n === 1, { sizes: s.map((q) => q.length), n });
+  }
+  // ---- DR-D9: claymores ----
+  {
+    await ev(H, () => { const G = window.__frontline.G; G.mp.spawnRemote(G.units.find((u) => u.name === 'BRAVO'), G.mp.cb.pickSpawn(G.units.find((u) => u.name === 'BRAVO'))); }); await run(40);
+    await ev(H, () => { const m = window.__frontline.G.mp, o = m.bcast; window.__clays = 0; m.bcast = (q) => { if (q.t === 'cl' && q.p) window.__clays++; o(q); }; });
+    const real = await ev(C, () => { const F = window.__frontline, P = F.G.player; F.G.profile.loadout.equip = 'claymore'; P.equip = 'claymore'; P.equipLeft = 1; P.grounded = true; const L = F.net.session.link, o = L.send; let n = 0; L.send = (m) => { if (m.t === 'clay') n++; return o.call(L, m); }; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })); L.send = o; return n; });
+    await sleep(120); const one = await ev(H, () => window.__clays);
+    check('DR-D9: your own claymore is set', real === 1 && one === 1, { real, one });
+    const p = await ev(H, () => { const u = window.__frontline.G.units.find((q) => q.name === 'BRAVO'); return [u.x, u.y, u.z, 0]; });
+    await fromJoiner(C, ...Array.from({ length: 12 }, () => ({ t: 'clay', p })));
+    const all = await ev(H, () => window.__clays); check('DR-D9: twelve more in the same life are not', all <= 2, all);
   }
   // ---- DR-D4: hello again and again ----
   {

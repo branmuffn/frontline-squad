@@ -158,6 +158,14 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('DR-D8 passed on: a real rocket is the same as before', JSON.stringify(N.spawnMsg({ t: 'rk', o: 1, a: [...a, 0] })) === JSON.stringify({ t: 'rk', a: [...a, 0] }));
 }
 
+// DR-D9: claymores
+{
+  const u = unit(), at = [u.x + 0.8, 0, u.z, 1.5], got = [1, 2, 3, 4].map(() => N.clayOk(u, at)); N.newLife(u);
+  check('DR-D9 claymore: the one you carry is always taken, a third in one life is not, a new life starts again', got.join() === 'true,true,false,false' && N.clayOk(u, at), got);
+  check('DR-D9 claymore: text, missing numbers or far away refused', [undefined, 'x', [at[0], 0, at[2]], ['a', 0, at[2], 0], [at[0], null, at[2], 0], [at[0] + 9, 0, at[2], 0]].every((p) => !N.clayOk(unit(), p)));
+  check('DR-D9 claymore: from a ledge, landing far below, is fine', N.clayOk(unit(), [at[0], -9, at[2], 0]));
+}
+
 console.log(JSON.stringify(out, null, 1));
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'ALL OK guard');
 process.exit(fails.length ? 1 : 0);

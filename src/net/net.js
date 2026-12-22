@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg, clayOk } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -575,7 +575,7 @@ function hostMsg(r, m) {
     }
     case 'drop': { const am = dropOk(u, m.id, m.ammo, now()); if (am !== null) dropWeapon(m.id, u.x, u.y + 0.02, u.z, am); break; } // MP-11: their old gun, once
     case 'use': remoteUseStreak(u, m); break;
-    case 'clay': if (u.alive && m.p && Math.hypot(m.p[0] - u.x, m.p[2] - u.z) < 4) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
+    case 'clay': if (u.alive && clayOk(u, m.p)) placeClaymore(u, m.p[0], m.p[1], m.p[2], m.p[3]); break;
     case 'gear': u.vest = m.v; u.belt = m.b; if (Array.isArray(m.pk)) u.picks = m.pk.filter((x) => typeof x === 'string').slice(0, 3); break;
     case 'open': remoteOpenCrate(u, m.k); break;
     case 'chd': remoteChopperDamage(u, m); break;

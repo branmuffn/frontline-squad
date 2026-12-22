@@ -26,7 +26,7 @@ export function rate(b, t, perSec, burst, cost = 1) {
 // Per life: what a joiner may throw / fire. It starts with GRENADE.perLife (+1 for the Grenadier belt) and one load of
 // launcher ammo; every top-up the host sends (ammo pickup, care-package refill, wave resupply, a gun handed over) adds to
 // it. Infinite-ammo rules (Sandbox) skip the counting; the rate and distance checks still apply.
-export function newLife(u) { u.ng = { g: 0, gMax: GRENADE.perLife + 1, r: 0, loads: 1, seen: new Set(), b: {}, drop: 0 }; return u.ng; }
+export function newLife(u) { u.ng = { g: 0, gMax: GRENADE.perLife + 1, r: 0, loads: 1, seen: new Set(), b: {}, drop: 0, clay: 0 }; return u.ng; }
 const ng = (u) => u.ng || newLife(u);
 export function hostGave(u, msg) {
   const s = ng(u);
@@ -66,6 +66,9 @@ export const driveOk = (a) => Array.isArray(a) && (a.length === 12 || a.length =
 // DR-D5: 'st' (a joiner's position, 30 times a second). Text or a missing number made every distance NaN, which no
 // "too far? then refuse" check catches: that soldier couldn't be hit and could reach everything.
 export const stateOk = (m) => Number.isFinite(m.n) && near([m.x, m.y, m.z], 1e4) && near([m.yaw, m.p, m.c, m.ms, m.f], 1e6);
+
+// DR-D9: 'clay' (a joiner sets a claymore down): real numbers, at their feet, and no more than a life's worth
+export function clayOk(u, p) { const s = ng(u); if (!fin(p, 4) || Math.hypot(p[0] - u.x, p[2] - u.z) >= 4 || s.clay >= NET_LIMITS.clays) return false; s.clay++; return true; }
 
 // DR-D8: what the host passes on is built fresh from the checked fields, never the joiner's own message with its extras
 export const spawnMsg = (m) => (m.t === 'gr' ? { t: 'gr', a: m.a.slice(0, 7), k: m.k } : { t: 'rk', a: [...m.a.slice(0, 7), m.a[7] ? 1 : 0] });
