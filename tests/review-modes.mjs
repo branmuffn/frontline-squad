@@ -1,7 +1,13 @@
 // Deep review 2026-12, match and mode logic: one block per finding (DR-A1 to DR-A24, DR-F10). Each check fails on the
 // code before its fix. One page for solo play, then one host + joiner room (manual codes, no broker).
 // usage: node tests/review-modes.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { open } from './harness.mjs';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), { chromium } = createRequire(import.meta.url)('playwright');
+const THREE = fs.readFileSync(path.join(HERE, 'three.min.js'), 'utf8'), HTML = fs.readFileSync(path.join(HERE, '../dist-standalone/frontline_solo_ops.html'), 'utf8');
 const fail = [];
 const check = (id, ok, info) => { console.log(`${ok ? 'ok   ' : 'FAIL '}${id}${ok ? '' : ' ' + JSON.stringify(info)}`); if (!ok) fail.push(id); };
 const { browser, page, errors } = await open({ stub: true, w: 640, h: 360 });
@@ -97,8 +103,60 @@ await T('DR-A9 the last life ends on the match clock, not under the Pause menu',
   o.end = G.state; o.reason = K.$('endTitle').textContent; return o;
 }, (r) => r.paused[0] === 'paused' && !r.paused[1] && r.resumed === 'dead' && r.back === 0 && ['ended', 'finale'].includes(r.end));
 
-// ---- end
+// A10: round 1 opened without a word on what to do
+await T('DR-A10 round 1 of Search & Destroy says attack or defend', () => {
+  const G = window.__frontline.G; K.go({ mode: 'snd', count: 4 }, 0); const l = new Set();
+  for (let i = 0; i < 400; i++) { K.step(1); const t = K.$('bannerTitle').textContent + ': ' + K.$('bannerSub').textContent; if (K.$('banner').classList.contains('show')) l.add(t); }
+  return { attack: /you attack/.test(G.match.hook.score().sub), l: [...l] };
+}, (r) => r.l.length === 1 && (r.attack ? /^Round 1: Attack/ : /^Round 1: Defend/).test(r.l[0]));
+
+// ---- end solo
 await browser.close();
+
+// ================= multiplayer: a host and a joiner =================
+const mpb = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (p, f, a) => p.evaluate(f, a);
+async function mk(tag) {
+  const p = await mpb.newPage({ viewport: { width: 320, height: 240 } });
+  p.on('pageerror', (e) => errors.push(tag + ' ' + e.message));
+  await p.route('**/three.min.js', (r) => r.fulfill({ contentType: 'application/javascript', body: THREE }));
+  await p.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
+  await p.addInitScript(`window.__rafq=[];window.__t=0;window.requestAnimationFrame=function(f){window.__rafq.push(f);return window.__rafq.length;};
+window.__step=function(n,dtms){dtms=dtms||16.6667;for(let i=0;i<n;i++){window.__t+=dtms;const q=window.__rafq;window.__rafq=[];for(const f of q)f(window.__t);}};
+performance.now=function(){return window.__t;}; window.__NET_OPTS={nostun:true,nobroker:true,loopback:${process.env.FPS_LOOPBACK === '1'}};`);
+  await p.goto('http://game.local/'); await p.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await ev(p, () => { const r = window.__frontline.G.renderer; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; window.__frontline.input.freeLook = true; window.__seen = []; });
+  return p;
+}
+// sameTeam false: the joiner plays against the host. run() steps both and writes down every banner the joiner sees.
+async function room(mode, sameTeam) {
+  const H = await mk('HOST'), C = await mk('JOINER'), cfg = { mode, map: 'yard', difficulty: 'normal', count: 3, sameTeam };
+  await ev(H, (c) => window.__frontline.net.hostOpen('ALPHA', c), cfg);
+  const reply = await ev(C, (c) => window.__frontline.net.joinManual('BRAVO', c), await ev(H, () => window.__frontline.net.hostInvite()));
+  await ev(H, (r) => window.__frontline.net.hostAccept(r), reply);
+  for (let i = 0; i < 60 && !(await ev(C, () => !!window.__frontline.net.session.link)); i++) await sleep(50);
+  await ev(C, () => window.__frontline.net.setReady(true));
+  for (let i = 0; i < 100 && !(await ev(H, () => window.__frontline.net.canStart())); i++) await sleep(50);
+  await ev(H, (c) => { const n = window.__frontline.net; n.hostCfg(c); n.hostStart(); }, cfg);
+  for (let i = 0; i < 40 && (await ev(C, () => window.__frontline.G.state)) !== 'deploy'; i++) await sleep(50);
+  await ev(H, () => { window.__frontline.G.match.rules = { passive: true }; });
+  const look = () => { window.__step(2); const b = document.getElementById('banner'), t = document.getElementById('bannerTitle').textContent + ': ' + document.getElementById('bannerSub').textContent; if (b.classList.contains('show') && window.__seen[window.__seen.length - 1] !== t) window.__seen.push(t); };
+  const run = async (frames) => { for (let i = 0; i < frames; i += 2) { await ev(H, () => window.__step(2)); await ev(C, look); if (i % 20 === 0) await sleep(5); } };
+  await run(240);
+  return { H, C, run, seen: () => ev(C, () => window.__seen.splice(0)) };
+}
+
+{ // Search & Destroy, the joiner on the other side
+  const { H, C, run, seen } = await room('snd', false), me = await ev(C, () => window.__frontline.G.player.team);
+  const wipe = (team) => ev(H, (t) => { const F = window.__frontline; for (const u of F.G.units) if (u.team === t && u.alive) { u.protectUntil = 0; F.damage(u, 9999, null, { weapon: 'fall' }); } }, team);
+  const l1 = await seen(); await wipe(1 - me); await run(500); const l2 = await seen();
+  check('DR-A10 a joiner is told its own side at every round start', me === 1 && l1.join() === 'Round 1: Defend A and B' && l2.filter((t) => /^Round/.test(t)).join() === 'Round 2: Attack: plant at A or B', { me, l1, l2 });
+  // ---- snd room
+  await H.close(); await C.close();
+}
+
+// ---- end
+await mpb.close();
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-modes');
 process.exitCode = fail.length ? 1 : 0;

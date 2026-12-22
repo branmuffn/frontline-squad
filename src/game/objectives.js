@@ -130,10 +130,14 @@ function newRound(first) {
   const m = G.match; clearBomb();
   sd.round++; sd.att = first ? 0 : 1 - sd.att; sd.state = 'live'; sd.until = G.now + SND.round; sd.site = Math.random() < 0.5 ? 0 : 1; sd.prog = 0;
   for (const u of G.units) { u.plantT = 0; u.respawnAt = G.now; if (u.alive && !first) u.alive = u.alive; }
-  if (!first) m.resetRound();
-  const me = G.player.team === sd.att;
-  hud.banner(`Round ${sd.round}`, me ? `Attack: plant the bomb at A or B (hold ${keyE()})` : 'Defend A and B: stop the plant, or defuse', 'wave'); play('wave', null, { important: true });
+  if (!first) { m.resetRound(); roundBanner(); } else sd.say = true;
   hud.scoreChanged();
+}
+// DR-A10: round 1 is set up before the HUD starts, which empties the banner queue, so its message waits for the first live
+// frame. It isn't shared: a joiner may be on the other side, and says its own (netApply).
+function roundBanner() {
+  sd.say = false; const me = G.player.team === sd.att;
+  hud.banner(`Round ${sd.round}`, me ? `Attack: plant the bomb at A or B (hold ${keyE()})` : 'Defend A and B: stop the plant, or defuse'); play('wave', null, { important: true });
 }
 // GP-2 (Duet find pass, 2026-12): the plant/defuse hints were written during updateMatch and wiped later in the same
 // frame by the weapon-pickup prompt (worldprops), so nobody saw them, and on phones the Use button (shown only while a
@@ -176,6 +180,7 @@ export const snd = {
     const m = G.match; sdPrompt = ''; if (!sd) return;
     if (bomb && bomb.mesh) bomb.mesh.led.visible = Math.sin(G.now * (bomb.at ? 8 + 20 * (1 - (bomb.at - G.now) / SND.fuse) : 4)) > 0;
     if (isClient()) return;
+    if (sd.say) roundBanner();
     if (sd.state === 'over') { if (G.now > sd.next) { if (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit) return 'end'; newRound(false); } return; }
     const att = sd.att, def = 1 - att, A = alive(att), D = alive(def);
     if (bomb && bomb.at) { // planted: defenders defuse
@@ -219,7 +224,7 @@ export const snd = {
   netState() { return [sd ? sd.round : 0, sd ? sd.att : 0, sd ? ['live', 'over'].indexOf(sd.state) : 0, sd ? Math.round(Math.max(0, sd.until - G.now)) : 0, bomb && bomb.at ? [Math.round(bomb.x * 50) / 50, Math.round(bomb.y * 50) / 50, Math.round(bomb.z * 50) / 50, Math.round((bomb.at - G.now) * 10) / 10] : 0]; },
   netApply(s) {
     if (!sd) return; const [r, att, st, left, b] = s;
-    if (r !== sd.round) { sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B', 'wave'); }
+    if (r !== sd.round) { sd.round = r; hud.banner(`Round ${r}`, G.player.team === att ? 'Attack: plant at A or B' : 'Defend A and B'); play('wave', null, { important: true }); }
     sd.att = att; sd.state = st === 1 ? 'over' : 'live'; sd.until = G.now + left;
     if (b && !bomb) { bomb = { x: b[0], y: b[1], z: b[2], at: G.now + b[3] }; bomb.mesh = bombMesh(bomb); } else if (b && bomb) bomb.at = G.now + b[3]; else if (!b && bomb) clearBomb();
   },
