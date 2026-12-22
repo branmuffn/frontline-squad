@@ -309,7 +309,7 @@ export function openMp(msg) {
   $('mpName').value = saved.name;
   const s = net.session;
   setState(s.host ? 'host' : s.client ? 'client' : 'choose');
-  if (s.host) fillSettings(saved.cfg);
+  if (s.host) { saved.cfg = { ...saved.cfg, ...s.cfg }; fillSettings(saved.cfg); } // DR-C5: after a host change the room runs the old host's settings: show those, not our own saved ones
   show('mp');
   if (msg) status(msg, 'warn');
   updateStart();

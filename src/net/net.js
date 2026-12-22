@@ -340,7 +340,9 @@ function migrate(saved) {
   if (first) {
     // MP-2: a phone that has to take over (no computer left in line) gets the phone host bot cap, as when it opens a room
     const cap = input.touch || myDevice() === 'phone' ? phoneBotCap(cfg) : null; if (cap !== null) cfg.count = cap;
-    hostOpen(me, cfg, skin, sc.code);
+    // DR-C5: the room keeps the settings the old host's lobby showed; the live match's own (a warm-up's, say) are only for this match
+    const lob = { ...(S.lobbyCfg || cfg), hostWatch: false }, lcap = cap !== null ? phoneBotCap(lob) : null; if (lcap !== null) lob.count = lcap;
+    hostOpen(me, lob, skin, sc.code);
     S.liveCfg = cfg; S.dropped = keep.scores; S.live = true; S.shots = []; S.rosterKey = ''; S.snapAcc = 0;
     const mine = keep.scores[me];
     S.cb.deploy(mine && mine.team < 2 ? { ...cfg, hostTeam: mine.team } : cfg); // DR-C4: the new host stays on their side (only this deploy: not in S.liveCfg)

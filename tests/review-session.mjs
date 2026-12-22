@@ -103,6 +103,19 @@ T1.C4 = async () => {
   check('C4: a joiner sees the new host on that side too', b && b.team === 1, b);
 };
 
+// C5: the host leaves in the warm-up. ANNA takes over: her lobby shows the room's settings and the real match really starts.
+T1.C5 = async () => {
+  await room(H, { mode: 'gungame', map: 'yard' }, [[A, 'ANNA'], [B, 'BEN']], false); await ev(H, () => window.__frontline.net.hostWarmup()); await sleep(60); await run([H, A, B], 40);
+  await ev(H, () => window.__frontline.net.leave()); await sleep(80); await run([A], 20);
+  const w = await ev(A, () => { const m = window.__frontline.G.match; return { role: window.__frontline.net.session.role, warm: m.warmup, mode: m.mode }; });
+  await ev(B, () => window.__frontline.net.leave()); await join(A, B, 'BEN'); await ready(B); await run([A, B], 20);
+  await ev(A, () => document.getElementById('warmEnd').click()); await sleep(100); const lobby = await ev(A, () => document.getElementById('mpMode').value); await sleep(1000);
+  const r = await ev(A, () => { const m = window.__frontline.G.match, S = window.__frontline.net.session; return { live: S.live, warm: m.warmup, mode: m.mode, cfg: S.cfg.mode }; });
+  check('C5: the warm-up goes on under the new host', w.role === 'host' && w.warm && w.mode === 'ffa', w);
+  check('C5: her lobby shows the match that Start runs', lobby === 'gungame' && r.cfg === 'gungame', { lobby, r });
+  check('C5: ending the warm-up starts the real match', r.live && !r.warm && r.mode === 'gungame', r);
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
