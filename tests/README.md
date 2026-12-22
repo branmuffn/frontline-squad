@@ -121,7 +121,8 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
 - `review.sh`: every test of the December 2026 deep review (the DR-* items in PLAN.md) one after the other; run it with `bash tests/review.sh` after a build. The files it runs:
   - `review-modes.mjs`: match flow and mode rules (respawn countdown, Search & Destroy clock and rounds, Redeploy, Zombies buy back, care package, Career, Gun Game end).
   - `review-combat.mjs`, `review-vehicles.mjs`, `review-combat-mp.mjs`: guns, grenades, knife, spawn protection, ammo and jump height at every frame rate; vehicles (exits, wrecks, sound, bot drivers); the same rules between a host and a joiner.
-  - `review-session.mjs 1 | 2 | 3`: joining, reconnecting, host change, watching, warm-up, Play again (manual codes, no internet needed).
+  - `review-session.mjs 1 | 2 | 3 | 4`: joining, reconnecting, host change, watching, warm-up, Play again (manual codes, no internet needed); 4 is the multiplayer half of the choices below.
+  - `choices.mjs [15B]`: the gameplay choices of 2026-12-22 for one player and bots (Harbour doors, Redeploy in Zombies, rule lines, infected gear, streak aircraft between rounds, a cooldown per gun, enemy vehicles, Esc in menus, the draw sound).
   - `review-messages.mjs`: broken or made-up messages from another player change nothing and never freeze the picture; honest play is never refused.
   - `review-menus.mjs`: menus by keyboard and screen reader, phone stick and Crouch, saved settings, invite links.
   - `review-perf.mjs`: graphics memory over map changes and rematches, shadows, particles, soldier looks, menu music.

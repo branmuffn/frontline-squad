@@ -428,3 +428,19 @@ Decisions still open for Brian are in the pull request, not here.
 - [x] A care package and Zombies wall ammo fill the Bandolier too, instead of taking rounds away. `tests/review-combat.mjs`.
 - [x] A match that ends while Settings waits for a key no longer rebinds that key. `tests/review-menus.mjs`.
 - [x] DR-F12, B27, E24 Dead code: 19 unused imports, unused functions, values and 35 lines of CSS removed; `tests/deadcode.mjs` keeps imports clean.
+
+## Gameplay choices (Brian, 2026-12-22)
+Numbers as in his list of 25. Tests: `tests/choices.mjs` (one player, bots) and `tests/review-session.mjs 4` (multiplayer).
+- [x] 8A Harbour: the warehouse doors face the middle; bots inside had no way out.
+- [x] 9A Zombies: Redeploy costs a life, and the button says so.
+- [x] 11A, 19A Match rules and the lobby say that a match with no limits only ends by quitting (no XP), and that a new host starts Survival, Zombies and Search & Destroy again.
+- [x] 13B The infected lose their grenades and claymore.
+- [x] 14B Search & Destroy: a chopper or gunship leaves between rounds.
+- [x] 15B Each gun has its own cooldown: the pistol fires as soon as it is up after a sniper shot.
+- [x] 16A A free seat next to an enemy is refused.
+- [x] 18B The last other player drops: the match waits 15 seconds. Leave still ends it at once.
+- [x] 20B A bot makes way for a late joiner in team modes.
+- [x] 21B Joining Search & Destroy in the middle of a round: watch until the next.
+- [x] 23A Esc goes back in the menus.
+- [x] 24B A draw plays only the draw sound.
+Kept as they are: 10, 12, 17, 22, 25. Waiting for mockups: 1 to 7 and 26.

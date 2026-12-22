@@ -279,7 +279,7 @@ T3.C22 = async () => {
   check('C22: a flag capture is told to everyone, from their side', n.every((l) => l.length === 1) && /^Flag captured/.test(n[0]) && /^Enemy captured/.test(n[1]) && /^Flag captured/.test(n[2]), n);
   await room(H, { mode: 'dom' }, [[A, 'ANNA']]); for (const p of [H, A]) await listen(p);
   const stand = () => ev(H, () => { const F = window.__frontline; Object.assign(F.G.player, F.zones(3)[0]); }); await stand(); let z = []; for (let i = 0; i < 6; i++) { await stand(); z = await hear([H, A], 40); }
-  check('C22: a captured zone is told to everyone', z.every((l) => l.filter((t) => /captured A/.test(t)).length === 1) && /Your team/.test(z[0]) && !/Your team/.test(z[1]), z);
+  check('C22: a captured zone is told to everyone', z.every((l) => l.filter((t) => /captured A/.test(t)).length === 1) && /Your team captured A/.test(z[0]) && !/Your team captured A/.test(z[1]), z); // (a bot may take another zone meanwhile)
   await join(H, B, 'BEN'); await listen(B); const [b] = (await hear([B, H], 20)); check('C22: a late joiner is not told what was captured before', !b.some((t) => /captured/.test(t)), b);
 };
 
@@ -307,7 +307,7 @@ T3.C25 = async () => {
   const looks = (p) => ev(p, () => { const o = {}; for (const u of window.__frontline.G.units) if (u.soldier && !u.human) { const k = u.soldier.opts, g = u.soldier.geo.hi; let sum = 0; const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 7) sum += c[i] * (i % 97); o[u.hid || u.id] = [u.name, u.soldier.style, k.uniform, k.accent, k.helmet, !!k.noHelmet, k.body, k.hairStyle, u.soldier.root.scale.x, u.soldier.style === 'zombie' && u.soldier.gunId, c.length, sum.toFixed(3)].join(); } return o; });
   const same = async (id, ps, n, kinds) => { const l = []; for (const p of ps) l.push(await looks(p)); const h = Object.keys(l[0]); check(id, h.length >= n && new Set(Object.values(l[0]).map((v) => v.split(',').slice(1).join())).size >= kinds && l.slice(1).every((x) => JSON.stringify(x) === JSON.stringify(l[0])), l.map((x) => Object.values(x).slice(0, 4))); };
   await room(H, { mode: 'tdm', count: 4 }, [[A, 'ANNA']]); await join(H, B, 'BEN'); await run([H, A, B], 16);
-  await same('C25: Team Deathmatch bots look the same on a joiner and a late joiner', [H, A, B], 6, 3);
+  await same('C25: Team Deathmatch bots look the same on a joiner and a late joiner', [H, A, B], 5, 3); // 4 v 4 with three people
   await room(H, { mode: 'zombies' }, [[A, 'ANNA']]); for (let i = 0; i < 26; i++) { for (const p of [H, A]) await ev(p, () => window.__step(8, 50)); await sleep(4); }
   await same('C25: zombies are zombies from the moment they appear', [H, A], 3, 1);
   await room(H, { mode: 'infection', count: 3 }, [[A, 'ANNA']]); await ev(H, () => { const G = window.__frontline.G, b = G.bots.filter((q) => q.team === 0)[0]; G.player.team = 0; b.protectUntil = 0; const z = G.units.find((q) => q.team === 1) || b; window.__frontline.damage(b, 999, z, { weapon: 'knife' }); }); await run([H, A], 24); await join(H, B, 'BEN'); await run([H, A, B], 16);

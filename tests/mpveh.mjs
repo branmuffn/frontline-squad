@@ -69,7 +69,12 @@ const cp = await ev(C, (vid) => { const v = window.__frontline.vehicles.find((q)
 const hp = await ev(H, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return [v.x, v.z]; }, vid);
 check('joiner drives', Math.hypot(cp[0] - p0[0], cp[1] - p0[1]) > 5, [p0, cp]);
 check('host follows', Math.hypot(cp[0] - hp[0], cp[1] - hp[1]) < 1.5, [cp, hp]);
-// host hops in as gunner; the joiner sees it
+// the host is on the other side: the free seat is refused (choice 16A)
+await ev(H, (vid) => { const F = window.__frontline, P = F.G.player, v = F.vehicles.find((q) => q.vid === vid); P.x = v.x + 2.6; P.z = v.z; P.y = v.y; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); }, vid);
+await run(30);
+check('16A an enemy gets no seat', await ev(H, () => !window.__frontline.G.player.vehicle));
+// as a teammate the host hops in as gunner; the joiner sees it
+await ev(H, () => { const G = window.__frontline.G; G.player.team = G.units.find((u) => u.remote).team; });
 await ev(H, (vid) => { const F = window.__frontline, P = F.G.player, v = F.vehicles.find((q) => q.vid === vid); P.x = v.x + 2.6; P.z = v.z; P.y = v.y; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); }, vid);
 await run(30);
 c = await ev(C, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return v.seats[1] ? v.seats[1].name : null; }, vid);
@@ -80,6 +85,7 @@ await ev(C, () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'K
 await run(30);
 h = await ev(H, (vid) => { const v = window.__frontline.vehicles.find((q) => q.vid === vid); return v.seats.map((q) => !!q); }, vid);
 c = await ev(C, () => !!window.__frontline.G.player.vehicle);
+await ev(H, () => { const G = window.__frontline.G; G.player.team = 1 - G.units.find((u) => u.remote).team; }); // enemies again
 check('exit', !h[0] && !h[1] && !c, [h, c]);
 // joiner shoots an enemy-free hull: no damage (no crew = neutral); then the host crews it with nobody: shoot the heli the host pilots
 const heli = hv.find((v) => v[1] === 'heli');

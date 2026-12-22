@@ -17,6 +17,8 @@ t tests/review-combat-mp.mjs
 t tests/review-session.mjs 1
 t tests/review-session.mjs 2
 t tests/review-session.mjs 3
+t tests/review-session.mjs 4
+t tests/choices.mjs
 t tests/review-messages.mjs
 t tests/review-menus.mjs
 t tests/review-perf.mjs

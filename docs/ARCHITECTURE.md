@@ -21,7 +21,7 @@ flowchart TB
 - Static colliders are AABBs in a spatial hash; convex props add exact hull colliders for bullets (`hull`, `rayOnly`) and fitted movement boxes (`noRay`). Vehicles and doors are moving oriented boxes in `G.world.dynamic`.
 - Bots: perception → state machine → A* on a 2 m nav grid with ladder links; vehicle crews in `entities/vehicles.js` (`botVehicle`).
 - Soldiers: one SkinnedMesh each (vertex colours, far LOD, cached geometry), bones driven by `poseSoldier`, IK hands.
-- Modes plug into `game/match.js` through hooks (`game/modes.js`). `onRedeploy(u)` runs before a pause-menu Redeploy (Capture the Flag drops the flag); `ownClock` says the mode shows its own clock (Search & Destroy). Delayed match ends wait on the match clock, so they pause with the game.
+- Modes plug into `game/match.js` through hooks (`game/modes.js`). `onRedeploy(u)` runs before a pause-menu Redeploy (Capture the Flag drops the flag); `ownClock` says the mode shows its own clock (Search & Destroy); `noGear(u)` takes grenades and claymores away (the infected). Delayed match ends wait on the match clock, so they pause with the game.
 - All audio and music are generated with Web Audio; no external assets or requests.
 
 ## Multiplayer (src/net)

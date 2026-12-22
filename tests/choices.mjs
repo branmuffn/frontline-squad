@@ -99,7 +99,7 @@ await T('16A a free seat in an enemy\'s jeep is refused, in a teammate\'s it isn
 // 23A: Esc did nothing in the menus. Now it does what the screen's Back button does, a text box and a pop-up first
 await T('23A Esc goes back in the menus, and closes a pop-up or leaves a text box first', () => {
   const F = window.__frontline, G = F.G, o = {}, esc = () => { K.key('Escape'); return K.screen(); };
-  F.ui.showScreen('menu'); o.menu = esc();
+  G.state = 'menu'; F.ui.showScreen('menu'); o.menu = esc();
   for (const [btn, name] of [['openSettings', 'settings'], ['openStreaks', 'streaks'], ['openCareer', 'career'], ['openControls', 'controls'], ['openLoadout', 'loadout'], ['deploy', 'loadout']]) { if (!K.$(btn)) { o[btn] = 'missing'; continue; } K.$(btn).click(); const was = K.screen(); o[btn] = [was === name, esc()].join(); }
   K.$('matchRulesBtn').click(); esc(); o.rules = [K.$('matchOpts').classList.contains('hidden'), K.screen(), document.activeElement.id].join();
   K.$('botRulesBtn').click(); esc(); o.bots = [K.$('botOpts').classList.contains('hidden'), K.screen()].join();
