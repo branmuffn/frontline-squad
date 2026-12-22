@@ -17,7 +17,6 @@ export function applyGear(u, lo) {
   u.nade = ['frag', 'flash', 'smoke', 'sticky'].includes(lo.grenade) ? lo.grenade : 'frag'; u.equip = lo.equip === 'claymore' ? 'claymore' : 'none';
   u.speedMul = VESTS[u.vest].speed; u.equipLeft = u.equip === 'claymore' ? 1 : 0;
   if (u.belt === 'grenadier') u.grenades += 1;
-  if (u.belt === 'bandolier' && u.ammo) for (const id in u.ammo) u.ammo[id].res = Math.round(u.ammo[id].res * 1.5);
 }
 // damage taken through a vest (headshots ignore it)
 export const vestMul = (u, info) => (u.vest === 'heavy' && !info.headshot ? (info.explosive ? 0.88 : 0.8) : 1);

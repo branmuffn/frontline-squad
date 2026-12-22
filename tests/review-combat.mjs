@@ -123,6 +123,15 @@ await page.evaluate(() => {
   check('B15 last weapon after being handed a sidearm', r.given === 'deagle' && r.q3 === 'm4', r);
 }
 
+{ // B17: a wave resupply keeps the Bandolier's extra rounds
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = {};
+    for (const belt of ['none', 'bandolier']) { const P = go({ mode: 'survival' }, { belt }, {}, {}, 60), at = () => [P.ammo.m4.res, P.ammo.usp.res], o = out[belt] = { spawn: at() };
+      for (let n = 0; G.match.waveState !== 'intermission' && n < 3000; n++) { P.health = 100; P.protectUntil = G.now + 5; for (const b of G.bots.slice()) if (b.alive) { b.protectUntil = 0; F.damage(b, 999, P, { weapon: 'm4' }); } __step(2); }
+      o.state = G.match.waveState; o.resupplied = at(); } return out; });
+  check('B17 plain belt: 180 + 75 spare as before', r.none.state === 'intermission' && r.none.spawn.join() === '180,75' && r.none.resupplied.join() === '180,75', r.none);
+  check('B17 Bandolier: 270 + 113 at spawn and after a resupply', r.bandolier.state === 'intermission' && r.bandolier.spawn.join() === '270,113' && r.bandolier.resupplied.join() === '270,113', r.bandolier);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

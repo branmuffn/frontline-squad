@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../core/state.js';
-import { withAttachments, PHYS, WEAPONS, GRENADE, STAMINA, loadoutGuns, magZoom } from '../core/config.js';
+import { withAttachments, BELTS, PHYS, WEAPONS, GRENADE, STAMINA, loadoutGuns, magZoom } from '../core/config.js';
 import { clamp, damp, lerp, rand, coneDir } from '../core/util.js';
 import { input, down, consumeMouse, releaseAction } from '../core/input.js';
 import { aimAssistFactor } from './aimassist.js';
@@ -47,7 +47,8 @@ const reloading = () => P.reloadStart >= 0;
 export function refillAmmo() {
   P.attW = {}; const att = (G.profile.loadout && G.profile.loadout.att) || {}; // attachments picked on the loadout screen
   for (const id of P.weapons) if (att[id] && att[id].length) P.attW[id] = withAttachments(id, att[id]);
-  for (const id of P.weapons) { const w = wOf(id); if (!w.melee) P.ammo[id] = { mag: w.mag, res: w.reserve }; }
+  const belt = (BELTS[P.belt] || {}).ammo || 1; // DR-B17: a refill keeps the Bandolier's extra rounds
+  for (const id of P.weapons) { const w = wOf(id); if (!w.melee) P.ammo[id] = { mag: w.mag, res: Math.round(w.reserve * belt) }; }
 }
 
 export function spawnPlayer(x, y, z, yaw) {
@@ -64,8 +65,8 @@ export function spawnPlayer(x, y, z, yaw) {
   releaseAction('crouch'); releaseAction('crouchAlt'); // a new life starts standing (Brian 12-20: died crouched on a phone, came back crouched)
   input.mdx = input.mdy = 0; // spawn looking level: drop any look movement left over from menus or the death cam
   P.weapons = startingWeapons();
-  refillAmmo();
   applyGear(P, G.profile.loadout || {});
+  refillAmmo(); // after the belt is on
   if (G.mp && G.mp.live && G.mp.client) G.mp.send({ t: 'gear', v: P.vest, b: P.belt, pk: (G.profile.streaks || {}).picks });
   P.switchStart = G.now; P.switchDur = WEAPONS[cur()].draw * (P.belt === 'quickdraw' ? 0.65 : 1);
   P.damagers.clear();

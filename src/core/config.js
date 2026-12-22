@@ -518,7 +518,7 @@ export const VESTS = {
 };
 export const BELTS = {
   none: { name: 'Plain belt', desc: 'Nothing extra.', price: 0 },
-  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0 },
+  bandolier: { name: 'Bandolier', desc: '50% more spare ammo.', price: 0, ammo: 1.5 },
   grenadier: { name: 'Grenadier', desc: 'One extra grenade per life.', price: 0 },
   quickdraw: { name: 'Quickdraw', desc: 'Weapon swaps 35% faster.', price: 0 },
 };
