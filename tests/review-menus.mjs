@@ -1,0 +1,35 @@
+// Deep review 2026-12, menus and phone controls (DR-E2 to E8, E13 to E20, E22, E23): node tests/review-menus.mjs
+import fs from 'node:fs';
+import { open } from './harness.mjs';
+const bad = [], css = fs.readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const check = (id, ok, info = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + id + (ok ? '' : '  ' + JSON.stringify(info))); if (!ok) bad.push(id); };
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const HELP = () => {
+  window.$ = (i) => document.getElementById(i); window.F = window.__frontline; window.q = (s) => document.querySelector(s);
+  // presses a key on an element; true = the game blocked its normal effect
+  window.key = (code, el, more) => { const o = { code, key: code.replace(/^(Key|Digit)/, ''), bubbles: true, cancelable: true, ...more }, e = new KeyboardEvent('keydown', o); el.dispatchEvent(e); el.dispatchEvent(new KeyboardEvent('keyup', o)); return e.defaultPrevented; };
+  window.blocked = (codes, el) => codes.filter((c) => key(c, el));
+  window.play = (cfg, n = 300) => { F.input.freeLook = true; F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 1, ...cfg }); F.G.player.protectUntil = 1e9; window.__step(n); };
+  window.leave = () => { if (F.G.state === 'paused') { $('quit').click(); $('quit').click(); } };
+};
+const { page, errors, browser } = await open({ stub: true, w: 1280, h: 720 });
+const ev = (f, a) => page.evaluate(f, a);
+await ev(HELP);
+
+{ // DR-E2: keys in the pause menu and the screens opened from it
+  const r = await ev(() => { const out = {}, K = ['Tab', 'Space', 'ArrowRight', 'KeyA', 'Digit1'];
+    play(); out.live = blocked(['Tab', 'Space', 'ArrowRight', 'KeyA'], document.body);
+    window.__step(5); key('Escape', document.body); out.state = F.G.state; out.menu = !$('pause').classList.contains('hidden');
+    out.pause = blocked(K, $('resume'));
+    $('pauseSettings').click(); q('#setTabs [data-tab=gameplay]').click(); $('xhEdit').click();
+    out.code = blocked(['KeyF', 'KeyX', 'Digit1', 'KeyE', 'KeyV', 'KeyC'], $('xhCode')); out.all = key('KeyA', $('xhCode'), { ctrlKey: true }); out.save = key('KeyS', document.body, { ctrlKey: true });
+    out.vol = key('ArrowRight', $('set_volume')); $('xhX').click(); $('settingsDone').click(); $('resume').click(); window.__step(3);
+    out.again = F.G.state; out.live2 = blocked(['Tab', 'Space', 'KeyA'], document.body); window.__step(3); key('Escape', document.body); out.esc = F.G.state; leave();
+    play({ mode: 'sandbox', count: 0 }); key('KeyB', document.body); out.arm = !$('armory').classList.contains('hidden'); out.armKeys = blocked(['Tab', 'Space', 'ArrowDown'], q('#armory button')); key('KeyB', document.body); out.armShut = $('armory').classList.contains('hidden') && F.G.state; key('Escape', document.body); leave(); return out; });
+  check('DR-E2 the pause menu, its Settings and the weapon menu leave keys alone', r.menu && eq([r.pause, r.code, r.all, r.vol, r.armKeys], [[], [], false, false, []]), r);
+  check('DR-E2 in the match game keys are still held back, Esc still pauses, B still opens and shuts the weapon menu', eq(r.live, ['Tab', 'Space', 'ArrowRight', 'KeyA']) && eq(r.live2, ['Tab', 'Space', 'KeyA']) && r.save && r.state === 'paused' && r.again === 'playing' && r.esc === 'paused' && r.arm && r.armShut === 'playing', r);
+}
+//--next
+check('no page errors', errors.length === 0, errors.slice(0, 3));
+await browser.close();
+console.log(bad.length ? 'FAILED: ' + bad.join('; ') : 'ALL OK review-menus'); process.exitCode = bad.length ? 1 : 0;
