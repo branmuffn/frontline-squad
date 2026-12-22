@@ -101,6 +101,26 @@ await ev(HELP);
     const r = await pev(() => { window.__NET_OPTS = { nobroker: true }; F.openMp(); $('mpHost').click(); $('mpMode').value = 'tdm'; $('mpMode').dispatchEvent(new Event('change')); const o = [...unsaid('#mpModeChips'), ...unsaid('#mpMapTiles')]; $('mpBack').click(); $('mpBack').click(); return o; });
     check('DR-E8 phone lobby: mode and map say which is chosen', eq(r, []), r);
   }
+  { // DR-E14, DR-E15: touches on the stick and on Crouch
+    await pev(() => { $('openSettings').click(); q('#touchSel [data-v=on]').click(); $('settingsDone').click(); q('.t-stick')._rect = { left: 34, top: 258, width: 116, height: 116 }; // where styles.css puts it at 915x412 (only a test page without layout reads this)
+      window.fing = (type, id, sel, x = 795, y = 222) => q(sel).dispatchEvent(new PointerEvent('pointer' + type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      F.G.profile.settings.killcam = false; F.G.profile.settings.touchTipN = 9; F.G.profile.settings.touchGuide = 1;
+      window.go = () => { F.deploy({ mode: 'tdm', map: 'yard', skill: 5, count: 2 }); __step(260); for (const b of F.G.bots) { b.x = 999; b.z = 999; } };
+      window.mv = () => [+F.input.moveX.toFixed(1), +F.input.moveY.toFixed(1), !!F.input.keys.KeyW, !!F.input.keys.KeyD]; window.low = () => [!!F.G.player.crouch, !!F.G.player.prone, !!F.input.keys.KeyC];
+      window.die = () => { const P = F.G.player; P.protectUntil = 0; F.damage(P, 999, null, { weapon: 'm4', sx: P.x + 5, sz: P.z }); }; });
+    const r = await pev(() => { const o = []; go(); fing('down', 1, '.t-left', 92, 316); fing('move', 1, '.t-left', 92, 262); __step(3); o.push(mv());
+      fing('down', 2, '.t-left', 100, 330); fing('move', 2, '.t-left', 140, 330); __step(3); o.push(mv()); fing('up', 2, '.t-left', 140, 330); __step(3); o.push(mv());
+      fing('down', 3, '.t-left', 92, 316); fing('move', 3, '.t-left', 146, 316); __step(3); fing('up', 1, '.t-left', 92, 262); __step(3); o.push(mv()); // the first thumb lifts: the other one takes over
+      fing('up', 3, '.t-left', 146, 316); __step(3); o.push(mv()); return o; });
+    check('DR-E14 a second finger brushing the stick does not stop you; it takes over only when the first lifts', eq(r, [[0, 1, true, false], [0, 1, true, false], [0, 1, true, false], [1, 0, false, true], [0, 0, false, false]]), r);
+    const c = await pev(() => { const o = {}; fing('down', 4, '.t-crouch'); __step(6); die(); __step(260); o.state = F.G.state; o.held = low(); fing('up', 4, '.t-crouch'); __step(10); o.lifted = low();
+      fing('down', 5, '.t-crouch'); __step(4); fing('up', 5, '.t-crouch'); __step(10); o.tap = low(); fing('down', 6, '.t-crouch'); __step(40); o.long = low(); fing('up', 6, '.t-crouch'); fing('down', 7, '.t-crouch'); __step(3); fing('up', 7, '.t-crouch'); __step(30); o.up = low();
+      F.deploy({ mode: 'tdm', map: 'yard', skill: 5, count: 2 }); __step(20); fing('down', 8, '.t-crouch'); __step(5); fing('down', 9, '.t-pause'); __step(5); o.paused = F.G.state; $('resume').click(); __step(260); o.resumed = low(); fing('up', 8, '.t-crouch'); fing('up', 9, '.t-pause'); __step(5); o.after = low();
+      key('Escape', document.body); fing('down', 10, '.t-pause'); __step(3); fing('up', 10, '.t-pause'); leave(); return o; });
+    check('DR-E15 Crouch held through death: you come back standing', c.state === 'playing' && eq([c.held, c.lifted], [[false, false, false], [false, false, false]]), c);
+    check('DR-E15 pausing in the countdown with a thumb on Crouch: you start standing', c.paused === 'paused' && eq([c.resumed, c.after], [[false, false, false], [false, false, false]]), c);
+    check('DR-E15 a tap still crouches, a long press still goes prone, a tap gets up', c.tap[0] && c.long[1] && !c.up[1], c);
+  }
   //--next phone
   check('no page errors (phone)', P.errors.length === 0, P.errors.slice(0, 3)); await P.browser.close();
 }
