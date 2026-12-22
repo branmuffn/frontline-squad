@@ -320,6 +320,7 @@ function refreshXh() {
   paintXh();
 }
 const refreshSettings = keepFocus(() => {
+  input.capture = null; // DR-E16: the key list is drawn new, so it no longer waits for a key
   const s = G.profile.settings;
   const tOk = touchCapable() || s.touch !== 'auto'; // touch settings: only on touch screens (or when switched on by hand)
   const SL = SLIDERS.filter((r) => !r[6] || tOk);
@@ -504,7 +505,7 @@ export function initMenus(callbacks) {
   for (const [id, k] of [['mpSkinU', 'uniform'], ['mpSkinP', 'pattern'], ['mpSkinH', 'helmet']]) $(id).addEventListener('change', (e) => { G.profile.skin[k] = e.target.value; saveProfile(); cb.onSkin && cb.onSkin(G.profile.skin); refreshLoadout(); });
   $('loadoutBack').addEventListener('click', () => showScreen('menu'));
   $('openSettings').addEventListener('click', () => { refreshSettings(); open('settings', 'menu'); });
-  document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.tab)));
+  document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => { if (input.capture) refreshSettings(); showSetTab(b.dataset.tab); }));
   $('openCareer').addEventListener('click', () => { refreshCareer(); open('career'); });
   $('openControls').addEventListener('click', () => open('controls', 'menu'));
   $('loadoutDone').addEventListener('click', () => {

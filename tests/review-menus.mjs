@@ -83,6 +83,12 @@ await ev(HELP);
     play({ mode: 'range', count: 0 }); key('KeyB', document.body); q('#armPrimary button').click(); c('#armPrimary'); q('#armPrimary button').click(); key('Escape', document.body); key('Escape', document.body); leave(); return o; });
   check('DR-E8 every chosen option also says so to a screen reader', eq(r, []), r);
 }
+{ // DR-E16: leaving the key bindings page stops waiting for a key
+  const r = await ev(() => { const k = F.G.profile.settings.keys, go = (t) => q(`#setTabs [data-tab=${t}]`).click(), b = () => q('#binds [data-a=reload]'), o = [];
+    $('openSettings').click(); go('keys'); b().click(); o.push(!!F.input.capture, b().textContent); go('controls'); o.push(!!F.input.capture, key('Tab', $('set_volume')), k.reload, k.scoreboard); go('keys'); o.push(b().textContent);
+    b().click(); key('KeyN', document.body); o.push(k.reload); b().click(); key('KeyR', document.body); o.push(k.reload); $('settingsDone').click(); return o; });
+  check('DR-E16 another Settings tab cancels "Press a key"; picking a key still works', eq(r, [true, 'Press a key…', false, false, 'KeyR', 'Tab', 'R', 'KeyN', 'KeyR']), r);
+}
 //--next
 //--phone
 { // a phone, 915x412
