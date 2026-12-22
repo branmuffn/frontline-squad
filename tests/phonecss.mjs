@@ -134,7 +134,7 @@ const html = read('index.html');
 // ---- Q59 C (Brian 2026-12-15): phones put the kill feed top left, under the health bar ----
 {
   const kf = decl('body.touch #killfeed'), pc = decl('#killfeed');
-  check('Q59 C phones: kill feed top left under health', kf.right === 'auto' && kf.left === '104px' && /^calc\(86px/.test(kf.top || '')
+  check('Q59 C phones: kill feed top left under health', kf.right === 'auto' && /^calc\(104px/.test(kf.left || '') && /^calc\(86px/.test(kf.top || '')
     && kf['transform-origin'] === 'top left' && kf['align-items'] === 'flex-start', kf);
   check('Q59 C computers: kill feed still top right', pc.right === '16px' && pc['align-items'] === 'flex-end', pc);
 }

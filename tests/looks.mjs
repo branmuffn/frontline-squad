@@ -24,6 +24,9 @@ if (!process.env.NORUN) {
     const ping = get('#netPing'), prot = get('#protect'), pause = get('.t-pause'), chat = get('.t-chat');
     check(`2A ${w}x${h}: the ping is left of Pause and covers nothing`, ping && pause && ping.r <= pause.l && !hits(ping, rest).length, { ping, pause, hits: hits(ping, rest) });
     check(`3A ${w}x${h}: Spawn protection is clear of Chat and the rest`, prot && chat && !hits(prot, rest).length && !hits(prot, [['#netPing', ping]]).length, { prot, chat, hits: hits(prot, rest) });
+    const low = await page.evaluate(() => { window.__mpHud(); document.querySelector('.t-tip').classList.add('show'); document.getElementById('killfeed').innerHTML = '<div class="kf"><b>Viper</b> M4A1 <b>Brian</b></div>'; return { tip: window.__box('.t-tip'), feed: window.__box('#killfeed') }; });
+    all = await boxes(OTHER); rest = all.filter(([s]) => s !== '.t-board'); await page.evaluate(() => { document.querySelector('.t-tip').classList.remove('show'); document.getElementById('killfeed').innerHTML = ''; });
+    check(`${w}x${h}: the sprint tip is clear of 180° Turn and the stick, the kill feed of Chat`, low.tip && low.feed && !hits(low.tip, rest).length && !hits(low.feed, [...rest, ['#protect', prot]]).length, { ...low, hits: [hits(low.tip, rest), hits(low.feed, rest)] });
     for (const type of ['jeep', 'jeep gun', 'atv', 'heli', 'kestrel']) {
       const got = await page.evaluate((t) => window.__drive(t), type); all = await boxes(['#vehHud', '#netPing', '#protect', ...OTHER]); const v = get('#vehHud'); rest = all.filter(([s]) => s !== '#vehHud');
       check(`1A ${w}x${h} ${got}: the vehicle panel is at the bottom centre and covers nothing`, v && Math.abs((v.l + v.r) / 2 - w / 2) < w * 0.06 && h - v.b <= 16 && v.t >= 0 && !hits(v, rest).length, { v, hits: hits(v, rest) });
