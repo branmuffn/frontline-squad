@@ -766,7 +766,8 @@ body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px
   /* other screens (Brian, 2026-11-15: "fits in one screen, no overhang"): the panel fits the screen; its title row
      (with Back) and its buttons stay put and only the middle part scrolls, as ONE scroll area (lists inside it don't
      scroll on their own, which made Career hard to scroll). */
-  body.touch .screen { padding: 6px 10px; }
+  /* DR-E20: clear of a camera cut-out or rounded edge at the sides, like the main menu and the match controls (0 on other phones) */
+  body.touch .screen { padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px)); }
   body.touch .panel.fit { overflow: hidden; }
   body.touch .panel.fit > .pbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
   body.touch .panel.fit > .pbody .scroll-list { max-height: none !important; overflow: visible !important; }
@@ -840,7 +841,7 @@ body.touch .panel.fit > .ptitle::before { content: ''; position: absolute; top: 
 }
 body.touch .keys kbd { white-space: nowrap; flex: none; }
 /* Phone pop-ups never run off the screen: they keep inside it and scroll if they must. */
-body.touch .bot-pop { bottom: 8px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
+body.touch .bot-pop { bottom: 8px; right: max(clamp(12px, 3vw, 40px), env(safe-area-inset-right, 0px)); max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
 body.touch #matchOpts > div { margin-bottom: 4px; }
 body.touch #xhPop { top: 8px; left: 8px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
 body.touch #xhPrev { height: 56px; margin: 4px 0 6px; }

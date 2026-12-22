@@ -51,6 +51,10 @@ await ev(HELP);
   const rule = (/\.btn-primary:focus-visible\s*\{([^}]*)\}/.exec(css) || [])[1] || '', off = +(/outline-offset:\s*(-?\d+)px/.exec(rule) || [])[1], w = +(/outline:\s*(\d+)px/.exec(rule) || [])[1];
   check('DR-E6 main buttons: the focus ring is inside the button and only for keyboard focus', w >= 2 && off <= -w && !/\.btn-primary:focus\s*[,{]/.test(css), rule);
 }
+{ // DR-E20: phone screens keep clear of a camera cut-out at the sides (the page draws under it: viewport-fit=cover)
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), pads = [...css.matchAll(/body\.touch \.screen \{[^}]*padding:([^;}]*)/g)].map((m) => m[1].trim()), pop = (/body\.touch \.bot-pop \{([^}]*)\}/.exec(css) || [])[1] || '';
+  check('DR-E20 phone screens and the Rules pop-up add the safe area at the sides, and stay 10 px without one', /viewport-fit=cover/.test(html) && pads.length === 1 && pads[0] === '6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px))' && /right: max\(clamp\(12px, 3vw, 40px\), env\(safe-area-inset-right, 0px\)\)/.test(pop), [pads, pop]);
+}
 //--next
 //--phone
 { // a phone, 915x412
