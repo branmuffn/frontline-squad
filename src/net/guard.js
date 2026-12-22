@@ -91,11 +91,12 @@ export const quietFor = (q, t) => (q.gap && t - q.at < 5 ? q.gap : 0);
 export const railOk = (u, wid, rack) => wid !== 'rail' || !!rack || !!(u.given && u.given.has(wid));
 
 // 'vdm' (a joiner's bullet hit on a vehicle): at most one bullet's worth (x3: tail rotor), no faster than the gun fires
-export function vehHitOk(u, a, t) {
+// room: seconds of non-stop fire that may arrive in one bunch after a hiccup (netveh.js: NET_LIMITS.vehBurst + the silence)
+export function vehHitOk(u, a, t, room = 0) {
   if (typeof a !== 'number' || !(a > 0)) return 0;
   const ws = [weapon(u.weapon) || WEAPONS.m4].concat(u.vehicle ? [WEAPONS.m2] : []); // in a vehicle: maybe the mounted gun
   const per = Math.max(...ws.map((w) => (w.pellets || 1) / w.rate)), pel = Math.max(...ws.map((w) => w.pellets || 1)), most = Math.max(...ws.map((w) => w.damage));
-  const s = ng(u); if (!rate(s.b.v || (s.b.v = {}), t, per * 1.3 + 1, pel + 2)) return 0;
+  const s = ng(u); if (!rate(s.b.v || (s.b.v = {}), t, per * 1.3 + 1, pel + 2 + per * room)) return 0;
   return Math.min(a, most * 3, 400);
 }
 

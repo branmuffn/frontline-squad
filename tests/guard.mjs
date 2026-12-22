@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { WEAPONS, GRENADE, ATTACH, withAttachments } from '../src/core/config.js';
+import { WEAPONS, GRENADE, ATTACH, withAttachments, NET_LIMITS } from '../src/core/config.js';
 import * as N from '../src/net/guard.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const fails = [], out = {};
@@ -60,6 +60,12 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('MP-11 vdm: an LMG\'s real fire rate gets through', got >= Math.floor(1 / WEAPONS.m249.rate), got);
   const s = unit({ weapon: 'spas12' }); let p = 0; for (let i = 0; i < 8; i++) p += N.vehHitOk(s, 6, 9) > 0 ? 1 : 0;
   check('MP-11 vdm: a shotgun\'s pellets in one blast get through', p === 8, p);
+  // DR follow-up: a second or three of real fire at a jeep held up on the line arrives at once: none of it is lost (3 of 13 counted)
+  const lost = Object.entries(WEAPONS).filter(([, w]) => !w.melee && !w.projectile).filter(([id, w]) => [1, 3].some((lag) => {
+    const v = unit({ weapon: id }); let miss = 0; for (let t = 0; t < 6; t += w.rate) for (let k = 0; k < (w.pellets || 1); k++) if (!N.vehHitOk(v, 5, t < 2 || t > 2 + lag ? 10 + t : 12 + lag, NET_LIMITS.vehBurst + (lag > 1.5 ? lag : 0))) miss++; return miss; })).map(([id]) => id);
+  check('DR vdm: fire at a vehicle held up for 1 s or 3 s counts in full, with every gun', !lost.length, lost);
+  const f = unit(); let n = 0; for (let i = 0; i < 1000; i++) if (N.vehHitOk(f, 28, 5 + i * 0.001, NET_LIMITS.vehBurst)) n++;
+  check('DR vdm: a flood counts no more than a few seconds of fire', n <= 5 + (NET_LIMITS.vehBurst + 1.5) / WEAPONS.m4.rate, n);
   check('MP-11 vdm: text / negative ignored', N.vehHitOk(unit(), '400', 0) === 0 && N.vehHitOk(unit(), -50, 0) === 0);
 }
 // 'sh'
