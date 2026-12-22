@@ -154,6 +154,7 @@ export function cleanupMatch() {
   for (const b of G.bots) disposeBot(b);
   G.bots = []; G.units = G.player ? [] : [];
   clearGrenades(); clearRockets(); clearBullets(); clearDrops();
+  resetStreaks(); resetGear(); // DR-A20: sentries, choppers, mines and smoke hung frozen behind the menu, on any map you picked next
 }
 
 // Choose the safest spawn: far from enemies, out of their sight, near friends in team modes.

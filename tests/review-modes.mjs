@@ -203,6 +203,14 @@ await T('DR-A18 looking at another weapon set keeps the guns you saved', () => {
   K.$('loadoutDone').click(); pr.xp = xp; pr.settings.slots = 'classic'; Object.assign(lo, keep); return o;
 }, (r) => r.looked === 'deagle barrett m249' && r.pick === 'ak47 barrett m249' && r.swap === 'm249 barrett ak47');
 
+// A20: sentries, choppers, claymores and smoke stayed in the menu's 3D background after quitting
+await T('DR-A20 no war gear left behind the menu after quitting', () => {
+  const F = window.__frontline, G = F.G, st = F.streakState;
+  const P = K.go({ mode: 'sandbox', count: 0 }); st.ready.push('sentry', 'chopper'); K.key('KeyF'); K.key('KeyF'); K.key('KeyV'); F.throwGrenade(P, P.x, P.y + 1, P.z, 0, 1, 0, 1, 'smoke'); K.step(120);
+  const mine = [st.sentries[0].mesh, st.choppers[0].m.root, ...G.scene.children.filter((q) => q.type === 'Group' && q.children.length === 14 && q.children[0].isSprite)], out = mine.length; K.quit(); K.step(10);
+  return { state: G.state, out, left: mine.filter((q) => q.parent).length, lists: [st.sentries.length, st.choppers.length, F.claymores ? F.claymores.length : -1, F.smokes ? F.smokes.length : -1].join() };
+}, (r) => r.state === 'menu' && r.out === 3 && r.left === 0 && r.lists === '0,0,0,0');
+
 // ---- end solo
 await browser.close();
 
