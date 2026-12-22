@@ -163,6 +163,11 @@ await page.evaluate(() => {
   check('B24 no blast after the ride, grenade kept', r.cooking && r.inV && r.hp === 100 && r.left === 0, r);
 }
 
+{ // B25: boarding prone
+  const r = await page.evaluate(() => { const P = go({ map: 'radar' }, {}, { vehicles: true }), v = V('jeep'), c = clear(7); park(v, c.x, c.z); put(P, c.x + 1.9, 0, c.z); __step(1); tap('KeyX'); __step(20); const prone = P.h; tap('KeyE'); __step(20); const seated = P.h, inV = P.vehicle === v; tap('KeyE'); __step(20); return { prone, inV, seated, after: P.h }; });
+  check('B25 seated at full height after boarding prone', r.prone < 1 && r.inV && r.seated === 1.8 && r.after === 1.8, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
