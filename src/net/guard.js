@@ -57,6 +57,12 @@ export function spawnOk(u, m, t, inf) {
   s.r++; return true;
 }
 
+// DR-D2: a joiner's driving data, sent with its position: [vid + 11 numbers] from the driver, [vid, gun yaw, gun pitch] from
+// the gunner. One value that isn't a real number would stay in the vehicle for the rest of the match (and engine sound
+// throws on it every frame, so the host's picture stopped). Honest values are far below the limit.
+const near = (a, max) => a.every((v) => Number.isFinite(v) && Math.abs(v) < max);
+export const driveOk = (a) => Array.isArray(a) && (a.length === 12 || a.length === 3) && near(a, 1e5);
+
 // 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
 

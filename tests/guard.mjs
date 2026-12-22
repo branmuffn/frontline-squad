@@ -109,6 +109,13 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('MP-12 Zombies buy: station index range-checked', /const s = isIdx\(idx, stations\) \? stations\[idx\] : null/.test(modes));
 }
 
+// deep review 2026-12 (DR-D*): odd values in the 30-a-second messages, and the pace of hits. In real pages: tests/review-messages.mjs
+{
+  const d = [3, 10.5, 0, -20, 1, 0, 0, 12, 0.2, 0, 0, 0];
+  check('DR-D2 driving: a driver\'s 12 numbers and a gunner\'s 3 pass', N.driveOk(d) && N.driveOk([3, 0.5, -0.1]));
+  check('DR-D2 driving: text, missing, endless or huge numbers, a wrong length refused', [undefined, 'x', [], d.slice(0, 7), [...d, 1], ['x', 0, null], ...['x', null, NaN, Infinity, 1e300, {}].map((v) => d.map((n, i) => (i === 5 ? v : n)))].every((a) => !N.driveOk(a)));
+}
+
 console.log(JSON.stringify(out, null, 1));
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'ALL OK guard');
 process.exit(fails.length ? 1 : 0);

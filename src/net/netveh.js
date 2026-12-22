@@ -2,7 +2,7 @@
 // locally (no input lag, like their own movement) and streams its pose with their state; the host applies it. Everyone
 // else sees vehicles from the host's 30 Hz snapshot, interpolated. Seats, damage, destruction and respawn are host-decided.
 import { G } from '../core/state.js';
-import { vehHitOk } from './guard.js';
+import { vehHitOk, driveOk } from './guard.js';
 import { vehicles, enterVehicle, exitVehicle, switchSeat, damageVehicle, nearestVehicle, wreckVehicle, respawnVehicleNow } from '../entities/vehicles.js';
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const byId = (i) => vehicles.find((v) => v.vid === i);
@@ -49,7 +49,7 @@ export function vehLocal() {
 }
 // host: apply a joiner's driving (smoothed toward their latest pose)
 export function vehHostApply(u, a, dt) {
-  const v = u.vehicle; if (!a || !v || v.vid !== a[0] || !v.alive) return;
+  const v = u.vehicle; if (!v || !driveOk(a) || v.vid !== a[0] || !v.alive) return; // DR-D2: real numbers only
   if (a.length === 3) { if (u.seat === 1) { v.gunYaw = a[1]; v.gunPitch = a[2]; } return; }
   if (u.seat !== 0) return;
   const k = Math.min(1, dt * 18);

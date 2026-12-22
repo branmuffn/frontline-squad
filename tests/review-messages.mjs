@@ -1,6 +1,7 @@
 // Odd or broken messages from another player (deep review, 2026-12). Real game pages joined with manual codes (no broker);
 // one side sends messages the game itself never would, straight down its link, and the other side must stay whole:
 //  - DR-D1: text sent as a number (ping, kills, points, lives) or as a name never becomes page content on a joiner
+//  - DR-D2: driving data that isn't numbers never reaches the vehicle (the host's picture stopped)
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -96,6 +97,29 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
   };
   const t = await line(X);
   check('DR-D1: Zombies revive line, page code as a name', /revive/.test(t) && (await odd(C, 'prompt')) === 0, t);
+  await close();
+}
+
+// ---- DR-D2: a joiner's driving data ----
+{
+  const { H, C, run, close } = await room({ mode: 'tdm', map: 'gorge', vehicles: true, count: 0 });
+  await ev(C, () => { const F = window.__frontline, P = F.G.player, v = F.vehicles[0]; P.x = v.x + 2.6; P.z = v.z; P.y = v.y; }); await run(20);
+  await ev(C, () => { const F = window.__frontline, P = F.G.player, v = F.vehicles[0]; F.net.session.link.send({ t: 'ven', i: v.vid, s: 0, x: P.x, z: P.z }); }); await sleep(60); await run(20);
+  const car = () => ev(H, () => { const v = window.__frontline.vehicles[0], u = v.seats[0]; return { driver: !!(u && u.remote), x: v.x, z: v.z, ok: [v.x, v.y, v.z, v.yaw, v.pitch, v.roll, v.speed, v.gunYaw, v.gunPitch].every(Number.isFinite) }; });
+  const a = await car();
+  await ev(C, () => { window.__frontline.input.keys.KeyW = true; }); await run(150); await ev(C, () => { window.__frontline.input.keys.KeyW = false; }); await run(30);
+  const b = await car(), mine = await ev(C, () => { const v = window.__frontline.vehicles[0]; return [v.x, v.z]; });
+  check('DR-D2: honest driving still reaches the host', b.driver && Math.hypot(b.x - a.x, b.z - a.z) > 2 && Math.hypot(b.x - mine[0], b.z - mine[1]) < 1.5, { a, b, mine });
+  // the joiner's own stream off, so the odd message is the newest one the host has
+  await ev(C, () => { const L = window.__frontline.net.session.link; L.sendFast = () => {}; }); await run(4);
+  let bad = 0;
+  for (const v of ['"x",0,0,0,0,0,0,0,0,0,0', '1e999,0,0,0,0,0,0,0,0,0,0', '1e300,0,0,0,0,0,0,0,0,0,0', '0,0,0', '0,0,0,0,0,0,null,0,0,0,0']) {
+    const q = await ev(H, () => { const u = window.__frontline.G.units.find((x) => x.remote); return [u.rec.seq, window.__frontline.G.now, u.x, u.y, u.z, window.__frontline.vehicles[0].vid]; });
+    await fromJoiner(C, `{"t":"st","q":${q[0]},"n":${q[1]},"x":${q[2]},"y":${q[3]},"z":${q[4]},"yaw":0,"p":0,"c":0,"ms":0,"f":8,"w":0,"v":[${q[5]},${v}]}`);
+    bad += await ev(H, () => window.__step(20));
+  }
+  const c = await car();
+  check('DR-D2: odd driving data is ignored: the vehicle keeps real numbers and every host frame draws', bad === 0 && c.ok && Math.hypot(c.x - b.x, c.z - b.z) < 3, { bad, c });
   await close();
 }
 
