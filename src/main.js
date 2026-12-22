@@ -212,7 +212,7 @@ function leaveMpMatch() {
 function endWarmup() {
   if (!(G.mp && G.mp.host && G.mp.live)) return;
   net.hostAbort(true); leaveMpMatch(); openMp();
-  setTimeout(() => { if (!net.hostStart()) chat.add('', 'Warm-up over. The match starts when everyone presses Ready.', 'sys'); }, 900);
+  setTimeout(() => { if (!G.mp || !G.mp.host || G.mp.live) return; /* DR-C18: already started from the lobby, or gone */ if (!net.hostStart()) chat.add('', 'Warm-up over. The match starts when everyone presses Ready.', 'sys'); }, 900);
 }
 function quit() {
   stopEditor();

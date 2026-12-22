@@ -339,6 +339,14 @@ T3.C14 = async () => {
   await room(H, { mode: 'ffa' }, [[A, 'ANNA'], [B, 'BEN']], false); await say(A, '/votekick BEN'); await say(H, '/yes'); check('C14: a kick vote still works in the lobby', String(await ev(H, () => window.__frontline.net.session.remotes.map((r) => r.name))) === 'ANNA', 0);
 };
 
+// C18: End warm-up, then Start in the lobby at once: the match starts once.
+T1.C18 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']], false); await ready(A); await ev(H, () => window.__frontline.net.hostWarmup()); await sleep(40); await run([H, A], 12);
+  await ev(H, () => { window.__n = 0; const l = window.__frontline.net.session.remotes[0].link, s = l.send.bind(l); l.send = (o) => { if (o.t === 'start') window.__n++; s(o); }; document.getElementById('warmEnd').click(); });
+  await sleep(200); await ev(H, () => document.getElementById('mpStart').click()); await sleep(900); const n = await ev(H, () => window.__n), h = await me(H);
+  check('C18: the match after a warm-up starts once', n === 1 && h.live, { n, h });
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }
