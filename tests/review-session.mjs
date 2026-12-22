@@ -283,6 +283,20 @@ T3.C10 = async () => {
   await run([H, A, B], 200); await hurt(); await ev(H, () => window.__frontline.endMatch('time')); await sleep(60); const z = await got(A); check('C10: an assist in the last second counts too', z === '2,1', z);
 };
 
+// C25: on a joiner every bot wears exactly what it wears on the host: team, operator, wave type, zombie, infected. Also after
+// a late join, and the host in person when infected.
+T3.C25 = async () => {
+  const looks = (p) => ev(p, () => { const o = {}; for (const u of window.__frontline.G.units) if (u.soldier && !u.human) { const k = u.soldier.opts, g = u.soldier.geo.hi; let sum = 0; const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 7) sum += c[i] * (i % 97); o[u.hid || u.id] = [u.name, u.soldier.style, k.uniform, k.accent, k.helmet, !!k.noHelmet, k.body, k.hairStyle, u.soldier.root.scale.x, u.soldier.style === 'zombie' && u.soldier.gunId, c.length, sum.toFixed(3)].join(); } return o; });
+  const same = async (id, ps, n, kinds) => { const l = []; for (const p of ps) l.push(await looks(p)); const h = Object.keys(l[0]); check(id, h.length >= n && new Set(Object.values(l[0]).map((v) => v.split(',').slice(1).join())).size >= kinds && l.slice(1).every((x) => JSON.stringify(x) === JSON.stringify(l[0])), l.map((x) => Object.values(x).slice(0, 4))); };
+  await room(H, { mode: 'tdm', count: 4 }, [[A, 'ANNA']]); await join(H, B, 'BEN'); await run([H, A, B], 16);
+  await same('C25: Team Deathmatch bots look the same on a joiner and a late joiner', [H, A, B], 6, 3);
+  await room(H, { mode: 'zombies' }, [[A, 'ANNA']]); for (let i = 0; i < 26; i++) { for (const p of [H, A]) await ev(p, () => window.__step(8, 50)); await sleep(4); }
+  await same('C25: zombies are zombies from the moment they appear', [H, A], 3, 1);
+  await room(H, { mode: 'infection', count: 3 }, [[A, 'ANNA']]); await ev(H, () => { const G = window.__frontline.G, b = G.bots.filter((q) => q.team === 0)[0]; G.player.team = 0; b.protectUntil = 0; const z = G.units.find((q) => q.team === 1) || b; window.__frontline.damage(b, 999, z, { weapon: 'knife' }); }); await run([H, A], 24); await join(H, B, 'BEN'); await run([H, A, B], 16);
+  await same('C25: infected bots too', [H, A, B], 3, 2);
+  await ev(H, () => { window.__frontline.G.player.team = 1; }); await run([H, A], 12); const h = (await unit(A, 'HOST')).style; check('C25: an infected host looks infected', h === 'infected', h);
+};
+
 //--- end of checks
 const list = [T1, T2, T3][part - 1];
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

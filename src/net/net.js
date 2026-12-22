@@ -804,7 +804,11 @@ function sendRoster(force) {
   const key = G.units.map((u) => `${u.id}:${u.team}:${u.soldier ? u.soldier.style : ''}`).join(',');
   if (!force && key === S.rosterKey) return;
   S.rosterKey = key;
-  bcast({ t: 'ro', u: G.units.map((u) => ({ id: u.id, n: u.isPlayer ? S.name : nameOf(u), tm: u.team, l: u.isPlayer ? lookFor(u.team, 0, G.match.mode, S.skin) : u.look || {}, w: wOf(u), hp: u.maxHealth, hu: u.isPlayer || u.remote ? 1 : 0, sy: u.soldier ? u.soldier.style : 'soldier' })) });
+  // DR-C25: the look goes along when somebody may not have it yet (a new unit, a new style, a newcomer = force), so the
+  // rosters of a busy wave stay small
+  const styleOf = (u) => (u.soldier ? u.soldier.style : G.match.mode === 'infection' && u.team === 1 ? 'infected' : 'soldier'); // the host has no soldier of their own: joiners must still see them infected
+  const look = (u) => { const st = styleOf(u); if (!force && u.roStyle === st) return undefined; u.roStyle = st; return u.isPlayer ? lookFor(u.team, 0, G.match.mode, S.skin) : u.look || {}; };
+  bcast({ t: 'ro', u: G.units.map((u) => ({ id: u.id, n: u.isPlayer ? S.name : nameOf(u), tm: u.team, l: look(u), w: wOf(u), hp: u.maxHealth, hu: u.isPlayer || u.remote ? 1 : 0, sy: styleOf(u) })) });
 }
 // vehicles in the snapshot: moving / crewed / changed ones every time, parked ones on keyframes only
 function vehDelta(key) {
@@ -871,10 +875,10 @@ function syncRoster(list) {
   for (const o of list) {
     seen.add(o.id);
     if (o.id === S.uid || S.proxies.has(o.id)) { const p = S.proxies.get(o.id); if (p) { setName(p, o.n); p.team = o.tm; if (o.sy && p.soldier && p.soldier.style !== o.sy) restyleSoldier(p.soldier, o.sy, (o.l || {}).accent); } else if (o.id === S.uid && G.player) G.player.team = o.tm; continue; }
-    const l = o.l || {}, zombie = l.style === 'zombie';
+    const l = o.l || {}, st = o.sy || l.style || 'soldier'; // DR-C25: sy is their style right now
     const u = makeUnit({ name: o.n, team: o.tm, maxHealth: o.hp, health: o.hp, proxy: true, hid: o.id, human: !!o.hu });
     u.look = l; u.weapon = o.w; u.buf = [];
-    u.soldier = makeSoldier({ ...l, weapon: zombie ? 'none' : o.w, style: l.style || 'soldier' });
+    u.soldier = makeSoldier({ ...l, weapon: st === 'zombie' ? 'none' : o.w, style: st, noHelmet: l.noHelmet || st !== 'soldier' });
     u.soldier.root.visible = false;
     S.proxies.set(o.id, u); G.units.push(u);
   }
@@ -937,7 +941,7 @@ function clientUpdate(dt) {
         u.x = st.x; u.y = st.y; u.z = st.z; u.yaw = st.yaw; u.aimPitch = st.p; u.crouchT = st.c; u.moveSpeed = st.ms;
         u.crouch = !!(st.f & 2); u.prone = !!(st.f & 4); u.grounded = !!(st.f & 8); u.adsT = st.f & 32 ? 1 : 0; u.zoomIdx = st.f & 64 ? 1 : 0;
         u.h = u.prone ? (PHYS.proneH || 0.6) : u.crouch ? PHYS.crouchH : PHYS.standH;
-        const w = WIDS[st.w]; if (w && w !== u.weapon && u.look.style !== 'zombie') { u.weapon = w; setSoldierGun(u.soldier, w); }
+        const w = WIDS[st.w]; if (w && w !== u.weapon && u.soldier.style !== 'zombie') { u.weapon = w; setSoldierGun(u.soldier, w); }
       }
       // keep buffer short
       while (u.buf.length > 2 && u.buf[1].n < rt - 0.5) u.buf.shift();

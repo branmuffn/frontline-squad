@@ -39,7 +39,8 @@ export function createBot(o) {
   const type = TYPES[o.type || 'soldier'];
   const u = makeUnit({ name: o.name, team: o.team, maxHealth: type.hp, health: type.hp });
   if (!o.type || o.type === 'soldier' || o.type === 'rusher' || o.type === 'marksman') Object.assign(o, { ...operatorLook(OPERATORS[(Math.random() * OPERATORS.length) | 0].id), ...o });
-  u.soldier = makeSoldier({ ...(o.body ? { body: o.body, hair: o.hair, hairStyle: o.hairStyle, beard: o.beard, face: o.face } : {}), uniform: o.uniform, accent: o.accent, weapon: type.claws ? 'none' : o.weapon, heavy: type.heavy, noHelmet: type.noHelmet || o.noHelmet, helmet: o.helmet, skin: o.skin, pattern: o.pattern, style: o.type === 'zombie' ? 'zombie' : o.type === 'infected' ? 'infected' : 'soldier' });
+  u.look = { ...(o.body ? { body: o.body, hair: o.hair, hairStyle: o.hairStyle, beard: o.beard, face: o.face } : {}), uniform: o.uniform, accent: o.accent, heavy: type.heavy, noHelmet: type.noHelmet || o.noHelmet, helmet: o.helmet, skin: o.skin, pattern: o.pattern, style: o.type === 'zombie' ? 'zombie' : o.type === 'infected' ? 'infected' : 'soldier' };
+  u.soldier = makeSoldier({ ...u.look, weapon: type.claws ? 'none' : o.weapon }); // DR-C25: u.look goes to joiners (net.js roster), so they build the same soldier
   u.soldier.root.visible = false;
   const w = WEAPONS[o.weapon];
   u.brain = {
@@ -63,7 +64,8 @@ export function createBot(o) {
 export function convertBot(u, type, weapon) {
   const b = u.brain; b.T = TYPES[type]; b.type = type; b.guns = [weapon]; setBotWeapon(u, weapon, false);
   b.alwaysHunt = true; b.target = null; b.state = 'patrol';
-  if (u.soldier) restyleSoldier(u.soldier, type === 'infected' ? 'infected' : 'soldier', type === 'infected' ? 0x6fbf4a : 0x888888);
+  u.look = { ...u.look, accent: type === 'infected' ? 0x6fbf4a : 0x888888 };
+  if (u.soldier) restyleSoldier(u.soldier, type === 'infected' ? 'infected' : 'soldier', u.look.accent);
 }
 
 // Ladder climbing, same speed and exit as the player's
