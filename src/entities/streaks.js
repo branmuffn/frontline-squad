@@ -73,14 +73,16 @@ export function remoteStreak(u, n) {
   G.mp.toRemote(u, { t: 'stk', n });
 }
 
-// a new Search & Destroy round (DR-A11): shells in the air, sentries and smoke go; earned rewards, crates and aircraft stay.
-// own = a joiner clearing only what the host doesn't send it (the host removes its sentries by message)
+// a new Search & Destroy round (DR-A11): shells in the air, sentries, smoke, choppers and gunships go; earned rewards and crates stay.
+// own = a joiner clearing only what the host doesn't send it (the host removes its sentries and choppers by message)
 export function clearPlaced(own) {
   streakState.shells.length = 0;
   for (const s of smokes) disposeObject(s.grp); smokes.length = 0;
   if (own) return;
   const m = host(); for (const s of streakState.sentries) { disposeObject(s.mesh); if (m) m.bcast({ t: 'sen', k: s.key }); }
   streakState.sentries.length = 0;
+  for (const c of streakState.choppers.slice()) chopperDown(c, false); // tells joiners too
+  streakState.gunships.length = 0;
 }
 export function resetStreaks() {
   streakState.ready.length = 0; streakState.uavUntil = 0; streakState.jamUntil = 0; streakState.shells.length = 0;

@@ -39,6 +39,14 @@ await T('9A Redeploy in Zombies costs a life, and the button says so', () => {
   const P = K.go({ mode: 'zombies' }); G.match.nextSpawnAt = 1e9; G.match.lives = 1; K.pause(); K.$('redeploy').click(); K.step(60, 50); o.last = [G.match.ended, P.alive]; return o;
 }, (r) => ['zombies', 'survival'].every((m) => r[m].label === 'Redeploy (costs a life)' && r[m].cost === 1 && r[m].state === 'dead' && r[m].back.join() === 'playing,true,100') && r.ffa.label === 'Redeploy' && r.ffa.cost === 0 && r.ffa.state === 'playing' && r.last.join() === 'true,false');
 
+// 14B: a chopper or gunship called in one round went on shooting in the next
+await T('14B a chopper and a gunship leave between Search & Destroy rounds', () => {
+  const F = window.__frontline, G = F.G, st = F.streakState, P = K.go({ mode: 'snd', count: 3 }), air = () => [st.choppers.length, st.gunships.length];
+  st.ready.push('chopper', 'gunship', 'air'); K.key('KeyF'); K.key('KeyF'); K.step(2); const during = air(), scene = st.choppers[0].m.root, r0 = G.match.hook.roundNo();
+  for (const b of G.bots) if (b.team !== P.team) { b.protectUntil = 0; F.damage(b, 9999, null, { weapon: 'fall' }); } K.step(2); const over = air(); K.step(90, 50);
+  return { during, over, rounds: G.match.hook.roundNo() - r0, after: air(), gone: !scene.parent, kept: st.ready.join() };
+}, (r) => r.during.join() === '1,1' && r.over.join() === '1,1' && r.rounds === 1 && r.after.join() === '0,0' && r.gone && r.kept === 'air');
+
 // ---- more
 
 await browser.close();
