@@ -79,6 +79,7 @@ function refreshMenu() {
       bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q === bt)); cb.onMapPreview(L.map); });
     });
   }
+  else drawPreview(mapSel.querySelector('[data-v="custom"] canvas'), MAP_LIST.find((d) => d.id === 'custom')); // DR-A21: your map may have changed in the editor
   mapSel.querySelectorAll('button').forEach((q) => q.classList.toggle('sel', q.dataset.v === L.map));
   refreshCounts(); refreshBest(); refreshSandbox(); refreshVehicles();
 }

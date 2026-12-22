@@ -211,6 +211,16 @@ await T('DR-A20 no war gear left behind the menu after quitting', () => {
   return { state: G.state, out, left: mine.filter((q) => q.parent).length, lists: [st.sentries.length, st.choppers.length, F.claymores ? F.claymores.length : -1, F.smokes ? F.smokes.length : -1].join() };
 }, (r) => r.state === 'menu' && r.out === 3 && r.left === 0 && r.lists === '0,0,0,0');
 
+// A21: the Custom Map tile was drawn once, before you built anything
+await T('DR-A21 the Custom Map tile shows what you built', () => {
+  const F = window.__frontline; if (F.G.state !== 'menu') K.quit(); F.ui.showScreen('menu'); const KEY = 'frontline_custom_map', old = localStorage.getItem(KEY);
+  const c = document.querySelector('#mapSel [data-v="custom"] canvas').getContext('2d'), draw = c.fillRect; let n = 0; c.fillRect = function (...a) { n++; return draw.apply(this, a); };
+  const shown = () => { n = 0; F.ui.showScreen('career'); F.ui.showScreen('menu'); return n; };
+  localStorage.setItem(KEY, JSON.stringify({ name: 'MY MAP', objs: [] })); const empty = shown();
+  localStorage.setItem(KEY, JSON.stringify({ name: 'MY MAP', objs: [{ t: 'box', x: 2, y: 0, z: 2, r: 0 }, { t: 'wall', x: 9, y: 0, z: 2, r: 0 }] })); const two = shown();
+  if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); delete c.fillRect; return { empty, two };
+}, (r) => r.empty > 0 && r.two === r.empty + 2);
+
 // ---- end solo
 await browser.close();
 
