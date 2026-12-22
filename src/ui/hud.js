@@ -112,6 +112,7 @@ export function setAmmo(P) {
 
 export function setStreaks(n, ready) {
   const picks = myPicks();
+  for (let i = 0; i < 3; i++) { const el = $('pip' + i); if (el) el.classList.toggle('hidden', i >= picks.length); } // DR-A22: with one or two picks the leftover numbers were for rewards you don't have
   picks.forEach((id, i) => { const el = $('pip' + i); if (!el) return; const k = killsFor(id); el.textContent = k; el.title = (STREAKS.find((s) => s.id === id) || {}).name || ''; el.classList.toggle('on', n >= k); });
   set('streakCount', 'text', n ? `${n} streak` : '');
   const r = ready ?? streakState.ready;

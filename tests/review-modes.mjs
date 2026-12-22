@@ -221,6 +221,13 @@ await T('DR-A21 the Custom Map tile shows what you built', () => {
   if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); delete c.fillRect; return { empty, two };
 }, (r) => r.empty > 0 && r.two === r.empty + 2);
 
+// A22: with one or two killstreaks equipped the HUD kept numbers for rewards you don't have
+await T('DR-A22 the HUD shows only the killstreaks you picked', () => {
+  const st = window.__frontline.G.profile.streaks, keep = st.picks, o = [], row = () => [0, 1, 2].filter((i) => !K.$('pip' + i).classList.contains('hidden')).map((i) => K.$('pip' + i).textContent).join();
+  for (const p of [['chopper'], ['uav', 'air'], ['uav', 'mortar', 'sentry']]) { st.picks = p; K.go({ mode: 'ffa' }, 2); o.push(row()); }
+  st.picks = keep; return o;
+}, (r) => r.join('|') === '9|3,11|3,5,7');
+
 // ---- end solo
 await browser.close();
 
