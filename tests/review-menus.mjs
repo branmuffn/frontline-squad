@@ -75,7 +75,7 @@ await ev(HELP);
   const m = await ev(() => { const o = []; play(); key('Escape', document.body); o.push(at()); kb($('pauseSettings')); o.push(at()); kb($('settingsDone')); o.push(at()); kb($('resume')); __step(5); o.push(F.G.state); F.endMatch('time'); __step(900); o.push(at()); kb($('endMenu')); o.push(at(), F.G.state);
     play({ mode: 'range', count: 0 }); key('KeyB', document.body); o.push(at()); kb(q('#armPrimary [data-r=l96]')); o.push(at()); kb(q('#armPrimary [data-r=l96]')); key('Escape', document.body); key('Escape', document.body); leave(); return o; });
   check('DR-E7 match: pause, end screen and weapon menu start at their title; back from Settings to its button', eq(m, ['title:pause', 'title:settings', 'pauseSettings', 'playing', 'title:end', 'title:menu', 'menu', 'title:armory', 'armPrimary l96']), m);
-  const p = await ev(() => { const o = []; tapOn($('openSettings')); o.push(at()); const b = q('#qualSel [data-v=max]'); tapOn(b); o.push(at()); tapOn($('resetSettings')); tapOn($('settingsDone')); o.push(at()); return o; });
+  const p = await ev(() => { const o = []; tapOn($('openSettings')); o.push(at()); tapOn(q('#setTabs [data-tab=graphics]')); const b = q('#qualSel [data-v=max]'); tapOn(b); o.push(at()); tapOn($('resetSettings')); tapOn($('settingsDone')); o.push(at()); return o; });
   check('DR-E7 mouse and touch: no button is ever given the focus (so no ring can appear), titles have no ring', eq(p, ['title:settings', '!', 'title:menu']) && /h1:focus, h2:focus \{ outline: none; \}/.test(css), p);
 }
 { // DR-E8: screen readers hear which option is chosen
@@ -92,6 +92,11 @@ await ev(HELP);
     $('openSettings').click(); go('keys'); b().click(); o.push(!!F.input.capture, b().textContent); go('controls'); o.push(!!F.input.capture, key('Tab', $('set_volume')), k.reload, k.scoreboard); go('keys'); o.push(b().textContent);
     b().click(); key('KeyN', document.body); o.push(k.reload); b().click(); key('KeyR', document.body); o.push(k.reload); $('settingsDone').click(); return o; });
   check('DR-E16 another Settings tab cancels "Press a key"; picking a key still works', eq(r, [true, 'Press a key…', false, false, 'KeyR', 'Tab', 'R', 'KeyN', 'KeyR']), r);
+}
+{ // DR-E16: nor when the screen changes by itself (a multiplayer match ends while the pause menu waits for a key)
+  const r = await ev(() => { const k = F.G.profile.settings.keys, o = []; play(); key('Escape', document.body); $('pauseSettings').click(); q('#setTabs [data-tab=keys]').click(); q('#binds [data-a=reload]').click(); o.push(!!F.input.capture);
+    window.__NET_OPTS = { nobroker: true }; F.openMp('The host left.'); o.push(!!F.input.capture, key('Tab', document.body), k.reload); k.reload = 'KeyR'; $('mpBack').click(); F.ui.showPause(); leave(); return o; });
+  check('DR-E16 a screen that changes by itself cancels "Press a key" too', eq(r, [true, false, false, 'KeyR']), r);
 }
 { // DR-E17: the Enter that picks a Chinese / Japanese / Korean word doesn't send the chat
   const r = await ev(() => { const o = [], i = $('chatIn'), up = () => !i.classList.contains('hidden'); play(); F.G.mp = { live: true }; key('KeyT', document.body); o.push(up()); i.value = 'ni hao';

@@ -22,7 +22,7 @@ const SCREENS = ['menu', 'streaks', 'loadout', 'settings', 'career', 'controls',
 let cb = null, back = 'menu';
 
 export function showScreen(id) {
-  leaveScreen();
+  leaveScreen(); input.capture = null; // DR-E16: however a screen changes (the host may end the match meanwhile), "Press a key" is over
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   document.body.classList.toggle('in-menu', !!id);
   if (id === 'menu') refreshMenu();
@@ -545,7 +545,7 @@ export function initMenus(callbacks) {
   $('pasteGo').addEventListener('click', () => doImport($('pasteText').value));
   $('openStreaks').addEventListener('click', () => { refreshStreaks(); open('streaks'); });
   $('streaksDone').addEventListener('click', () => showScreen('menu'));
-  $('settingsDone').addEventListener('click', () => { input.capture = null; showScreen(back); });
+  $('settingsDone').addEventListener('click', () => showScreen(back));
   $('controlsDone').addEventListener('click', () => showScreen(back));
   $('xhEdit').addEventListener('click', () => { $('xhPop').classList.toggle('hidden'); $('xhMsg').textContent = 'Share your crosshair with the code, or paste a friend’s.'; refreshXh(); });
   $('xhX').addEventListener('click', () => $('xhPop').classList.add('hidden'));
