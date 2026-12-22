@@ -108,6 +108,13 @@ await page.evaluate(() => {
   check('B12 passive bots throw no frags (normal ones do)', r.passive === 0 && r.normal > 0, r);
 }
 
+{ // B14: the planned reload stays with the emptied gun
+  const r = await page.evaluate(() => { const F = window.__frontline, P = go({ mode: 'ffa' }, { primary: 'l96' }), c = clear(4); put(P, c.x, 0, c.z); P.ammo.l96.mag = 1; P.ammo.usp.mag = 10;
+    F.input.fire = true; __step(1); F.input.fire = false; const mag = P.ammo.l96.mag; __step(6); tap('Digit2'); let own = false; for (let i = 0; i < 90; i++) { __step(1); own = own || P.reloadStart >= 0; }
+    tap('Digit1'); __step(90); P.ammo.l96.mag = 1; F.input.fire = true; __step(1); F.input.fire = false; __step(70); return { mag, pistolReloaded: own, usp: P.ammo.usp.mag, sniperReloads: P.reloadStart >= 0 }; });
+  check('B14 last sniper round, swap: the pistol is left alone; staying on it still reloads', r.mag === 0 && !r.pistolReloaded && r.usp === 10 && r.sniperReloads, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
