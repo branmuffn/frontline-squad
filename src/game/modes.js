@@ -267,6 +267,7 @@ function zGive(id) {
   if (guns.includes(id)) { const w = WEAPONS[id]; P.ammo[id] = { mag: w.mag, res: w.reserve }; hud.setAmmo(P); return; }
   if (guns.length < max) guns.push(id);
   else { const held = P.weapons[P.slot]; const i = guns.indexOf(held); guns[i >= 0 ? i : 0] = id; }
+  delete P.ammo[id]; // DR-A8: a gun you had before comes back full, not with the empty magazine it left with
   giveWeapons([...guns, 'knife'], id);
   P.zKeep = [...guns, 'knife'];
 }

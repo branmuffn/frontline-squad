@@ -79,6 +79,15 @@ await T('DR-A6 an infected player keeps their speed after Redeploy', () => {
   const before = P.speedMul; K.pauseThen('redeploy'); K.step(3); return { team: P.team, state: G.state, before, after: P.speedMul };
 }, (r) => r.team === 1 && r.state === 'playing' && r.before === 1.25 && r.after === 1.25);
 
+// A8: "Buy back" sold you the gun with the ammo it had when you swapped it away (0 / 0)
+await T('DR-A8 a gun bought back in Zombies comes with ammo', () => {
+  const G = window.__frontline.G, P = K.go({ mode: 'zombies' }); G.match.points = 20000; G.match.nextSpawnAt = 1e9;
+  const buy = (name) => { for (const p of G.world.pickups) { K.put(P, p); K.step(1); const t = K.$('prompt').textContent; if (t.includes(name)) { K.key('KeyE'); K.step(2); return t; } } return ''; };
+  buy('MP5'); const full = { ...P.ammo.mp5 }; P.ammo.mp5 = { mag: 0, res: 0 };
+  P.slot = P.weapons.indexOf('mp5'); buy('M870'); const gone = !P.weapons.includes('mp5'), prompt = buy('MP5');
+  return { full, gone, prompt, now: P.ammo.mp5, has: P.weapons.includes('mp5') };
+}, (r) => r.gone && /Buy back/.test(r.prompt) && r.has && r.full.mag > 0 && r.now.mag === r.full.mag && r.now.res === r.full.res);
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));
