@@ -151,6 +151,13 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   check('DR-D6 rail gun: only after the host handed one over this match, or at the range', !before && N.railOk(u, 'rail', false) && N.railOk(unit(), 'rail', true) && guns.every((id) => id === 'rail' || N.railOk(unit(), id, false)));
 }
 
+// DR-D8: a grenade / rocket passed on holds only its own fields, and those are unchanged
+{
+  const a = [1, 2, 3, 4, 5, 6, 2.5], gr = N.spawnMsg({ t: 'gr', o: 5, a: [...a, 'x'.repeat(9999)], k: 'smoke', more: 'x'.repeat(9999) }), rk = N.spawnMsg({ t: 'rk', a: [...a, 'x'.repeat(9999), 9], k: 'x', more: 1 });
+  check('DR-D8 passed on: only the grenade\'s or rocket\'s own fields', JSON.stringify([gr, rk]) === JSON.stringify([{ t: 'gr', a, k: 'smoke' }, { t: 'rk', a: [...a, 1] }]), [gr, rk]);
+  check('DR-D8 passed on: a real rocket is the same as before', JSON.stringify(N.spawnMsg({ t: 'rk', o: 1, a: [...a, 0] })) === JSON.stringify({ t: 'rk', a: [...a, 0] }));
+}
+
 console.log(JSON.stringify(out, null, 1));
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'ALL OK guard');
 process.exit(fails.length ? 1 : 0);

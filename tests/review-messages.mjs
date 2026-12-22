@@ -7,6 +7,7 @@
 //  - DR-D5: text as a position is ignored
 //  - DR-D6: hits come no faster than the gun can fire, with room for 3 s of them arriving at once after a lag spike
 //  - DR-D7: a connection that never says hello can't chat or vote, and doesn't keep its seat
+//  - DR-D8: the host passes on only a grenade's own numbers
 // The honest side of every rule is checked too: normal play must never be refused. The pure rules: tests/guard.mjs (node).
 // usage: node tests/review-messages.mjs        (FPS_LOOPBACK=1 to connect over 127.0.0.1, see README)
 import { createRequire } from 'module';
@@ -198,6 +199,16 @@ const odd = (C, id) => ev(C, (i) => document.getElementById(i).querySelectorAll(
     const k = await ev(H, () => { const F = window.__frontline, u = F.G.units.find((q) => q.name === 'BRAVO'); F.worldprops.dropWeapon('rail', u.x + 0.5, u.y, u.z, null, true); return F.worldprops.drops.at(-1).key; });
     await fromJoiner(C, { t: 'take', k }, ...hit('rail', 160, 16)); left = await hp();
     check('DR-D6: after picking one up, a slug through 16 enemies counts in full', 60000 - left === 16 * 160, 60000 - left);
+  }
+  // ---- DR-D8: what the host passes on ----
+  {
+    const C2 = Cs[1]; await run(400);
+    await ev(H, () => { const r = window.__frontline.net.session.remotes.find((q) => q.name === 'CHARLIE'), o = r.link._sendRel; window.__out = []; r.link._sendRel = (s) => { if (/"t":"(gr|rk)"/.test(s)) window.__out.push(s); o(s); }; });
+    await ev(C2, () => { window.__n0 = window.__frontline.grenades.length; });
+    const p = await ev(H, () => { const u = window.__frontline.G.units.find((q) => q.name === 'BRAVO'); return [u.x, u.y + 1.5, u.z]; });
+    await fromJoiner(C, { t: 'gr', o: 0, a: [...p, 1, 2, 0, 2.5, 'y'.repeat(50000)], k: 'smoke', more: 'x'.repeat(50000) }); await sleep(60);
+    const s = await ev(H, () => window.__out), n = await ev(C2, () => window.__frontline.grenades.length - window.__n0);
+    check('DR-D8: a grenade is passed on without the extra data, and still seen by the others', s.length === 1 && s[0].length < 300 && n === 1, { sizes: s.map((q) => q.length), n });
   }
   // ---- DR-D4: hello again and again ----
   {

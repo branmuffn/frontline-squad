@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg } from './guard.js';
 import { placeClaymore, netClaymore } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer } from '../entities/streaks.js';
@@ -563,7 +563,7 @@ function hostMsg(r, m) {
     }
     case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
     case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
-    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
+    case 'gr': case 'rk': if (spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m = spawnMsg(m); m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
     case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d) toggleDoor(d); break; } // MP-12: range-checked
     case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; if (c && typeof m.a === 'number' && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; } // MP-12
     case 'take': {

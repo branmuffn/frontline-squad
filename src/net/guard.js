@@ -67,6 +67,9 @@ export const driveOk = (a) => Array.isArray(a) && (a.length === 12 || a.length =
 // "too far? then refuse" check catches: that soldier couldn't be hit and could reach everything.
 export const stateOk = (m) => Number.isFinite(m.n) && near([m.x, m.y, m.z], 1e4) && near([m.yaw, m.p, m.c, m.ms, m.f], 1e6);
 
+// DR-D8: what the host passes on is built fresh from the checked fields, never the joiner's own message with its extras
+export const spawnMsg = (m) => (m.t === 'gr' ? { t: 'gr', a: m.a.slice(0, 7), k: m.k } : { t: 'rk', a: [...m.a.slice(0, 7), m.a[7] ? 1 : 0] });
+
 // 'hit' (a joiner's bullet / knife hit on someone): claimed damage within what that weapon can do
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
 
