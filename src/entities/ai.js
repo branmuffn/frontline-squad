@@ -157,7 +157,7 @@ export function resetBotForSpawn(u, x, y, z, yaw) {
   u.damagers.clear();
   const b = u.brain;
   if (b.guns[0] !== b.weapon) setBotWeapon(u, b.guns[0], false);
-  b.climb = null; b.loot = null; u.onLadder = false;
+  b.climb = null; b.loot = null; b.board = null; u.onLadder = false; // DR-B22: a reserved vehicle seat too
   b.wantCrouch = false; // a bot that died crouched in cover comes back standing (same bug as the player's, Brian 12-20)
   Object.assign(b, { state: 'patrol', path: null, pathI: 0, goal: null, target: null, visible: false, lastSeen: -99, lastKnown: null, burst: 0, mag: b.magMax, reloadUntil: 0, cover: null, wantCover: false, investigate: null, evade: null, grenades: 1, thinkAt: G.now + rand(0.1, 0.4), reactAt: G.now + 0.6, stuck: 0, aimStart: 0, wantCrouch: false });
   const s = u.soldier; s.deathT = -1; s.root.visible = true; s.root.position.set(x, y, z); s.pose.rotation.set(0, 0, 0);

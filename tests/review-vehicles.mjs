@@ -152,6 +152,12 @@ await page.evaluate(() => {
   check('F7 a wreck that respawned is freed, paint too', r.wreck.back && r.wreck.freed >= r.wreck.own && !r.wreck.sharedFreed, r.wreck);
 }
 
+{ // B22: a dead bot's seat reservation goes
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G; go({ mode: 'tdm', map: 'gorge', count: 3 }, {}, { vehicles: true }, {}, 30); let b = null; for (let i = 0; i < 300 && !b; i++) { __step(2); b = G.bots.find((q) => q.alive && q.brain.board); } if (!b) return null; b.protectUntil = 0;
+    F.damage(b, 999, null, { weapon: 'fall' }); const dead = !b.alive; let held = null; for (let i = 0; i < 240 && held === null; i++) { __step(1); if (b.alive) held = !!b.brain.board; } return { dead, back: b.alive, seatStillHeld: held }; });
+  check('B22 back from the dead: no seat reserved', r && r.dead && r.back && r.seatStillHeld === false, r);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;
