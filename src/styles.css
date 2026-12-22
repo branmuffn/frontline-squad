@@ -704,7 +704,9 @@ body.touch .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px
 /* Phone menus. Main menu A (Brian, 2026-11-15; replaces M2): touch screens held sideways (short screens) get two columns,
    mode + map on the left; logo, bot skill, opponents, the other screens and a big Deploy on the right. No scrolling. */
 @media (max-height: 560px) {
-  body.touch #menu { padding: 0; align-items: stretch; }
+  /* Brian 12-22 (choice 26 A): the right side is dark like the left. The fade ended before it, so its headings and buttons
+     stood on the bright map. In between, a little of the map still shows. */
+  body.touch #menu { padding: 0; align-items: stretch; background: linear-gradient(90deg, rgba(9, 12, 14, 0.95) 0%, rgba(9, 12, 14, 0.88) 42%, rgba(9, 12, 14, 0.7) 57%, rgba(9, 12, 14, 0.9) 66%, rgba(9, 12, 14, 0.92) 100%); }
   body.touch #menu .menu-col { width: 100%; max-width: none; height: 100%; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 33vw, 320px);
     grid-template-rows: auto minmax(0, 1fr); gap: 0 16px; padding: calc(8px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
   body.touch #menu .menu-l { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; overflow-y: auto; padding-top: 4px; }
