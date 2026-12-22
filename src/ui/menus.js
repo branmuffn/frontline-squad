@@ -13,6 +13,7 @@ import { showPreview, stopPreview, gunThumb } from './preview.js';
 import { setScene, stinger } from '../engine/music.js';
 import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
+import { copyText } from './clip.js';
 import { requestPersist } from '../engine/persist.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
 import { initFocus, leaveScreen, enterScreen, keepFocus, markSel } from './focus.js';
@@ -545,7 +546,7 @@ export function initMenus(callbacks) {
   $('controlsDone').addEventListener('click', () => showScreen(back));
   $('xhEdit').addEventListener('click', () => { $('xhPop').classList.toggle('hidden'); $('xhMsg').textContent = 'Share your crosshair with the code, or paste a friend’s.'; refreshXh(); });
   $('xhX').addEventListener('click', () => $('xhPop').classList.add('hidden'));
-  $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; try { navigator.clipboard.writeText(c); $('xhMsg').textContent = 'Copied ' + c; } catch (e) { $('xhMsg').textContent = c; } });
+  $('xhCopy').addEventListener('click', () => { const c = hud.crosshairCode(); $('xhCode').value = c; copyText(c).then((ok) => { $('xhMsg').textContent = ok ? 'Copied ' + c : 'Copy the code from the box.'; }); }); // DR-E23: says so only when it was
   $('xhApply').addEventListener('click', () => { const r = hud.readCrosshairCode($('xhCode').value); if (!r) { $('xhMsg').textContent = 'That isn’t a crosshair code (it looks like FX1-eaf2e4-9-2-10-7).'; return; }
     const s = G.profile.settings; s.crosshair = r.color; s.xh = r.xh; saveProfile(); cb.onSetting('crosshair'); $('xhCode').blur(); refreshSettings(); $('xhMsg').textContent = 'Crosshair applied.'; });
   $('resetSettings').addEventListener('click', () => { resetSettings(); phoneGraphics(); for (const k of ['sens', 'fov', 'volume', 'music', 'shadows', 'showFps', 'crosshair', 'renderScale', 'names', 'quality', 'scopeToggle', 'touch']) cb.onSetting(k); refreshSettings(); }); // DR-E13: the last two kept running

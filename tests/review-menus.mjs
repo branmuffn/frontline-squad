@@ -118,6 +118,12 @@ await ev(HELP);
   check('DR-E22 bot skill, killstreak and key buttons have names of their own', !!r.skill && r.streaks && r.binds && eq(r.fwd, ['Move forward: W', 'Move forward: press a key']), r);
   check('DR-E22 status lines are announced; the lobby chat adds only the new line, keeps 40 and starts empty in a new room', eq(r.live, ['status', 'status', 'log', 'alert']) && r.log[0] && / one$/.test(r.log[1]) && / two$/.test(r.log[2]) && r.len[0] === 40 && / m44$/.test(r.len[1]) && !r.fresh, r);
 }
+{ // DR-E23: the crosshair's Copy only says so when the browser took it
+  const r = await ev(async () => { const o = [], c = { writeText: () => Promise.reject(new Error('refused')) }; Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => c });
+    const go = async () => { $('xhCopy').click(); await new Promise((r) => setTimeout(r, 60)); o.push($('xhMsg').textContent.replace($('xhCode').value, 'CODE')); };
+    $('openSettings').click(); q('#setTabs [data-tab=gameplay]').click(); $('xhEdit').click(); await go(); c.writeText = () => Promise.resolve(); await go(); $('xhX').click(); $('settingsDone').click(); return o; });
+  check('DR-E23 crosshair Copy: a refusal says to copy from the box, success says Copied', eq(r, ['Copy the code from the box.', 'Copied CODE']), r);
+}
 { // DR-E19: an invite link in a browser with a saved name, without one, and with site data blocked
   const html = fs.readFileSync(new URL('../dist-standalone/frontline_solo_ops.html', import.meta.url), 'utf8');
   await page.addInitScript('window.__NET_OPTS = { nobroker: true };');
