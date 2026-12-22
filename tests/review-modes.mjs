@@ -88,6 +88,15 @@ await T('DR-A8 a gun bought back in Zombies comes with ammo', () => {
   return { full, gone, prompt, now: P.ammo.mp5, has: P.weapons.includes('mp5') };
 }, (r) => r.gone && /Buy back/.test(r.prompt) && r.has && r.full.mag > 0 && r.now.mag === r.full.mag && r.now.res === r.full.res);
 
+// A9: the end after the last life ran on a wall-clock timer: under the Pause menu, and a frame after the respawn
+await T('DR-A9 the last life ends on the match clock, not under the Pause menu', async () => {
+  const G = window.__frontline.G, P = K.go({ mode: 'survival' }), o = {}; G.match.lives = 1; K.fall(P); K.step(30);
+  K.pauseThen('pauseTitle'); await new Promise((r) => setTimeout(r, 1900)); o.paused = [G.state, K.$('pause').classList.contains('hidden')];
+  K.$('resume').click(); K.step(2); o.resumed = G.state; o.back = 0;
+  for (let i = 0; i < 120 && G.state === 'dead'; i++) { K.step(1); if (P.alive) o.back++; }
+  o.end = G.state; o.reason = K.$('endTitle').textContent; return o;
+}, (r) => r.paused[0] === 'paused' && !r.paused[1] && r.resumed === 'dead' && r.back === 0 && ['ended', 'finale'].includes(r.end));
+
 // ---- end
 await browser.close();
 check('no page errors', !errors.length, errors.slice(0, 3));

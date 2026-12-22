@@ -190,8 +190,10 @@ export function pickSpawn(u, opts = {}) {
   return best;
 }
 
-// a delayed end must not end the next match (Esc -> Restart within the delay)
-const endLater = (m, reason, ms) => setTimeout(() => { if (G.match === m) endMatch(reason); }, ms);
+// A delayed end, on the match clock (updateMatch checks it). DR-A9: it was a wall-clock timer, so pausing after your last
+// death ended the match behind the Pause menu, and at 60 fps you came back to life for one frame first. It lives on the
+// match, so it can't end the next one either (Esc -> Restart within the delay).
+function endLater(m, reason, ms) { const at = G.now + ms / 1000; if (!m.endAt || at < m.endAt) { m.endAt = at; m.endWhy = reason; } }
 export function onKill(credited, victim, info) {
   const m = G.match; if (!m || m.ended) return;
   m.killsTotal++;
@@ -293,6 +295,7 @@ export function updateMatch(dt) {
   }
   // the host runs the rules (also while a joiner reconnects after a drop, MP-1: it must not end rounds on its own)
   if (G.mp && G.mp.client && (G.mp.live || G.mp.reconnecting)) { if (m.hook && m.hook.clientUpdate) m.hook.clientUpdate(dt); return; }
+  if (m.endAt && G.now >= m.endAt) { endMatch(m.endWhy); return; } // before anyone respawns
   m.elapsed += dt;
   if (m.timed) {
     m.time -= dt;
