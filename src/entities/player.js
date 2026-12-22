@@ -334,7 +334,7 @@ export function grenadePress() {
 export function grenadeRelease() {
   if (!P || P.cookStart < 0 || !P.alive) return;
   const held = G.now - P.cookStart;
-  P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; P.throwStart = G.now;
+  P.cookStart = -1; if (!(G.match.rules && G.match.rules.infAmmo)) P.grenades--; P.throwStart = G.now; P.protectUntil = 0; // DR-B3: like a shot or a stab
   aimDir(_d);
   const o = cam(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   throwGrenade(P, o.x + _d.x * 0.4 - rx * 0.15, o.y + _d.y * 0.4 - 0.05, o.z + _d.z * 0.4 - rz * 0.15,

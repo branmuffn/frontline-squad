@@ -431,7 +431,7 @@ function runOver(v, driver) {
 // ---------- mounted gun ----------
 function fireMG(v, u, dirx, diry, dirz, ox, oy, oz, spread = 0.02) {
   if (v.overheated || G.now < v.fireAt) return;
-  const w = WEAPONS.m2;
+  const w = WEAPONS.m2; u.protectUntil = 0; // DR-B3
   v.fireAt = G.now + w.rate; v.heat = Math.min(1, v.heat + 0.032); G.mgShots = (G.mgShots || 0) + (u.isPlayer ? 0 : 1);
   if (v.heat >= 1) { v.overheated = true; play('dry', null, { gain: 0.8 }); }
   const d = { x: 0, y: 0, z: 0 }; coneDir(dirx, diry, dirz, u.isPlayer ? 0.008 : spread, d);

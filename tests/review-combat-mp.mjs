@@ -57,6 +57,26 @@ async function room(mode, map) {
   check('B2b the host sets it off and the joiner is hurt', blast === 1 && low < 60 && mine.hp < 60 && mine.left === 1, { blast, low, mine });
 }
 
+{ // B3, and that the host still believes honest hits (B7, B9)
+  const { H, C, run } = await room('tdm', 'yard');
+  const place = async (gap) => { await run(20);
+    for (let i = 0; i < 40 && (await ev(H, () => window.__frontline.G.state)) !== 'playing'; i++) await run(20); // the joiner faces the host's player across `gap` metres of open ground, on both pages
+    const c = await ev(H, () => { const F = window.__frontline, G = F.G, ph = F.physics, b = G.world.bounds; for (let x = b.minX + 6; x < b.maxX - 6; x++) for (let z = b.minZ + 6; z < b.maxZ - 6; z++) if (!ph.blocked(x, z, 5, -0.44, 6) && !ph.supportHeight(x, z, 4, 8)) return { x, z }; });
+    await ev(H, (a) => { const G = window.__frontline.G, P = G.player; Object.assign(P, { x: a.x, y: 0, z: a.z - a.gap, health: 100, protectUntil: 0 }); for (const b of G.bots) b.dummy = true; }, { ...c, gap });
+    await ev(C, (a) => Object.assign(window.__frontline.G.player, { x: a.x, y: 0, z: a.z, yaw: 0, pitch: 0, vx: 0, vz: 0 }), { ...c, gap }); await run(30);
+  };
+  const hostHp = () => ev(H, () => window.__frontline.G.player.health), prot = () => ev(H, () => { const G = window.__frontline.G, u = G.units.find((q) => q.remote); return u.protectUntil > G.now; });
+  await place(4); await ev(H, () => { const G = window.__frontline.G; G.units.find((q) => q.remote).protectUntil = G.now + 60; });
+  const before = await prot(); await ev(C, () => { const F = window.__frontline; F.G.player.pitch = -0.06; F.input.fire = true; }); await run(12); await ev(C, () => { window.__frontline.input.fire = false; }); await run(20);
+  check('B3 a joiner who shoots loses spawn protection on the host', before && !(await prot()), before);
+  check('a joiner\'s shots still hurt the host', (await hostHp()) < 100, await hostHp());
+  await place(1.4); await ev(C, () => { const F = window.__frontline; F.giveWeapons(['m4', 'usp', 'knife'], 'knife'); }); await run(60); await ev(C, () => { const F = window.__frontline; F.input.h.onMouseDown(0); }); await run(30);
+  check('a joiner\'s knife still hits', (await hostHp()) < 100, [await hostHp(), await ev(C, () => { const G = window.__frontline.G, P = G.player; return { w: P.weapons[P.slot], a: P.alive, s: G.state, u: G.units.map((u) => [u.x - P.x, u.z - P.z, u.alive, u.team, u.protectUntil > G.now].join()) }; })]);
+  await place(4); const g = await ev(C, () => { const F = window.__frontline, P = F.G.player; P.pitch = -0.9; const n = P.grenades; for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyG' })); window.__step(1); return { had: n, left: P.grenades }; });
+  let seen = 0; for (let i = 0; i < 10 && !seen; i++) { await run(4); seen = await ev(H, () => window.__frontline.grenades.length); } await run(200);
+  check('a joiner\'s frag lands on the host and hurts', g.left === g.had - 1 && seen === 1 && (await hostHp()) < 100, { g, seen, hp: await hostHp(), st: await ev(H, () => [window.__frontline.G.state, window.__frontline.G.player.x, window.__frontline.G.player.z]) });
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(JSON.stringify(out)); console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK review-combat-mp');
 process.exitCode = fail.length ? 1 : 0;

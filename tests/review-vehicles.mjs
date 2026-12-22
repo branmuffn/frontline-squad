@@ -1,0 +1,50 @@
+// Deep review 2026-12-22 (DR-B..., DR-F...): vehicles. Bot drivers and gunners, getting in and out, wrecks, engine sound.
+// The on-foot half is tests/review-combat.mjs. usage: node tests/review-vehicles.mjs
+import { open } from './harness.mjs';
+const NAME = 'review-vehicles';
+const failed = [], check = (id, ok, info) => { console.log(ok ? 'ok  ' : 'FAIL', id, JSON.stringify(info)); if (!ok) failed.push(id); };
+const { browser, page, errors } = await open({ stub: true, w: 320, h: 240 });
+await page.evaluate(() => {
+  const F = window.__frontline, G = F.G, ph = F.physics, W = window; F.input.freeLook = true;
+  const base = JSON.stringify([G.profile.loadout, G.profile.lobby]);
+  // a fresh match with the default gear, plus the overrides: go({ mode, map, count }, { grenade: 'smoke' }, { vehicles: true }, { god: true })
+  W.go = (c, gear, lobby, sandbox, n = 60) => {
+    const [a, b] = JSON.parse(base); Object.assign(G.profile.loadout, a, gear); Object.assign(G.profile.lobby, b, lobby); Object.assign(G.profile.lobby.sandbox, sandbox);
+    F.input.fire = false; F.deploy({ mode: 'sandbox', map: 'yard', skill: 5, count: 0, power: false, ...c }); G.deployUntil = 0; W.__step(n); // straight past the 3 s countdown
+    return G.player;
+  };
+  W.key = (code, up) => W.dispatchEvent(new KeyboardEvent(up ? 'keyup' : 'keydown', { code }));
+  W.tap = (code) => { W.key(code); W.key(code, true); };
+  W.r2 = (v) => Math.round(v * 100) / 100;
+  W.put = (u, x, y, z, yaw = 0) => Object.assign(u, { x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy: 0, grounded: true, protectUntil: 0 });
+  // a flat open place with nothing within R metres
+  const spots = {}; W.clear = (R) => (spots[G.match.map + R] = spots[G.match.map + R] || find(R));
+  const find = (R) => { const b = G.world.bounds;
+    for (let x = b.minX + R + 1; x < b.maxX - R; x++) for (let z = b.minZ + R + 1; z < b.maxZ - R; z++) {
+      if (ph.blocked(x, z, R, -0.44, 6)) continue;
+      let ok = true; for (let a = 0; a < 6.28 && ok; a += 0.4) for (let r = 0; r <= R; r++) if (ph.supportHeight(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.3, 8) > 0.02) { ok = false; break; }
+      if (ok) return { x, z };
+    } return null; };
+  // an extra wall on the (cached) map; unwall() takes them all out again
+  const extra = []; const hash = () => ph.buildHash(G.world);
+  W.wall = (minX, maxX, minY, maxY, minZ, maxZ) => { const c = { minX, maxX, minY, maxY, minZ, maxZ, mat: 'concrete' }; extra.push(c); G.world.colliders.push(c); hash(); return c; };
+  W.unwall = () => { G.world.colliders = G.world.colliders.filter((c) => !extra.includes(c)); extra.length = 0; hash(); };
+});
+// a match with vehicles on: ride(type, cfg) also puts you in the driver's seat of one standing in the open
+await page.evaluate(() => {
+  const W = window, F = W.__frontline;
+  W.V = (type) => F.vehicles.find((v) => v.type === type);
+  W.park = (v, x, z, y = 0, yaw = 0) => { Object.assign(v, { x, y, z, yaw, vx: 0, vz: 0, vy: 0, speed: 0, steer: 0 }); W.__step(1); };
+  W.ride = (type, cfg, gear, sandbox) => { const P = W.go({ map: 'radar', ...cfg }, gear, { vehicles: true }, sandbox), v = W.V(type), c = W.clear(7); W.park(v, c.x, c.z); W.put(P, c.x + v.spec.hw + 0.8, 0, c.z); W.__step(1); W.tap('KeyE'); W.__step(2); return { P, v, c, in: P.vehicle === v }; };
+});
+
+{ // B3: a mounted gun ends spawn protection too
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, P = go({ map: 'radar', count: 1, skill: 9 }, {}, { vehicles: true }, { god: true }), v = V('jeep'), b = G.bots[0], c = clear(8); park(v, c.x, c.z); F.enterVehicle(b, v, 1);
+    b.protectUntil = 1e9; const n = G.mgShots || 0; for (let i = 0; i < 400 && (G.mgShots || 0) === n; i++) { put(P, c.x, 0, c.z - 7); __step(1); } return { fired: (G.mgShots || 0) > n, protected: b.protectUntil > G.now }; });
+  check('B3 a jeep gunner who fires loses spawn protection', r.fired && !r.protected, r);
+}
+
+check('no page errors', !errors.length, errors.slice(0, 3));
+console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
+process.exitCode = failed.length ? 1 : 0;
+await browser.close();

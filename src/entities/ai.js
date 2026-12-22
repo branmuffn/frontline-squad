@@ -391,13 +391,14 @@ function botThrow(u, at, d) {
   const v = Math.min(19, Math.sqrt(g * d / Math.sin(2 * th)) * 0.92);
   const dx = (at.x - u.x) / d, dz = (at.z - u.z) / d;
   throwGrenade(u, u.x + dx * 0.5, u.y + 1.6, u.z + dz * 0.5, dx * Math.cos(th) * v, Math.sin(th) * v, dz * Math.cos(th) * v, rand(2.1, 2.6));
-  b.grenades--; b.grenadeAt = G.now + 14;
+  b.grenades--; b.grenadeAt = G.now + 14; u.protectUntil = 0;
   play('pin', { x: u.x, y: u.y + 1.5, z: u.z }, { gain: 0.6 });
 }
 
 
 function fire(u, cfg) {
   const b = u.brain, t = b.target, w = WEAPONS[b.weapon];
+  u.protectUntil = 0; // DR-B3: attacking ends spawn protection, same rule as the player's
   const my = u.y + (u.crouch ? 0.98 : 1.38);
   const mx = u.x - Math.sin(u.yaw) * 0.72 + Math.cos(u.yaw) * 0.08, mz = u.z - Math.cos(u.yaw) * 0.72 - Math.sin(u.yaw) * 0.08;
   const head = chance(cfg.headChance * (b.scoped ? 2 : 1));
@@ -514,7 +515,7 @@ export function updateBots(dt) {
         else if (Math.hypot(t.x - u.x, t.z - u.z) < 1.9 && Math.abs(t.y - u.y) < 1.3 && G.now >= b.nextShot) {
           // zombie claws: own damage (difficulty + round), slower swing, short grace after each hit so a swarm can't
           // delete you in one frame
-          b.nextShot = G.now + (u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; if (u.soldier && b.T.claws) swipe(u.soldier);
+          b.nextShot = G.now + (u.clawDmg ? 0.9 : 0.75); u.lastSwipe = G.now; u.protectUntil = 0; if (u.soldier && b.T.claws) swipe(u.soldier);
           play('knife', { x: u.x, y: u.y + 1.4, z: u.z }, { gain: 0.8 });
           if (u.clawDmg && G.now < (t.clawGrace || 0)) { /* grace */ } else { if (u.clawDmg) t.clawGrace = G.now + 0.6;
           damage(t, u.clawDmg || WEAPONS.knife.damage * cfg.dmgMul * b.T.dmg, u, { weapon: b.T.claws ? 'claws' : 'knife', melee: true, sx: u.x, sz: u.z, dist: 1.5 }); }

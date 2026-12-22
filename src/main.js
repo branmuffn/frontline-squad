@@ -1,5 +1,5 @@
 import * as chat from './ui/chat.js';
-import { aimAssistFactor } from './entities/aimassist.js';
+import { aimAssistFactor, enemyUnderCrosshair } from './entities/aimassist.js';
 import { streakState } from './entities/streaks.js';
 import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
@@ -45,7 +45,7 @@ import { spectateStep, spectateCycle, spectateToggleView, spectateToggleFree } f
 import { updateGear, useEquipment } from './entities/gear.js';
 import { openCrate } from './entities/streaks.js';
 import { updateDoors, doorInteract } from './world/doors.js';
-import { updateVehicles, vehicleInteract, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
+import { updateVehicles, vehicleInteract, enterVehicle, switchSeat, vehicles, damageVehicle } from './entities/vehicles.js';
 import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
@@ -99,7 +99,7 @@ function boot() {
   { const xf = document.getElementById('exitFull'), sync = () => xf.classList.toggle('hidden', !document.fullscreenElement);
     document.addEventListener('fullscreenchange', sync); sync();
     xf.addEventListener('click', () => { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) { /* not supported */ } document.exitFullscreen?.().catch(() => {}); }); }
-  window.__frontline = { aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
+  window.__frontline = { enterVehicle, enemyUnderCrosshair, giveWeapons, aimAssistFactor, setBotWeapon, kcDebug, streakState, checkStreak, net, openMp, throwGrenade, grenades, G, physics, nav, loadMap, deploy, damage, input, rockets, bullets, ballistics, worldprops, musicScene, toggleColliderDebug, endMatch, vehicles, damageVehicle, ui: { showScreen, showPause, showArmory, showLoadout } };
   G.state = 'menu';
   showScreen('menu');
   $('loader').classList.add('hidden');

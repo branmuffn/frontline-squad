@@ -48,6 +48,19 @@ await page.evaluate(() => {
   check('B26 infinite ammo: three overcooked frags cost none', r.after === r.before, r);
 }
 
+{ // B3: spawn protection ends when a bot attacks, and when you throw a grenade
+  const r = await page.evaluate(() => { const F = window.__frontline, G = F.G, out = { shots: 0, whileProtected: 0 };
+    const P = go({ count: 1, skill: 9 }, {}, {}, { god: true }), b = G.bots[0], c = clear(6);
+    for (let k = 0; k < 3; k++) {
+      F.damage(b, 999, null, { weapon: 'fall' }); for (let i = 0; i < 400 && !b.alive; i++) { P.health = 100; __step(1); }
+      const until = G.now + 2.2; put(b, c.x, 0, c.z - 4, Math.PI); b.protectUntil = until; b.brain.reactAt = 0; let mag = b.brain.mag, gun = b.brain.weapon;
+      while (G.now < until - 0.05) { put(P, c.x, 0, c.z + 4); P.health = 100; __step(1); if (b.brain.mag < mag && b.brain.weapon === gun) { out.shots++; if (b.protectUntil > G.now) out.whileProtected++; } mag = b.brain.mag; gun = b.brain.weapon; }
+    }
+    put(P, c.x, 0, c.z); __step(30); P.protectUntil = G.now + 2; tap('KeyG'); __step(1); out.meAfterThrow = r2(Math.max(0, P.protectUntil - G.now)); return out; });
+  check('B3 a bot that shoots loses its spawn protection', r.shots > 5 && r.whileProtected === 0, r);
+  check('B3 throwing a grenade ends yours', r.meAfterThrow === 0, r.meAfterThrow);
+}
+
 check('no page errors', !errors.length, errors.slice(0, 3));
 console.log(failed.length ? 'FAILED: ' + failed.join(', ') : 'ALL OK ' + NAME);
 process.exitCode = failed.length ? 1 : 0;

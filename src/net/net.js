@@ -545,6 +545,7 @@ function hostMsg(r, m) {
     case 'go': r.go = true; return; // the joiner confirms it got its start
   }
   if (!S.live || !u) return;
+  if (m.t === 'sh' || m.t === 'hit' || m.t === 'gr' || m.t === 'rk') u.protectUntil = 0; // DR-B3: a joiner's attack ends their spawn protection here too
   switch (m.t) {
     case 'st': if (m.q === r.seq) { if (!isIdx(m.w, WIDS)) m.w = -1; r.buf.push(m); if (r.buf.length > 20) r.buf.shift(); seen(u, WIDS[m.w]); } break; // MP-12: weapon index range-checked (-1 = default gun)
     case 'hit': {
