@@ -11,10 +11,12 @@ export function phoneBotCap(cfg) { const cap = PHONE_HOST_BOTS[cfg.mode]; return
 // ours ran on), our own timers move with it, so a reload or fire cooldown keeps the time it had left instead of
 // stalling. These are the player's timestamps on G.now (player.js); -1 / 0 mean 'off' and stay as they are.
 export const CLOCK_KEYS = ['switchStart', 'reloadStart', 'reloadEnd', 'shellNext', 'pumpStart', 'boltStart', 'dryAt', 'lastShotAt', 'adsBlockUntil', 'autoReloadAt',
-  'meleeStart', 'meleeHitAt', 'nextFire', 'jumpRequest', 'cookStart', 'throwStart', 'staminaRestAt', 'noSprintUntil', 'scopedAt', 'lowHpBeat', 'lastHitAt', 'protectUntil'];
+  'meleeStart', 'meleeHitAt', 'jumpRequest', 'cookStart', 'throwStart', 'staminaRestAt', 'noSprintUntil', 'scopedAt', 'lowHpBeat', 'lastHitAt', 'protectUntil'];
 export function shiftTimers(P, d) {
   if (!P || !d) return;
-  for (const k of CLOCK_KEYS) { const v = P[k]; if (typeof v === 'number' && v > 0) P[k] = Math.max(0, v + d); }
+  const move = (o, k) => { const v = o[k]; if (typeof v === 'number' && v > 0) o[k] = Math.max(0, v + d); };
+  for (const k of CLOCK_KEYS) move(P, k);
+  for (const id in P.nextFire) move(P.nextFire, id); // one per gun
 }
 
 // Kill feed on a joiner (Brian 2026-12-15): the host's 'kill' message also names both sides (kn, vn). A killer who just

@@ -52,7 +52,7 @@ export function spawnOk(u, m, t, inf) {
   if (m.t !== 'rk') return false;
   const kind = a[7] ? 'gl' : 'rpg';
   if (u.weapon !== kind || !(a[6] > 0 && a[6] <= 60)) return false; // the launcher in their hands (from their state stream)
-  if (!rate(s.b.r || (s.b.r = {}), t, 1 / WEAPONS[kind].rate * 1.3, 2)) return false;
+  if (!rate(s.b[kind] || (s.b[kind] = {}), t, 1 / WEAPONS[kind].rate * 1.3, 2)) return false; // per launcher: own cooldowns
   if (!inf && s.r >= s.loads * full(WEAPONS[kind])) return false;
   s.r++; return true;
 }
@@ -77,11 +77,17 @@ export const spawnMsg = (m) => (m.t === 'gr' ? { t: 'gr', a: m.a.slice(0, 7), k:
 export const hitOk = (wid, a, mode) => typeof a === 'number' && a > 0 && a <= hitMax(wid, mode);
 
 // DR-D6: hits had a size limit but no pace. The bucket holds seconds of firing, and each hit costs what it takes the gun:
-// the time between two shots (one shared cooldown for all guns, player.js nextFire) over the most hits one shot can make:
+// the time between two shots over the most hits one shot can make:
 // its pellets, or everyone in line for the rail gun (up to 16, ballistics.js; every other bullet stops in the first body).
 // Launchers never claim a hit (the host runs their blast). `quiet`: how long the line was silent just before (below).
 export const hitCost = (wid) => { if (wid === 'roadkill') return NET_LIMITS.roadkill; const w = weapon(wid); return !w || w.projectile ? Infinity : w.rate / (w.pen === 'rail' ? 16 : w.pellets || 1); };
-export function hitPaced(u, wid, t, quiet = 0) { const s = ng(u); return rate(s.b.h || (s.b.h = {}), t, NET_LIMITS.hitAvg, NET_LIMITS.hitBurst + quiet, hitCost(wid)); }
+// Each gun has its own cooldown (player.js nextFire), so each has its own bucket. Another one holds all guns together: while
+// one cools down another can fire, but every switch takes the draw time, so honest play never needs more than NET_LIMITS.guns
+// guns' worth of time at once.
+export function hitPaced(u, wid, t, quiet = 0) {
+  const h = ng(u).b, c = hitCost(wid), g = NET_LIMITS.guns, k = 'h:' + wid; if (c === Infinity) return false;
+  return rate(h[k] || (h[k] = {}), t, NET_LIMITS.hitAvg, NET_LIMITS.hitBurst + quiet, c) && rate(h.h || (h.h = {}), t, NET_LIMITS.hitAvg * g, (NET_LIMITS.hitBurst + quiet) * g, c);
+}
 // A joiner's ordered messages come at least once a second (pings). After a hiccup, theirs or the host's, everything held
 // up arrives in one bunch: remember how long the silence was, for the 5 s after it. q is a little state object per link.
 export function heard(q, t) { if (t - (q.t ?? t) > 1.5) { q.gap = Math.min(60, t - q.t); q.at = t; } q.t = t; }

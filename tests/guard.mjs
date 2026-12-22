@@ -142,9 +142,17 @@ check('MP-11 hit: unknown weapon, text or negative refused', !N.hitOk('nuke', 10
   const lost = {}; for (const id of guns) for (const [name, hold] of [['live', (t) => t], ['3 s at once', spike(4, 3)], ['3 s at once, twice in a row', (t) => (t >= 4 && t < 10 ? (t < 7 ? 7 : 10) : t)], ['3 s at once from the first shot', spike(0, 3)], ['12 s at once', spike(4, 12)], ['uneven line', (t) => Math.ceil(t / 0.4) * 0.4]]) { const n = play(steady(id, 24), hold); if (n) lost[id + ' ' + name] = n; }
   check('DR-D6 hits: honest non-stop fire is never refused, for all ' + guns.length + ' guns, live or 3 s (or 12 s) arriving at once', Object.keys(lost).length === 0, lost);
   check('DR-D6 hits: attachments don\'t change a gun\'s pace', guns.every((id) => { const w = withAttachments(id, Object.keys(ATTACH)); return w.rate === WEAPONS[id].rate && (w.pellets || 1) === (WEAPONS[id].pellets || 1); }));
-  // the heavy knife (slower), Gun Game's ladder (a new gun every kill) and switching guns every shot: one shared cooldown
+  // the heavy knife (slower), Gun Game's ladder (a new gun every kill) and switching guns every shot
   let mix = 0; for (let seed = 1; seed < 40; seed++) { let r = seed * 7919, t = 0; const s = []; while (t < 20) { r = (r * 48271) % 2147483647; const id = guns[r % guns.length]; s.push([t, id, hitsOf(id)]); t += WEAPONS[id].rate; } mix += play(s, spike(6, 3)); }
   check('DR-D6 hits: switching guns every shot, 3 s at once: nothing refused', mix === 0, mix);
+  // 15B: each gun has its own cooldown. Two guns and the knife, always the one that can fire first after its draw time
+  const flick = {}; for (const a1 of guns) for (const b1 of guns) {
+    if (a1 >= b1 || a1 === 'knife' || b1 === 'knife') continue;
+    const ready = {}, s = []; let t = 0, held = a1; while (t < 20) { const at = (id) => Math.max(t + (id === held ? 0 : WEAPONS[id].draw), ready[id] || 0); held = [a1, b1, 'knife'].sort((p, q) => at(p) - at(q))[0]; t = at(held); s.push([t, held, hitsOf(held)]); ready[held] = t + WEAPONS[held].rate; }
+    const n = play(s, spike(6, 3)); if (n) flick[a1 + ' ' + b1] = n;
+  }
+  check('15B hits: firing one gun while another cools down, 3 s at once: nothing refused', !Object.keys(flick).length, flick);
+  { const u = unit(); let k = 0; for (let i = 0; i < 3000; i++) for (const id of guns) k += N.hitPaced(u, id, 50, 0) ? WEAPONS[id].rate / hitsOf(id) : 0; check('15B hits: a flood with every gun at once stays within two guns of fire', k <= 10.01, k); }
   const cars = Array.from({ length: 8 }, (_, i) => [5 + i * 0.017, 'roadkill', 1]).concat(Array.from({ length: 40 }, (_, i) => [5.2 + i * 0.1, 'roadkill', 1]));
   check('DR-D6 hits: running over a crowd, 3 s at once: nothing refused', play(cars, spike(5, 3)) === 0, play(cars, spike(5, 3)));
   // the other side: an instant flood is cut to a few seconds of fire, a steady one to 1.5x the gun's pace

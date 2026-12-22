@@ -25,9 +25,9 @@ export function createPlayer(team) {
   P = makeUnit({ name: 'YOU', isPlayer: true, team });
   Object.assign(P, {
     weapons: ['m4', 'usp', 'knife'], slot: 0, lastSlot: 1, ammo: {},
-    nextFire: 0, semiReady: true, bloom: 0, recoilP: 0, recoilY: 0, adsT: 0, sprintT: 0, sprinting: false,
+    nextFire: {}, /* per gun: when it can fire again (choice 15B) */ semiReady: true, bloom: 0, recoilP: 0, recoilY: 0, adsT: 0, sprintT: 0, sprinting: false,
     switchStart: -10, switchDur: 0.01, reloadStart: -1, reloadEnd: 0, reloadKind: 'mag', shellNext: 0, reloadSfx: 0,
-    pumpStart: -1, boltStart: -1, adsBlockUntil: 0, meleeStart: -1, meleeHeavy: false, meleeHitAt: -1,
+    pumpStart: -1, boltStart: -1, adsBlockUntil: 0, adsBlockGun: '', meleeStart: -1, meleeHeavy: false, meleeHitAt: -1,
     grenades: GRENADE.perLife, cookStart: -1, throwStart: -1, bob: 0, eye: PHYS.eyeStand, stepDist: 0,
     jumpRequest: -10, lastShotAt: -10, dryAt: 0, autoReloadAt: -1, lastKiller: null, deathT: 0, noSprintUntil: 0,
     lowHpBeat: 0, mdx: 0, mdy: 0, stamina: 1, staminaRestAt: -10, winded: false,
@@ -40,6 +40,8 @@ const cur = () => P.weapons[P.slot];
 const W = () => wOf(cur());
 // the player's gun stats with their attachments (3e); models/names still come from the id
 export const wOf = (id) => (P && P.attW && P.attW[id]) || WEAPONS[id];
+// each gun has its own cooldown: after a sniper shot the pistol fires as soon as it is up
+const nextFire = (id) => P.nextFire[id] || 0;
 export const raised = () => G.now >= P.switchStart + P.switchDur;
 const reloading = () => P.reloadStart >= 0;
 
@@ -266,7 +268,7 @@ function fireOnce() {
   if (!w.projectile && !w.pump && Math.random() < 0.5) play('casing', null, { delay: 0.35 + Math.random() * 0.2, gain: 0.8 });
   noise(P.x, P.y + 1.5, P.z, w.noise, P);
   if (w.pump) P.pumpStart = G.now + 0.14;
-  if (w.bolt) { P.boltStart = G.now + 0.3; P.adsBlockUntil = G.now + 1.05; }
+  if (w.bolt) { P.boltStart = G.now + 0.3; P.adsBlockUntil = G.now + 1.05; P.adsBlockGun = id; } // that gun only: the pistol can aim while the rifle's bolt is open
   if (a.mag === 0 && a.res > 0) P.autoReloadAt = G.now + (w.bolt ? 0.9 : 0.3);
   if (G.mp && G.mp.live && e0) G.mp.shot(P, id, mx, my, mz, e0[0], e0[1], e0[2]);
   hud.setAmmo(P);
@@ -275,9 +277,9 @@ function fireOnce() {
 
 function meleeStart(heavy) {
   const w = WEAPONS.knife;
-  if (G.now < P.nextFire || !raised()) return;
+  if (G.now < nextFire('knife') || !raised()) return;
   P.meleeStart = G.now; P.meleeHeavy = heavy; P.meleeHitAt = G.now + (heavy ? 0.22 : 0.1);
-  P.nextFire = G.now + (heavy ? w.heavyRate : w.rate);
+  P.nextFire.knife = G.now + (heavy ? w.heavyRate : w.rate);
   P.lastShotAt = G.now; P.protectUntil = 0;
   play('knife');
 }
@@ -472,7 +474,7 @@ export function updatePlayer(dt) {
     P.recoilP = damp(P.recoilP, 0, w.recoil ? w.recoil.recover : 8, dt);
     P.recoilY = damp(P.recoilY, 0, w.recoil ? w.recoil.recover : 8, dt);
   }
-  const canAds = !frozen && input.aim && !w.melee && !P.sprinting && raised() && !reloading() && P.cookStart < 0 && P.throwStart < 0 && G.now > P.adsBlockUntil;
+  const canAds = !frozen && input.aim && !w.melee && !P.sprinting && raised() && !reloading() && P.cookStart < 0 && P.throwStart < 0 && !(P.adsBlockGun === id && G.now <= P.adsBlockUntil);
   P.adsT = clamp(P.adsT + (canAds ? 1 : -1) * dt / (w.adsTime || 0.15), 0, 1);
   updateReload();
   if (P.cookStart >= 0 && (P.nade || 'frag') === 'frag' && G.now - P.cookStart >= GRENADE.fuse) { // DR-B2: only a frag goes off in the hand
@@ -490,12 +492,12 @@ export function updatePlayer(dt) {
         if (reloading()) P.reloadStart = -1; // shotgun: fire interrupts shell loading
         if (P.sprinting) P.noSprintUntil = G.now + 0.2;
         if (w.auto) {
-          if (P.nextFire < G.now - w.rate) P.nextFire = G.now;
+          if (nextFire(id) < G.now - w.rate) P.nextFire[id] = G.now;
           let n = 0;
-          while (P.nextFire <= G.now && n++ < 3) { if (!fireOnce()) { P.nextFire = G.now + 0.2; break; } P.nextFire += w.rate; }
-        } else if (P.semiReady && G.now >= P.nextFire) {
+          while (nextFire(id) <= G.now && n++ < 3) { if (!fireOnce()) { P.nextFire[id] = G.now + 0.2; break; } P.nextFire[id] = nextFire(id) + w.rate; }
+        } else if (P.semiReady && G.now >= nextFire(id)) {
           P.semiReady = false;
-          if (fireOnce()) P.nextFire = G.now + w.rate;
+          if (fireOnce()) P.nextFire[id] = G.now + w.rate;
         }
       }
     } else P.semiReady = true;

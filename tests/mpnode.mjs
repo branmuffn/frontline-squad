@@ -29,10 +29,10 @@ const check = (n, ok, info) => { out[n] = ok ? 'ok' : 'FAIL ' + JSON.stringify(i
 // MP-5: timer shift on a clock jump. The joiner was at G.now 130 (its clock ran on for 20 s while the host's stood
 // still); the host's snapshots put it back at 110. A reload with 1.5 s left must still have 1.5 s left.
 {
-  const P = { reloadStart: 129, reloadEnd: 131.5, nextFire: 130.2, cookStart: -1, meleeStart: -1, switchStart: -10, health: 100, x: 12, kills: 7, respawnAt: 140 };
+  const P = { reloadStart: 129, reloadEnd: 131.5, nextFire: { l96: 130.2, usp: 0 }, cookStart: -1, meleeStart: -1, switchStart: -10, health: 100, x: 12, kills: 7, respawnAt: 140 };
   const was = 130, now = 110; shiftTimers(P, now - was);
   check('MP-5: a running reload keeps its time left', Math.abs((P.reloadEnd - now) - 1.5) < 1e-9 && Math.abs((P.reloadStart - now) + 1) < 1e-9, P);
-  check('MP-5: a fire cooldown keeps its time left', Math.abs((P.nextFire - now) - 0.2) < 1e-9, P);
+  check('MP-5: a fire cooldown keeps its time left', Math.abs((P.nextFire.l96 - now) - 0.2) < 1e-9 && P.nextFire.usp === 0, P);
   check('MP-5: off markers (-1, -10) stay off', P.cookStart === -1 && P.meleeStart === -1 && P.switchStart === -10, P);
   check('MP-5: other numbers are left alone (health, position, kills, the host-clock respawn time)', P.health === 100 && P.x === 12 && P.kills === 7 && P.respawnAt === 140, P);
   const Q = { cookStart: 5 }; shiftTimers(Q, -20);

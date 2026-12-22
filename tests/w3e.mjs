@@ -4,7 +4,7 @@ import { open } from './harness.mjs';
 const { browser, page, errors } = await open({ w: 320, h: 240 });
 const r = await page.evaluate(() => {
   const F = window.__frontline, G = F.G, o = {}; F.input.freeLook = true;
-  const fire = (id, n = 1) => { const P = G.player; P.weapons[0] = id; P.ammo[id] = { mag: 30, res: 30 }; P.slot = 0; P.switchStart = -10; P.nextFire = 0; P.reloadStart = -1;
+  const fire = (id, n = 1) => { const P = G.player; P.weapons[0] = id; P.ammo[id] = { mag: 30, res: 30 }; P.slot = 0; P.switchStart = -10; P.nextFire = {}; P.reloadStart = -1;
     for (let i = 0; i < n; i++) { if (window.__pin) window.__pin(); F.input.fire = true; P.semiReady = true; window.__step(2); F.input.fire = false; for (let j = 0; j < 40; j++) { if (window.__pin) window.__pin(); window.__step(1); } } };
   let P, T, T2; const pins = [];
   const setup = () => { pins.length = 0; F.deploy({ mode: 'sandbox', map: 'yard', skill: 5, count: 2 }); window.__step(220); G.match.rules = { ...(G.match.rules || {}), passive: true };

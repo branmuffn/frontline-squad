@@ -71,6 +71,22 @@ await T('13B infected players and bots have no grenades or claymore', () => {
   G.profile.loadout.equip = 'none'; const Q = K.go({ mode: 'ffa' }); o.ffa = Q.grenades; return o;
 }, (r) => r.before.join() === '2,1' && r.mines.join() === '1,0' && r.after.join() === 'playing,1,0,0,0' && r.thrown.join() === '0,0' && r.bots.join(' ') === '0,1 0,1 0,1 0,1 1,0' && r.crate === 0 && r.ffa === 2);
 
+// 15B: one shared cooldown: after a sniper shot the pistol was up in 0.3 s but fired only at 1.28 s
+await T('15B the pistol fires as soon as it is up after a sniper shot; the rifle keeps its own wait', () => {
+  const F = window.__frontline, G = F.G, P = K.go({ mode: 'ffa', count: 0 }), o = {};
+  const tap = () => { F.input.fire = true; K.step(1, 10); F.input.fire = false; K.step(1, 10); };
+  P.weapons = ['l96', 'deagle', 'knife']; P.ammo.l96 = { mag: 5, res: 10 }; P.ammo.deagle = { mag: 7, res: 21 }; P.slot = 1; K.key('Digit1'); K.step(200, 10);
+  const until = (id, t0) => { const n = P.ammo[id].mag; for (let i = 0; i < 200 && P.ammo[id].mag === n; i++) tap(); return +(G.now - t0).toFixed(2); };
+  o.at = until('l96', G.now); o.slot = P.slot; o.shot = P.ammo.l96.mag; const t0 = G.now; K.key('Digit2'); F.input.aim = true; o.pistol = until('deagle', t0); K.step(20, 10); o.ads = P.adsT; F.input.aim = false;
+  K.key('Digit1'); o.rifle = until('l96', t0); return o;
+}, (r) => r.shot === 4 && r.pistol < 0.6 && r.ads > 0.3 && r.rifle >= 1.27);
+
+// 15B, the same for bots: their guns shared one cooldown too
+await T('15B a bot that changes gun keeps each gun\'s own cooldown', () => {
+  const F = window.__frontline, G = F.G; K.go({ mode: 'ffa', count: 1 }); const b = G.bots[0].brain; F.setBotWeapon(G.bots[0], 'l96'); b.nextShot = G.now + 5;
+  F.setBotWeapon(G.bots[0], 'usp'); const other = b.nextShot <= G.now; F.setBotWeapon(G.bots[0], 'l96'); return { other, kept: +(b.nextShot - G.now).toFixed(1) };
+}, (r) => r.other && r.kept === 5);
+
 // ---- more
 
 await browser.close();

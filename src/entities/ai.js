@@ -124,6 +124,7 @@ function tryLoot(u, b) {
 export function setBotWeapon(u, id, drawTime = true) {
   const b = u.brain, w = WEAPONS[id];
   if (b.weapon === id) return;
+  (b.shotAt = b.shotAt || {})[b.weapon] = b.nextShot; b.nextShot = b.shotAt[id] || 0; // each gun has its own cooldown, as for the player
   Object.assign(b, { weapon: id, scoped: !!w.scope, melee: !!w.melee, style: STYLE[id] || STYLE.m4, magMax: w.mag, mag: w.mag, burst: 0 });
   if (drawTime) b.reloadUntil = Math.max(b.reloadUntil, G.now + w.draw + 0.15);
   if (u.soldier) setSoldierGun(u.soldier, id);
