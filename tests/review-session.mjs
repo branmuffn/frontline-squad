@@ -135,6 +135,18 @@ T1.C6 = async () => {
   check('C6: a joiner who lands the winning kill wins, with its XP', a2.title === 'Victory' && h2.title === 'Defeat' && a2.xp === 1 && a2.board === h2.board, { h2, a2 });
 };
 
+// C17: BEN joins mid-match, the match ends, the host presses Play again. And: someone who isn't ready is named, in the lobby.
+T1.C17 = async () => {
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']]); await join(H, B, 'BEN'); await run([H, A, B], 20);
+  const again = async () => { await ev(H, () => window.__frontline.endMatch('time')); await sleep(40); for (const p of pages) await ev(p, () => { for (let i = 0; i < 300 && window.__frontline.G.state === 'finale'; i++) window.__step(4, 50); }); await ev(H, () => document.getElementById('again').click()); await sleep(60); await run([H, A, B], 20); };
+  await again(); const h = await me(H), b = await me(B);
+  check('C17: Play again works after a late join', h.live && h.state !== 'ended' && b.live && b.state !== 'ended', { h, b });
+  await ev(B, () => window.__frontline.net.setReady(false)); await sleep(40); await again(); const h2 = await me(H);
+  check('C17: Play again with someone not ready: the lobby, with the name', !h2.live && h2.scr === 'mp' && /Waiting for BEN/.test(h2.status), h2);
+  await room(H, { mode: 'ffa' }, [[A, 'ANNA']], false); await ev(H, () => window.__frontline.net.hostWarmup()); await sleep(60); await run([H, A], 20);
+  check('C17: a warm-up does not make anyone ready', String(await ev(H, () => window.__frontline.net.notReady())) === 'ANNA', await ev(H, () => window.__frontline.net.notReady()));
+};
+
 //--- end of checks
 const list = part === 2 ? T2 : T1;
 for (const id of Object.keys(list)) { if (only.length && !only.includes(id)) continue; try { await list[id](); } catch (e) { check(id + ' ran', false, String(e.stack || e).slice(0, 300)); } }

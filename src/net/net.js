@@ -668,6 +668,7 @@ function clientStart(m) {
   const P = G.player; P.name = S.name;
   if (m.spec) { G.spectating = { i: 0, fp: false }; P.alive = false; P.x = 0; P.y = -50; P.z = 0; G.state = 'playing'; hud.notice(input.touch ? 'Spectating · tap: next player' : 'Spectating · click: next player · right-click: previous · V: their eyes / chase cam'); return; }
   G.spectating = null;
+  if (!S.ready && !m.cfg.warmup) setReady(true); // DR-C17: playing counts as ready for the rematch, also after a late join or a host change (a warm-up doesn't)
   spawnPlayer(m.sp.x, m.sp.y, m.sp.z, m.sp.yaw);
   if (m.late) { G.state = 'playing'; hud.notice('Joined a match in progress'); } // no deploy countdown when joining late
 }
