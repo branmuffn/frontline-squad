@@ -324,6 +324,8 @@ export function lookFor(team, slot, mode, skin) {
   const k = skin ? skinLook(skin) : null;
   if (mode === 'tdm') { const t = team === 0 ? { uniform: 0x5f6a52, accent: TEAMS[0].hex, helmet: 0x4a5340 } : { uniform: 0x3a3f44, accent: TEAMS[1].hex, helmet: 0x26292b }; if (k) Object.assign(t, operatorLook(skin.op), { helmet: k.helmet }); return t; }
   if (COOP(mode)) return k ? { ...k, accent: TEAMS[0].hex } : { uniform: 0x5f6a52, accent: TEAMS[0].hex, helmet: 0x4a5340 };
+  // the other team modes (Brian 12-22, choice 6 B): your own look, in the team's colour as in Team Deathmatch
+  if (['ctf', 'dom', 'koth', 'snd'].includes(mode)) return k ? { ...k, accent: TEAMS[team === 1 ? 1 : 0].hex } : lookFor(team, slot, 'tdm');
   const base = { uniform: UNIFORMS[(slot + 3) % UNIFORMS.length], accent: ACCENTS[(slot + 2) % ACCENTS.length], helmet: 0x3b4034 };
   return k ? { ...k, accent: base.accent } : base;
 }
