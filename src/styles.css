@@ -286,6 +286,27 @@ body.touch .st-bar { height: 3px; margin-top: 2px; }
 .board-surv div { background: var(--panel-2); padding: 8px; }
 .board-surv small { display: block; color: var(--ink-dim); }
 .board-surv b { font-size: 26px; }
+/* two halves side by side (hud.js drawBoard); every row gets its share of the window's height, so the longest list fits */
+#board td:first-child { max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#board.two { width: min(1100px, calc(100% - 40px)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; align-content: start; }
+#board.two .board-head, #board.two .board-surv { grid-column: 1 / -1; }
+#board.two .board-team { margin: 0; }
+#board.two td { height: min(32px, (78vh - 130px) / var(--rows)); padding-top: 0; padding-bottom: 0; line-height: 1; }
+body.touch #board { width: calc(100% - max(24px, 2 * env(safe-area-inset-left, 0px), 2 * env(safe-area-inset-right, 0px))); max-height: none; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 8px 16px 10px; background: rgba(14, 19, 21, 0.96); --row: min(26px, (100dvh - 112px) / var(--rows)); }
+body.touch #board .board-head { margin: 0 0 2px; }
+body.touch #board .board-head b { font-size: 20px; line-height: 1.2; }
+body.touch #board .bt-name { font-size: 16px; padding: 2px 6px; }
+body.touch #board th { padding: 1px 6px; font-size: 13px; }
+body.touch #board td { height: var(--row); padding: 0 6px; font-size: min(15px, var(--row) * 0.75); line-height: 1; }
+body.touch #board :is(th, td):not(:first-child) { width: 40px; padding: 0 4px; }
+body.touch #board :is(th, td):nth-child(5) { width: 48px; }
+body.touch #board .ping { width: 58px; white-space: nowrap; }
+body.touch #board .board-surv { margin-bottom: 4px; }
+body.touch #board .board-surv div { padding: 3px 8px; }
+body.touch #board .board-surv b { font-size: 20px; line-height: 1.1; }
+/* The buttons only turn see-through: the finger that holds the score must keep its touch, and a thumb on the stick or Fire goes on. */
+body.touch.board-open #touchUI :is(.t-btn, .t-stick, .t-tip) { opacity: 0; }
+body.touch.board-open #hud:not(.kc-on) > :is(.hud-tl, .score, .hud-health, .hud-ammo, .hud-streak, .net-ping, .hint, .chatlog, .spec-tag, #killfeed, #banner, #notice, #prompt, #aimName, #xpfeed, #vehHud, #death, #fps) { visibility: hidden; }
 #fps { position: absolute; left: 18px; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: var(--ink-dim); }
 
 @media (max-height: 860px) {

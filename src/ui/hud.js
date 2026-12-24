@@ -57,7 +57,7 @@ export function startMatch() {
   $('killfeed').innerHTML = ''; $('xpfeed').innerHTML = '';
   for (const k in cache) delete cache[k];
   bannerQ = []; bannerUntil = 0; deathInfo = null; hintWait = null; hintUntil = 0;
-  $('death').classList.add('hidden'); $('board').classList.add('hidden'); boardOpen = false;
+  $('death').classList.add('hidden'); toggleBoard(false);
   $('banner').classList.remove('show');
   const lim = m.mode === 'sandbox' ? esc(sandboxLine()) : m.mode === 'tdm' ? (isFinite(m.scoreLimit) ? `First team to ${m.scoreLimit}` : 'No score limit') : m.mode === 'ffa' ? (isFinite(m.scoreLimit) ? `First to ${m.scoreLimit}` : 'No kill limit') : 'Three lives';
   $('score').className = 'score mode-' + (m.teams ? 'tdm' : m.mode === 'survival' ? 'survival' : 'ffa');
@@ -85,7 +85,7 @@ export function vehicleHud(v, seat, kmh, heat, over, alt = -1) {
   $('hud').classList.toggle('gunner', seat === 1);
   const kf = v.type + seat; if (vhKeysFor !== kf) { vhKeysFor = kf; $('vhKeys').innerHTML = [`<kbd>${esc(keyName('interact'))}</kbd> Get out`, ...(v.seats.length > 1 ? [`<kbd>${esc(keyName('primary'))}</kbd> ${v.spec.fly ? 'Fly' : 'Drive'}`, `<kbd>${esc(keyName('secondary'))}</kbd> Gun`] : []), ...(seat === 0 && v.spec.fly ? ['<kbd>Mouse 1</kbd> Nose guns'] : []), ...(seat === 0 ? v.spec.keys.map(([k, t]) => `<kbd>${esc(keyText(k))}</kbd> ${t}`) : [])].map((t) => `<span>${t}</span>`).join(''); }
 }
-export function endMatch() { $('hud').classList.remove('active'); $('scope').classList.remove('on'); set('reddot', 'display', 'none'); $('board').classList.add('hidden'); boardOpen = false; }
+export function endMatch() { $('hud').classList.remove('active'); $('scope').classList.remove('on'); set('reddot', 'display', 'none'); toggleBoard(false); }
 
 export function scoreChanged() {
   const m = G.match, P = G.player; if (!m || !P) return;
@@ -215,7 +215,8 @@ export function showDeath(killer, info, respawnAt) {
 export function waitRound() { if (deathInfo) deathInfo.respawnAt = 1e9; set('deathTimer', 'text', input.touch ? 'Out until the next round' : 'Out until the next round · WASD + mouse to fly · Space / C up and down · Shift faster'); }
 export function hideDeath() { $('death').classList.add('hidden'); deathInfo = null; }
 
-export function toggleBoard(open) { boardOpen = open; $('board').classList.toggle('hidden', !open); if (open) drawBoard(); }
+// (body.board-open: on phones the touch buttons and the rest of the HUD step aside while the board shows, styles.css)
+export function toggleBoard(open) { boardOpen = open; $('board').classList.toggle('hidden', !open); document.body.classList.toggle('board-open', open); if (open) drawBoard(); }
 
 function drawBoard() {
   const m = G.match, P = G.player; if (!m) return;
@@ -223,8 +224,15 @@ function drawBoard() {
   const ping = (u) => net ? `<td class="ping">${human(u) ? (Number.isFinite(u.ping) ? u.ping + ' ms' : '–') : 'BOT'}</td>` : '';
   const row = (u) => `<tr class="${u === P ? 'me' : ''}${u.alive ? '' : ' dead'}"><td>${esc(nameOf(u))}</td><td>${u.kills || 0}</td><td>${u.deaths || 0}</td><td>${u.assists || 0}</td><td>${u.streak || 0}</td>${ping(u)}</tr>`;
   const head = `<tr><th>Operator</th><th>K</th><th>D</th><th>A</th><th>Streak</th>${net ? '<th>Ping</th>' : ''}</tr>`;
+  // Two halves side by side: always on phones (a finger holds the score, so nothing can scroll; Brian picked C1, 2026-12-24),
+  // on computers only when the list is too tall for the window. The rows shrink to fit (--rows, styles.css).
+  const lists = (us) => { const two = us.length > 8 && (input.touch || tall(us.length)), n = two ? Math.ceil(us.length / 2) : us.length; rows = n; side = two; return (two ? [us.slice(0, n), us.slice(n)] : [us]).map((l) => `<table>${head}${l.map(row).join('')}</table>`).join(''); };
+  const tall = (n) => n * 32 + 110 > window.innerHeight * 0.78;
+  let rows = 0, side = false;
   let html = `<div class="board-head"><b>${esc(MODES[m.mode].name)}</b><span>${esc(G.world.def.name)}</span><span>${m.mode === 'survival' ? `Wave ${m.wave}` : m.mode === 'zombies' ? `Round ${m.round}` : m.timed ? fmtTime(m.time) : ''}</span></div>`;
   if (m.teams) {
+    const size = [0, 1].map((t) => G.units.filter((u) => u.team === t).length);
+    rows = Math.max(1, ...size); side = input.touch || tall(size[0] + size[1] + 3);
     for (const t of [0, 1]) {
       const us = G.units.filter((u) => u.team === t).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
       const tn = m.hook && m.hook.teamNames ? m.hook.teamNames[t].name : TEAMS[t].name, ts = m.mode === 'infection' ? us.length : m.teamScores[t];
@@ -232,9 +240,9 @@ function drawBoard() {
     }
   } else if (m.mode === 'survival' || m.mode === 'zombies') {
     html += `<div class="board-surv"><div><small>Points</small><b>${m.points.toLocaleString()}</b></div><div><small>Kills</small><b>${P.kills}</b></div><div><small>Lives</small><b>${m.lives}</b></div><div><small>Hostiles left</small><b>${m.remaining ?? 0}</b></div></div>`;
-    if (net) html += `<table>${head}${G.units.filter(human).sort((a, b) => b.kills - a.kills).map(row).join('')}</table>`;
-  } else html += `<table>${head}${standings().map(row).join('')}</table>`;
-  $('board').innerHTML = html;
+    if (net) { html += lists(G.units.filter(human).sort((a, b) => b.kills - a.kills)); rows += 3; } // the tiles above take about three rows
+  } else html += lists(standings());
+  const b = $('board'); b.innerHTML = html; b.classList.toggle('two', side); b.style.setProperty('--rows', String(rows));
 }
 
 // ---------- per-frame ----------

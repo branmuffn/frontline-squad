@@ -362,10 +362,9 @@ export function endMatch(reason) {
   // replay the play that decided it, but only if it just happened (a timer win replays nothing: it used to show old
   // footage that looked like the match had restarted)
   const fe = m.finalEvent, fresh = fe && G.now - fe.at < 5 && !(reason === 'time' && m.mode === 'infection');
-  if (fresh && startFinale(fe)) { G.state = 'finale'; m.endReason = reason; hud.hideDeath(); toggleBoardOff(); return; }
+  if (fresh && startFinale(fe)) { G.state = 'finale'; m.endReason = reason; hud.hideDeath(); hud.toggleBoard(false); return; }
   finishEnd(reason);
 }
-const toggleBoardOff = () => { const b = document.getElementById('board'); if (b) b.classList.add('hidden'); };
 export function finishFinale() { const m = G.match; if (m && G.state === 'finale') finishEnd(m.endReason); }
 function finishEnd(reason) {
   const m = G.match;
