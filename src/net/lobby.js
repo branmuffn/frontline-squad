@@ -148,7 +148,7 @@ function refreshPhone() {
   if (key !== tilesKey) { // rebuild only when the choices change (keeps each row's scroll position)
     tilesKey = key;
     $('mpModeChips').innerHTML = modes.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}>${esc(SHORT[v] || MODES[v].name)}</button>`).join('');
-    $('mpMapTiles').innerHTML = maps.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}><canvas width="192" height="104"></canvas><span>${esc(MAPS[v].name)}</span></button>`).join('');
+    $('mpMapTiles').innerHTML = maps.map((v) => `<button type="button" data-v="${v}"${host ? '' : ' disabled'}><canvas width="256" height="170"></canvas><span>${esc(MAPS[v].name)}</span></button>`).join('');
     $('mpMapTiles').querySelectorAll('button').forEach((b) => previewInto(b.querySelector('canvas'), b.dataset.v));
   }
   $('mpModeChips').querySelectorAll('button').forEach((b) => markSel(b, b.dataset.v === mode));

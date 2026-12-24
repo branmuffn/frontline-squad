@@ -53,7 +53,7 @@ function previewColliders(def) {
 }
 // Long maps (Harbour, Cascade Gorge, Snowbound Radar Base) fill the square (Brian picked C, 2026-11-15): half by
 // trimming the long sides a little, half by squashing them a little (k = sqrt of the side ratio each). Square maps are
-// drawn whole, as before. Canvases are 160 px for sharp tiles on 2x and phone screens (they show at 48-72 px).
+// drawn whole, as before. Canvases are 256 px: on phones the picture fills the whole tile (about 140 x 90 px at 2.6x sharpness).
 function drawPreview(canvas, def) {
   const ctx = canvas.getContext('2d'), S = canvas.width, b = def.bounds, px = S / 96; // thinnest line, as at 96 px
   const w = b.maxX - b.minX + 4, h = b.maxZ - b.minZ + 4, k = Math.sqrt(Math.max(w, h) / Math.min(w, h));
@@ -91,7 +91,7 @@ function refreshMenu() {
   const mapSel = $('mapSel');
   if (!mapSel.dataset.built) {
     mapSel.dataset.built = '1';
-    mapSel.innerHTML = MAP_LIST.map((d) => `<button type="button" data-v="${d.id}"><canvas width="160" height="160"></canvas><span><b>${d.name}</b><small>${esc(d.blurb)}</small></span></button>`).join('');
+    mapSel.innerHTML = MAP_LIST.map((d) => `<button type="button" data-v="${d.id}" title="${esc(d.blurb)}"><canvas width="256" height="256"></canvas><span>${esc(d.name)}</span></button>`).join('');
     mapSel.querySelectorAll('button').forEach((bt, i) => {
       drawPreview(bt.querySelector('canvas'), MAP_LIST[i]);
       bt.addEventListener('click', () => { L.map = bt.dataset.v; saveProfile(); refreshVehicles(); mapSel.querySelectorAll('button').forEach((q) => markSel(q, q === bt)); cb.onMapPreview(L.map); });
