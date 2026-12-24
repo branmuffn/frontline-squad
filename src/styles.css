@@ -249,7 +249,7 @@ body.touch .sc-sub:has(.zs) { font-size: 17px; padding-top: 6px; }
 #prompt kbd { font-size: 14px; margin-right: 4px; }
 #cook { position: absolute; left: calc(50% + 22px); top: calc(50% - 30px); font-size: 20px; font-weight: 800; color: var(--brass); }
 #xpfeed { position: absolute; left: calc(50% + 70px); top: calc(50% + 26px); display: flex; flex-direction: column; gap: 1px; }
-.xp { font-size: 18px; animation: xpIn 2.1s ease-out forwards; white-space: nowrap; }
+.xp { width: max-content; padding: 0 7px; font-size: 18px; background: var(--hud-bg); animation: xpIn 2.1s ease-out forwards; white-space: nowrap; }
 .xp b { color: var(--brass); font-weight: 800; }
 @keyframes xpIn { 0% { opacity: 0; transform: translateX(-10px); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 #notice { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); font-size: 19px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
@@ -753,6 +753,7 @@ body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top,
 body.touch #aimName { top: calc(50% + 24px); } body.touch #prompt { top: calc(50% + 48px); font-size: 16px; } body.touch #notice { top: calc(50% + 75px); font-size: 16px; }
 @media (max-height: 370px) { body.touch #aimName { top: calc(50% - 44px); } body.touch #prompt { top: calc(50% + 22px); } body.touch #notice { top: calc(50% + 47px); } } /* low phones: above the ammo box */
 body.touch #banner { padding-left: 40px; padding-right: 40px; }
+@media (max-height: 370px) { body.touch #banner { top: calc(88px + env(safe-area-inset-top, 0px)); } body.touch #banner b { font-size: 32px; } } /* it lay over "Hold Use" */
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: calc(104px + env(safe-area-inset-left, 0px)); transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch .kf .hs { font-size: 14px; } /* PH-10 A-lite: 10.5 px on screen after the 0.75 scale (was 9) */

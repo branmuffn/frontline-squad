@@ -94,7 +94,6 @@ export const dom = {
   netState() { return dz.map((z) => [z.owner, Math.round(z.prog * 100)]); },
   netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); if (o >= 0 && dz.known) tellZone(z); } z.prog = p / 100; }); dz.known = true; }, // DR-C22: joiners hear it too (not what was already captured when they came in)
   score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: dz.map((z) => sign(z.name, z.name, stateOf(z.owner))).join('') + limitText(m.scoreLimit) }; },
-  signs: true,
   radar(ctx) { radarZones(ctx, dz); },
   result: teamResult('points'),
 };
@@ -118,7 +117,6 @@ export const koth = {
   netState() { return [hillI, hill ? hill.owner : -1, Math.round(Math.max(0, hillMove - G.now))]; },
   netApply(s) { const [i, o, t] = s; if (!hills.length) return; if (!hill || i !== hillI) placeHill(i); hillMove = G.now + t; if (hill.owner !== o) { hill.owner = o; tintZone(hill); } },
   score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${sign(CROWN, 'The hill', stateOf(hill ? hill.owner : -1))}${limitText(m.scoreLimit)} · moves in ${t} s` }; },
-  signs: true,
   radar(ctx) { if (hill) radarZones(ctx, [hill]); },
   result: teamResult('seconds on the hill'),
 };
@@ -265,6 +263,5 @@ export const snd = {
     return { an: TEAMS[0].name, a: String(m.teamScores[0]), mid: bomb && bomb.at ? 'Bomb' : 'Round ' + sd.round, t: String(t), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${signs}First to ${m.scoreLimit} rounds · you ${me ? 'attack' : 'defend'} · ${alive(0).length} v ${alive(1).length}` };
   },
   radar(ctx) { radarZones(ctx, sites); if (bomb && bomb.at) { ctx.fillStyle = '#ff3020'; ctx.fillRect(bomb.x - 1.5, bomb.z - 1.5, 3, 3); } },
-  signs: true,
   result: teamResult('rounds'),
 };

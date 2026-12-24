@@ -51,11 +51,11 @@ export function initHud() {
   for (let i = 0; i < 3; i++) { const el = document.createElement('div'); el.className = 'nadewarn'; el.innerHTML = '<i></i><span></span>'; $('arcs').appendChild(el); warns.push(el); }
 }
 
-// Blue is your side and red the other one in the modes with signs (Domination, King of the Hill, Search & Destroy). In
-// multiplayer you can be in team 1; spectators see team 0 in blue.
-export const sideOf = (t) => { const h = G.match && G.match.hook; return h && h.signs && G.player && G.player.team === 1 ? 1 - t : t; };
-// The armband on this screen follows the signs; every other mode keeps the color it came with (a player's look goes to the others unchanged).
-export const armband = (t, accent) => (G.match && G.match.hook && G.match.hook.signs && TEAMS[t] ? TEAMS[sideOf(t)].hex : accent);
+// Blue is your side and red the other one in every mode with two sides (Brian, 2026-12-24). In multiplayer you can be in
+// team 1; spectators see team 0 in blue.
+export const sideOf = (t) => (G.match && G.match.sides && G.player && G.player.team === 1 ? 1 - t : t);
+// The armband on this screen does the same; every other mode keeps the color it came with (a player's look goes to the others unchanged).
+export const armband = (t, accent) => (G.match && G.match.sides && TEAMS[t] ? TEAMS[sideOf(t)].hex : accent);
 
 export function startMatch() {
   const m = G.match;
@@ -95,9 +95,9 @@ export function endMatch() { $('hud').classList.remove('active'); $('scope').cla
 
 export function scoreChanged() {
   const m = G.match, P = G.player; if (!m || !P) return;
+  $('score').classList.toggle('flip', sideOf(0) === 1);
   if (m.hook && m.hook.score) {
     const s = m.hook.score();
-    if (m.hook.signs) $('score').classList.toggle('flip', sideOf(0) === 1);
     set('scAn', 'text', s.an); set('scA', 'text', s.a); set('scBn', 'text', s.bn); set('scB', 'text', s.b); set('scSub', 'html', s.sub);
     if (s.t !== undefined) set('scT', 'text', s.t);
     return;

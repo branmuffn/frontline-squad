@@ -70,13 +70,19 @@ for (const [w, h] of [[1024, 640], [1280, 720], [1440, 900], [1920, 1080]]) {
     H = go('koth'); o.koth0 = read(); const p = H.netState(); for (const t of [0, 1]) { G.player.team = t; H.netApply([p[0], 1, 41]); window.__frontline.G.match.hook.update = () => {}; o['koth' + (t + 1)] = read(); } G.player.team = 0; delete H.update;
     // the armbands say the same as the signs, also when you play in team 1 (a host change can put the host there)
     for (const mode of ['dom', 'koth', 'snd', 'ctf', 'tdm']) o['band_' + mode] = [0, 1].map((hostTeam) => { G.state = 'menu'; F.deploy({ mode, map: 'yard', skill: 1, count: 3, hostTeam }); window.__step(10); return [0, 1].map((t) => [...new Set(G.bots.filter((b) => b.team === t).map((b) => b.soldier.opts.accent.toString(16)))].join()).join('/'); });
+    // the score box too, and the flags: with the host in team 1 its own number (the right one) is blue
+    const blueAt = () => side().map((c) => { const [r, , b] = c.match(/\d+/g).map(Number); return b > r ? 'blue' : 'red'; }).join('/');
+    for (const mode of ['tdm', 'ctf']) o['score_' + mode] = [0, 1].map((hostTeam) => { G.state = 'menu'; F.deploy({ mode, map: 'yard', skill: 1, count: 3, hostTeam }); window.__step(10); return blueAt(); }).join();
+    const rings = (hostTeam) => { G.state = 'menu'; F.deploy({ mode: 'ctf', map: 'yard', skill: 1, count: 3, hostTeam }); window.__step(10); return G.scene.children.filter((c) => c.geometry && c.geometry.type === 'RingGeometry' && c.geometry.parameters.innerRadius === 0.9).map((c) => c.material.color.getHexString()).join('/'); };
+    o.flags = [0, 1].map(rings).join();
     return o;
   });
   check('C3 Domination: yours, nobody’s, theirs; the enemy sign has its own shape', signs.dom === 'ours,open,theirs' && signs.shape && signs.names.join() === 'A: yours,B: nobody’s,C: theirs' && /First to 150/.test(signs.text), signs);
   check('C3 in team 1 blue is still yours, in the signs and the score', signs.dom1 === 'theirs,open,ours' && signs.flip, signs);
   check('C3 King of the Hill: one sign for the hill', signs.koth0 === 'open' && signs.koth1 === 'theirs' && signs.koth2 === 'ours', signs);
   const [blue, red] = signs.band_tdm[0].split('/');
-  check('C3 armbands: blue yours, red theirs in the three modes with signs, also in team 1; the others keep the team colors', blue && red && blue !== red && ['dom', 'koth', 'snd'].every((m) => signs['band_' + m].join() === `${blue}/${red},${red}/${blue}`) && ['ctf', 'tdm'].every((m) => signs['band_' + m].join() === `${blue}/${red},${blue}/${red}`), signs);
+  check('C3 armbands: blue yours, red theirs in every mode with two sides, also in team 1', blue && red && blue !== red && ['dom', 'koth', 'snd', 'ctf', 'tdm'].every((m) => signs['band_' + m].join() === `${blue}/${red},${red}/${blue}`), signs);
+  check('C3 the score and the flags too: in team 1 your own number and flag are blue', ['tdm', 'ctf'].every((m) => signs['score_' + m] === 'blue/red,red/blue') && signs.flags === `${blue}/${red},${red}/${blue}`, signs);
   await browser.close();
   const two = await open({ w: 1280, h: 720 });
   const snd = await two.page.evaluate(() => {

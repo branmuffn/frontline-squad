@@ -57,7 +57,8 @@ export function startMatch(cfg) {
   const m = G.match, lim = (cfg.limits && cfg.limits[cfg.mode]) || {}, LM = LIMITS[cfg.mode] || {};
   if (LM.time && lim.time != null && LM.time.includes(+lim.time)) { m.time = +lim.time * 60; m.timed = +lim.time > 0; }
   if (LM.score && lim.score != null && LM.score.includes(+lim.score) && +lim.score >= 0) m.scoreLimit = +lim.score || Infinity; // 0 = no limit
-  m.teams = cfg.mode === 'tdm' || !!mode.teamSize || !!(m.rules && m.rules.teams);
+  m.sides = cfg.mode === 'tdm' || !!mode.teamSize; // two sides against each other: blue is yours, red the other (hud.sideOf)
+  m.teams = m.sides || !!(m.rules && m.rules.teams);
   const waves = cfg.mode === 'survival' || (m.hook && m.hook.waves);
   m.slots = effectiveSlots(cfg.mode);
   if (m.rules) m.loadout = { guns: loadoutGuns(G.profile.loadout, m.slots) };
@@ -73,7 +74,7 @@ export function startMatch(cfg) {
     const nb = Math.min(cfg.count, Math.max(0, MAX_UNITS - 1 - rt.length)); // big rooms: bots make way for people
     for (let i = 0; i < nb; i++) addBot({ name: names[i], team: i + 1, weapon: pickWeapon(), uniform: UNIFORMS[i % UNIFORMS.length], accent: ACCENTS[i % ACCENTS.length] });
   } else if (m.teams) {
-    const squads = cfg.mode === 'tdm' || mode.teamSize;
+    const squads = m.sides;
     const me = G.mp && G.mp.live && G.mp.host && cfg.hostWatch ? -1 : ht; // the side your own soldier fills a place on
     let allies = squads ? cfg.count - (me === 0 ? 1 : 0) : Math.floor(cfg.count / 2), foes = squads ? cfg.count - (me === 1 ? 1 : 0) : cfg.count - allies; // a watching host leaves a gap for a bot
     allies = Math.max(0, allies - rt.filter((t) => t === 0).length); foes = Math.max(0, foes - rt.filter((t) => t === 1).length);
@@ -157,7 +158,7 @@ G.removeBot = (b) => { disposeBot(b); G.bots.splice(G.bots.indexOf(b), 1); G.uni
 // next round. Wave enemies and the range's dummies never go.
 export function makeWay(deadOnly) {
   const m = G.match; if (!m || m.mode === 'survival' || m.mode === 'range' || (m.hook && m.hook.waves)) return;
-  const size = (t) => G.units.reduce((n, u) => n + (u.team === t ? 1 : 0), 0), sides = m.mode === 'tdm' || !!m.def.teamSize;
+  const size = (t) => G.units.reduce((n, u) => n + (u.team === t ? 1 : 0), 0), sides = m.sides;
   const go = (fits) => {
     const b = G.bots.filter((u) => fits(u) && !(deadOnly && u.alive)).sort((p, q) => p.alive - q.alive || !!p.vehicle - !!q.vehicle || p.kills - q.kills)[0]; if (!b) return false;
     b.alive = false; exitVehicle(b); if (m.hook && m.hook.onRedeploy) m.hook.onRedeploy(b); // a flag they carry stays there

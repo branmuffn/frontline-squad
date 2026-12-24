@@ -151,7 +151,7 @@ function flagBase(team) {
   return { x: best[0], z: best[1], y: supportHeight(best[0], best[1], 0.2, (best[2] || 0) + 0.5) };
 }
 function makeFlag(team, base) {
-  const g = new THREE.Group(), col = TEAMS[team].hex;
+  const g = new THREE.Group(), col = TEAMS[hud.sideOf(team)].hex;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), std(0xcfcfc8, { m: 0.6, r: 0.4 })); pole.position.y = 1.1; g.add(pole);
   const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.02), std(col, { e: col, ei: 0.25 })); cloth.position.set(0.4, 1.9, 0); g.add(cloth);
   G.scene.add(g);
@@ -218,7 +218,7 @@ const ctf = {
     return { x: theirs.x, y: theirs.y, z: theirs.z };
   },
   score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${isFinite(m.scoreLimit) ? 'First to ' + m.scoreLimit : 'No limit on'} captures · ${flagLine()}` }; },
-  radar(ctx) { for (const f of flags) { ctx.fillStyle = TEAMS[f.team].color; ctx.fillRect(f.x - 1.4, f.z - 1.4, 2.8, 2.8); } },
+  radar(ctx) { for (const f of flags) { ctx.fillStyle = TEAMS[hud.sideOf(f.team)].color; ctx.fillRect(f.x - 1.4, f.z - 1.4, 2.8, 2.8); } },
   result() {
     const [a, b] = G.match.teamScores, me = G.player.team;
     const r = a === b ? 'draw' : (a > b) === (me === 0) ? 'victory' : 'defeat';
