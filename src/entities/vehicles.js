@@ -28,12 +28,12 @@ const GUN_PIVOT = { x: 0, y: 1.95, z: 0.55 };
 const HELI = { hw: 1.12, hd: 2.6, y0: 0.3, y1: 2.35, hp: 680, crew: 0.6, respawn: 30, maxH: 27, accel: 15, climb: 7, yawRate: 1.7, ceiling: 46,
   seats: [{ x: 0, y: 0.72, z: -1.05, crouch: 0.6 }, { x: 0.62, y: 0.55, z: 0.15, crouch: 0.45 }], gunPivot: { x: 1.2, y: 1.45, z: 0.15 }, gunArc: [-Math.PI / 2 - 1.25, -Math.PI / 2 + 1.25],
   name: 'Helicopter', who: ['Fly the helicopter', 'Man the door gun', 'Helicopter full'],
-  keys: [['W A S D', 'Fly'], ['Space / C', 'Up / down'], ['Mouse', 'Turn and aim']] };
-Object.assign(JEEP, { seats: SEATS, gunPivot: GUN_PIVOT, name: 'Jeep', who: ['Drive the jeep', 'Man the jeep gun', 'Jeep full'], keys: [['Space', 'Handbrake']] });
+  keys: [['{forward} {left} {back} {right}', 'Fly'], ['{jump} / {crouch}', 'Up / down'], ['Mouse', 'Turn and aim']] };
+Object.assign(JEEP, { seats: SEATS, gunPivot: GUN_PIVOT, name: 'Jeep', who: ['Drive the jeep', 'Man the jeep gun', 'Jeep full'], keys: [['{jump}', 'Handbrake']] });
 HELI.fly = true; HELI.tail = true; JEEP.mesh = () => makeJeepMesh(); HELI.mesh = () => makeHeliMesh();
 // ATV (3f): one rider, quick and fragile, no gun; drives like the jeep
 const ATV = { ...JEEP, hw: 0.62, hd: 1.05, y0: 0.25, y1: 1.05, hp: 260, crew: 1.0, maxF: 23, maxR: 7, accel: 13, brake: 26, wheelbase: 1.3, steerMax: 0.62, respawn: 15,
-  mesh: () => makeAtvMesh(), seats: [{ x: 0, y: 0.55, z: 0.2, crouch: 0.45 }], gunPivot: { x: 0, y: 1.2, z: 0 }, name: 'ATV', who: ['Ride the ATV', '', 'ATV full'], keys: [['Space', 'Handbrake']] };
+  mesh: () => makeAtvMesh(), seats: [{ x: 0, y: 0.55, z: 0.2, crouch: 0.45 }], gunPivot: { x: 0, y: 1.2, z: 0 }, name: 'ATV', who: ['Ride the ATV', '', 'ATV full'], keys: [['{jump}', 'Handbrake']] };
 // Kestrel (3f): a one-seat attack flyer: faster and nimbler than the helicopter, twin nose guns, no tail rotor
 const KESTREL = { ...HELI, hw: 1.5, hd: 2.0, y0: 0.25, y1: 1.45, hp: 420, crew: 0.85, respawn: 25, maxH: 36, accel: 22, climb: 9, yawRate: 2.4, tail: false,
   mesh: () => makeKestrelMesh(), seats: [{ x: 0, y: 0.62, z: -0.2, crouch: 0.5 }], gunPivot: { x: 0, y: 0.9, z: -1.6 }, name: 'Kestrel', who: ['Fly the Kestrel', '', 'Kestrel full'] };

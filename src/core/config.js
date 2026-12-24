@@ -269,8 +269,8 @@ export const ALL_GUNS = [...PRIMARIES, ...SECONDARIES];
 
 // Weapon slot rules (A6). Bots follow the same rule as the player.
 export const SLOT_MODES = {
-  classic: { name: 'Standard', guns: 2, desc: 'Primary, sidearm and knife. A pickup replaces the gun in your hands, so a rifle plus a sniper is possible.' },
-  overkill: { name: 'Overkill', guns: 3, desc: 'Any three guns and a knife (key 4). A pickup replaces the gun in your hands.', rank: 5 },
+  classic: { name: 'Standard', guns: 2, desc: 'Primary, sidearm and knife. A pickup replaces the gun in your hands.' },
+  overkill: { name: 'Overkill', guns: 3, desc: 'Any three guns and a knife (key {slot4}). A pickup replaces the gun in your hands.', rank: 5 },
 };
 // Guns a loadout preset gives under a slot mode (always valid, never duplicated)
 export function loadoutGuns(preset, mode) {
@@ -442,11 +442,11 @@ export const MODES = {
     counts: null, lives: 3,
   },
   range: {
-    id: 'range', name: 'PRACTICE RANGE', desc: 'Its own range: targets at 10 to 100 m, moving targets, damage numbers. Every weapon (B), infinite ammo, no XP.',
+    id: 'range', name: 'PRACTICE RANGE', desc: 'Its own range: targets at 10 to 100 m, moving targets, damage numbers. Every weapon ({armory}), infinite ammo, no XP.',
     time: 0, counts: null,
   },
   sandbox: {
-    id: 'sandbox', name: 'SANDBOX', desc: 'Everything unlocked, no XP. Set your own rules. Press B for the weapon menu.',
+    id: 'sandbox', name: 'SANDBOX', desc: 'Everything unlocked, no XP. Set your own rules. Press {armory} for the weapon menu.',
     time: 0, counts: [0, 3, 5, 8, 12], defaultCount: 5, countLabel: 'Bots',
   },
 };
@@ -544,7 +544,7 @@ export const NADES = {
   smoke: { name: 'Smoke', desc: 'Thick cloud for 13 s. Bots cannot see through it.', price: 0 },
   sticky: { name: 'Sticky', desc: 'Sticks to the first thing it touches (people too). Short fuse.', price: 0 },
 };
-export const EQUIPMENT = { none: { name: 'None', desc: 'Travel light.', price: 0 }, claymore: { name: 'Claymore', desc: 'Directional mine (V). Trips on enemies in front of it. Two at a time.', price: 0 } };
+export const EQUIPMENT = { none: { name: 'None', desc: 'Travel light.', price: 0 }, claymore: { name: 'Claymore', desc: 'Directional mine ({equip}). Trips on enemies in front of it. Two at a time.', price: 0 } };
 export const VESTS = {
   light: { name: 'Light vest', desc: '7% faster on foot. No armour.', speed: 1.07, price: 0 },
   standard: { name: 'Standard vest', desc: 'Balanced.', speed: 1, price: 0 },

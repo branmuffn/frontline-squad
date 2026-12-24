@@ -132,3 +132,4 @@ firing tests; dispatch key events on `window`; Escape pauses via window keydown;
   - `review-perf.mjs`: graphics memory over map changes and rematches, shadows, particles, soldier looks, menu music.
   - `review-sw.mjs` (node only, no browser): `web/sw.js` with a pretend cache and network: weak signal, slow site, new version, wrong pages, moving over from the older worker.
 - `deadcode.mjs` (node only, no browser): fails when a file in `src/` imports something it never uses.
+- `menuwords.mjs`: the Controls page shows your own keys and killstreaks, so does every other text that names a key (phone wording unchanged), the weapon-slot line in Loadout is whole and only over the guns, the points list stays above the hint box, the loading screen's name, the solo MVP line (in quick.sh).

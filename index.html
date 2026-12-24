@@ -24,7 +24,7 @@
 <div id="game"></div>
 
 <div id="loader">
-  <div class="load-title">FRONTLINE</div>
+  <div class="load-title">FRONTLINE SQUAD</div>
   <div class="load-bar"><i></i></div>
   <div class="load-msg">Building the compound…</div>
 </div>
@@ -224,26 +224,27 @@
       <div><kbd>Score</kbd><span>Hold the score at the top for the scoreboard</span></div>
       <div><kbd>❚❚</kbd><span>Pause</span></div>
     </div>
+    <!-- data-k = the action(s) whose key it shows; menus.js fills in the player's own keys -->
     <div class="keys mouse-only">
-      <div><kbd>W A S D</kbd><span>Move</span></div>
+      <div><kbd data-k="forward left back right">W A S D</kbd><span>Move</span></div>
       <div><kbd>Mouse</kbd><span>Look</span></div>
       <div><kbd>Left click</kbd><span>Fire · knife slash</span></div>
       <div><kbd>Right click</kbd><span>Aim down sights · knife stab</span></div>
-      <div><kbd>Shift</kbd><span>Sprint</span></div>
-      <div><kbd>C</kbd> <kbd>Ctrl</kbd><span>Crouch</span></div>
-      <div><kbd>Space</kbd><span>Jump (vault crates and sandbags)</span></div>
-      <div><kbd>R</kbd><span>Reload</span></div>
-      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>Weapon slots. Standard: primary, sidearm, knife. Overkill: three guns, knife on 4</span></div>
-      <div><kbd>Wheel</kbd> <kbd>Q</kbd><span>Cycle weapons · last weapon</span></div>
-      <div><kbd>G</kbd><span>Frag grenade, hold to cook</span></div>
-      <div><kbd>F</kbd><span>Deploy killstreak</span></div>
-      <div><kbd>Tab</kbd><span>Scoreboard</span></div>
-      <div><kbd>B</kbd><span>Weapon menu (Sandbox)</span></div>
-      <div><kbd>E</kbd><span>Pick up a dropped weapon</span></div>
+      <div><kbd data-k="sprint">Shift</kbd><span>Sprint</span></div>
+      <div><kbd data-k="crouch">C</kbd> <kbd data-k="crouchAlt">Ctrl</kbd><span>Crouch</span></div>
+      <div><kbd data-k="jump">Space</kbd><span>Jump (vault crates and sandbags)</span></div>
+      <div><kbd data-k="reload">R</kbd><span>Reload</span></div>
+      <div><kbd data-k="primary">1</kbd> <kbd data-k="secondary">2</kbd> <kbd data-k="melee">3</kbd> <kbd data-k="slot4">4</kbd><span>Weapon slots. Standard: primary, sidearm, knife. Overkill: three guns, then the knife</span></div>
+      <div><kbd>Wheel</kbd> <kbd data-k="swap">Q</kbd><span>Cycle weapons · last weapon</span></div>
+      <div><kbd data-k="grenade">G</kbd><span>Frag grenade, hold to cook</span></div>
+      <div><kbd data-k="streak">F</kbd><span>Deploy killstreak</span></div>
+      <div><kbd data-k="scoreboard">Tab</kbd><span>Scoreboard</span></div>
+      <div><kbd data-k="armory">B</kbd><span>Weapon menu (Sandbox)</span></div>
+      <div><kbd data-k="interact">E</kbd><span>Pick up a dropped weapon</span></div>
       <div><kbd>Esc</kbd><span>Pause</span></div>
     </div>
-    <p class="lede small mouse-only">These are the defaults. Change any key in Settings. Arrow keys also turn the camera.</p>
-    <p class="lede small">Killstreaks: 3 kills earns a Recon UAV, 5 a mortar strike, 7 a sentry gun. Knife an enemy from behind for an instant kill.</p>
+    <p class="lede small mouse-only">Change any key in Settings. Arrow keys also turn the camera.</p>
+    <p class="lede small"><span id="ctrlStreaks"></span> Knife an enemy from behind for an instant kill.</p>
     <p class="lede small" id="offlineHow">📲 <b>Play offline:</b> open the game once while connected, then use the browser menu ⋮ › <b>Install</b> or <b>Add to Home screen</b> (iPhone: Share › <b>Add to Home Screen</b>). With no signal, open the icon: solo matches work, and Multiplayer needs internet.</p>
     </div>
     <div class="btn-row"><button id="controlsDone" class="btn-primary" type="button">Done</button></div>
@@ -411,7 +412,7 @@
   <div id="tags"></div>
   <div id="killcam" class="hidden"><i class="kc-xh"></i><i class="kc-dot"><i></i></i><i class="kc-bar top"></i><i class="kc-bar bot"></i><div class="kc-tag"><b>Kill cam</b><span id="killcamName"></span><em id="killcamInfo"></em><small>Press any key to skip</small></div><div class="kc-slow">FINAL BLOW</div></div>
   <div id="vehHud" class="hidden"><div class="vh-row"><b id="vhName">Jeep</b><span id="vhSpeed"></span></div><div class="vh-bar"><i id="vhHp"></i></div><div class="vh-heat hidden" id="vhHeatWrap"><span>Gun heat</span><div class="vh-bar heat"><i id="vhHeat"></i></div></div><small id="vhKeys"></small></div>
-  <div id="death" class="hidden"><div id="deathTitle"></div><div id="deathSub"></div><div id="deathTimer"></div><small>Hold Tab for the scoreboard</small></div>
+  <div id="death" class="hidden"><div id="deathTitle"></div><div id="deathSub"></div><div id="deathTimer"></div><small id="deathBoard">Hold Tab for the scoreboard</small></div>
   <div id="board" class="hidden"></div>
   <div id="fps" class="hidden"></div>
 </div>

@@ -4,7 +4,8 @@ import { G } from '../core/state.js';
 import { ATTACH, ATTACH_OK, MODES, WEAPONS, PRIMARIES, SECONDARIES, ALL_PRIMARIES, CAMOS, RANKS, TEAMS, DIFFICULTY, LIMITS, limitDefault, scoreLimitLabel, ruleNote, MEDALS, NADES, EQUIPMENT, VESTS, BELTS, OPERATORS, SKINS, skinLook, SANDBOX_RULES, SKILL_BANDS, skillBand, BOT_RULES, STREAKS, STREAK_RULES, weaponPower, SLOT_MODES, ALL_GUNS, loadoutGuns } from '../core/config.js';
 import { $, esc } from '../core/util.js';
 import { saveProfile, resetSettings, KEY_LABELS, DEFAULT_KEYS, exportProfile, importProfile, applyQuality, detectQuality } from '../core/storage.js';
-import { input } from '../core/input.js';
+import { input, binding } from '../core/input.js';
+import { myPicks, killsFor } from '../entities/streaks.js';
 import { touchCapable, phoneGraphics } from '../core/touch.js';
 import { MAP_LIST } from '../world/maps/index.js';
 import { rankProgress, rankFor } from '../game/progression.js';
@@ -228,6 +229,7 @@ const refreshLoadout = keepFocus(() => {
     ['vest', 'Vest', VESTS[lo.vest].name], ['belt', 'Belt', BELTS[lo.belt].name], ['op', 'Operator', op.name], ['camo', 'Camo', camo.name]];
   if (ATTACH_OK(guns[0])) tabs.splice(nGuns, 0, ['att', 'Attachments', ((lo.att || {})[guns[0]] || []).map((a) => ATTACH[a].name).join(' + ') || 'None']);
   if (!tabs.some((t) => t[0] === loTab)) loTab = 'g0';
+  $('slotDesc').classList.toggle('hidden', loTab[0] !== 'g'); // it is about the guns: over Operator, Vest and the rest it said nothing useful
   $('loTabs').innerHTML = tabs.map(([i, l, v]) => `<button type="button" role="tab" aria-selected="${i === loTab}" class="${i === loTab ? 'sel' : ''}" data-t="${i}"><b>${l}</b><small>${esc(v)}</small></button>`).join('');
   $('loTabs').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { loTab = bt.dataset.t; refreshLoadout(); }));
   const pick = (cards, onPick) => { $('loRow').innerHTML = cards.join(''); $('loRow').querySelectorAll('button').forEach((bt) => markSel(bt, bt.classList.contains('sel'))); $('loRow').querySelectorAll('button:not([disabled])').forEach((bt) => bt.addEventListener('click', () => { onPick(bt.dataset.v); saveProfile(); refreshLoadout(); })); };
@@ -250,7 +252,7 @@ const refreshLoadout = keepFocus(() => {
     $('loDetail').textContent = `Up to two for your ${w.name}. ${input.touch ? 'Tap' : 'Click'} to fit or remove.`;
     pick(Object.entries(ATTACH).map(([k, a]) => { const no = a.no(w), on = cur.includes(k); return `<button type="button" class="lo-card ${on ? 'sel' : ''}" data-v="${k}" ${no ? 'disabled' : ''} title="${esc(a.desc)}"><b>${a.name}</b><small>${no ? 'Not for this gun' : esc(a.desc)}</small></button>`; }),
       (k) => { const l = (lo.att[id] || []).slice(), i = l.indexOf(k); if (i >= 0) l.splice(i, 1); else { l.push(k); if (l.length > 2) l.shift(); } lo.att[id] = l; });
-  } else if (loTab === 'nade') { $('loDetail').textContent = input.touch ? 'The Grenade button throws it (hold to cook a frag). Free for now.' : 'G throws it (hold to cook a frag). Free for now.'; pick(Object.entries(NADES).map(([k, d]) => gearCard(k, d, lo.grenade === k)), (v) => { lo.grenade = v; }); }
+  } else if (loTab === 'nade') { $('loDetail').textContent = input.touch ? 'The Grenade button throws it (hold to cook a frag). Free for now.' : hud.keyText('{grenade} throws it (hold to cook a frag). Free for now.'); pick(Object.entries(NADES).map(([k, d]) => gearCard(k, d, lo.grenade === k)), (v) => { lo.grenade = v; }); }
   else if (loTab === 'equip') { $('loDetail').textContent = `${input.touch ? 'The Equip button' : keyName('equip')} sets it down where you look.`; pick(Object.entries(EQUIPMENT).map(([k, d]) => gearCard(k, d, lo.equip === k)), (v) => { lo.equip = v; }); }
   else if (loTab === 'vest') { $('loDetail').textContent = 'Armour against speed.'; pick(Object.entries(VESTS).map(([k, d]) => gearCard(k, d, lo.vest === k)), (v) => { lo.vest = v; }); }
   else if (loTab === 'belt') { $('loDetail').textContent = 'One perk carried on the belt.'; pick(Object.entries(BELTS).map(([k, d]) => gearCard(k, d, lo.belt === k, k === 'none' ? 'b-none' : k)), (v) => { lo.belt = v; }); }
@@ -283,6 +285,15 @@ const refreshStreaks = keepFocus(() => {
   $('streakCards').querySelectorAll('.sk-pick').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.p, i = picks.indexOf(id); if (i >= 0) { if (picks.length > 1) picks.splice(i, 1); } else { if (picks.length >= 3) picks.shift(); picks.push(id); } saveProfile(); refreshStreaks(); }));
   $('streakRules').innerHTML = STREAK_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
 });
+// Controls page: your own keys and killstreaks (it always showed the default keys and "3, 5, 7"). In a match the counts are
+// the match's (the host's in multiplayer).
+function refreshControls() {
+  document.querySelectorAll('#controls kbd[data-k]').forEach((k) => { k.textContent = k.dataset.k.split(' ').map((a) => codeName(binding(a))).join(' '); });
+  const kills = (s) => (G.state === 'paused' || G.netPaused ? killsFor(s.id) : G.profile.streaks.kills[s.id] ?? s.kills);
+  const mine = myPicks().map((id) => STREAKS.find((s) => s.id === id)).sort((a, b) => kills(a) - kills(b));
+  const name = (s) => (s.name[0] + s.name.slice(1).toLowerCase()).replace(/uav/i, 'UAV');
+  $('ctrlStreaks').textContent = 'Killstreaks: ' + mine.map((s, i) => `${name(s)} at ${kills(s)}${i ? '' : ' kills'}`).join(', ') + '.';
+}
 function streakSummary() {
   const st = G.profile.streaks;
   return `<div class="sk-summary"><span class="flabel">Killstreaks</span>${st.picks.map((id) => STREAKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<span title="${esc(s.desc)}"><b>${st.kills[s.id] ?? s.kills}</b> ${esc(s.name)}</span>`).join('')}</div>`;
@@ -381,9 +392,10 @@ const refreshSettings = keepFocus(() => {
   refreshXh();
   $('crossSel').innerHTML = CROSS.map((c) => `<button type="button" class="${s.crosshair === c ? 'sel' : ''}" aria-pressed="${s.crosshair === c}" data-v="${c}" style="--c:${c}" aria-label="Crosshair colour ${c}"></button>`).join('');
   $('crossSel').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { s.crosshair = bt.dataset.v; cb.onSetting('crosshair'); saveProfile(); refreshSettings(); }));
-  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${KEY_LABELS[a]}</span><button type="button" data-a="${a}" aria-label="${esc(KEY_LABELS[a])}: ${esc(codeName(s.keys[a]))}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
+  const label = (a) => hud.keyText(KEY_LABELS[a]);
+  $('binds').innerHTML = Object.keys(DEFAULT_KEYS).map((a) => `<div class="bind"><span>${esc(label(a))}</span><button type="button" data-a="${a}" aria-label="${esc(label(a))}: ${esc(codeName(s.keys[a]))}">${esc(codeName(s.keys[a]))}</button></div>`).join('');
   $('binds').querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => {
-    bt.textContent = 'Press a key…'; bt.setAttribute('aria-label', KEY_LABELS[bt.dataset.a] + ': press a key'); bt.classList.add('listening');
+    bt.textContent = 'Press a key…'; bt.setAttribute('aria-label', label(bt.dataset.a) + ': press a key'); bt.classList.add('listening');
     input.capture = (code) => {
       input.capture = null;
       if (code !== 'Escape') {
@@ -394,6 +406,7 @@ const refreshSettings = keepFocus(() => {
       refreshSettings();
     };
   }));
+  hud.refreshKeyTexts();
   $('ctrlWarn').classList.toggle('hidden', !Object.values(s.keys).some((c) => c.startsWith('Control')));
 });
 
@@ -427,7 +440,7 @@ export function showEnd(r) {
   const coopM = r.mode === 'survival' || r.mode === 'zombies', pool = G.units.filter((u) => (coopM ? u.isPlayer || u.remote || (u.proxy && u.human) : !u.zombie && !u.dummy) && (u.kills || 0) > 0);
   const best = pool.sort((a, b) => (b.kills - b.deaths * 0.5) - (a.kills - a.deaths * 0.5) || b.kills - a.kills)[0];
   $('endMvp').classList.toggle('hidden', !best || r.mode === 'range' || r.mode === 'sandbox');
-  if (best) $('endMvp').innerHTML = `<b>${coopM ? 'TOP PLAYER' : 'MVP'}</b>${esc(best.isPlayer ? (G.mp ? G.mp.name || 'YOU' : 'YOU') : best.name)} · ${best.kills} kill${best.kills === 1 ? '' : 's'} · ${best.deaths} death${best.deaths === 1 ? '' : 's'}${best.isPlayer ? ' · that’s you' : ''}`;
+  if (best) $('endMvp').innerHTML = `<b>${coopM ? 'TOP PLAYER' : 'MVP'}</b>${esc(best.isPlayer ? (G.mp ? G.mp.name || 'YOU' : 'YOU') : best.name)} · ${best.kills} kill${best.kills === 1 ? '' : 's'} · ${best.deaths} death${best.deaths === 1 ? '' : 's'}${best.isPlayer && G.mp && G.mp.name ? ' · that’s you' : ''}`;
   const acc = st.shots ? Math.round(st.hits / st.shots * 100) + '%' : '—';
   const tiles = r.mode === 'zombies'
     ? [['Round', m.round], ['Points', m.points.toLocaleString()], ['Kills', P.kills], ['Accuracy', acc], ['Headshots', st.headHits], ['Downs', P.deaths]]
@@ -460,7 +473,7 @@ export const showArmory = keepFocus(() => {
   $('armTitle').textContent = isRange ? 'Range rack' : 'Weapon menu';
   $('armLede').textContent = input.touch
     ? (isRange ? 'Tick as many guns as you like: you carry all of them here. Tap your gun at the bottom of the screen to switch.' : 'Sandbox only. Pick anything; it stays with you when you respawn.')
-    : isRange ? 'Tick as many guns as you like: you carry all of them here. Switch with 1–9 or Q (or the mouse wheel, if it’s on in Settings). B or Esc closes.' : 'Sandbox only. Pick anything; it stays with you when you respawn. Press B or Esc to close.';
+    : isRange ? hud.keyText('Tick as many guns as you like: you carry all of them here. Switch with 1–9 or {swap} (or the mouse wheel, if it’s on in Settings). {armory} or Esc closes.') : hud.keyText('Sandbox only. Pick anything; it stays with you when you respawn. Press {armory} or Esc to close.');
   if (isRange) {
     const rk = G.profile.rangeRack || [], rb = (id) => `<button type="button" data-r="${id}" class="${rk.includes(id) ? 'sel' : ''}" aria-pressed="${rk.includes(id)}"><b>${rk.includes(id) ? (rk.indexOf(id) + 1) + ' · ' : ''}${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small>${statBars(WEAPONS[id], true)}</button>`;
     $('armPrimary').innerHTML = ALL_PRIMARIES.map(rb).join(''); $('armSecondary').innerHTML = SECONDARIES.map(rb).join('');
@@ -526,7 +539,7 @@ export function initMenus(callbacks) {
   $('openSettings').addEventListener('click', () => { refreshSettings(); open('settings', 'menu'); });
   document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => { if (input.capture) refreshSettings(); showSetTab(b.dataset.tab); }));
   $('openCareer').addEventListener('click', () => { refreshCareer(); open('career'); });
-  $('openControls').addEventListener('click', () => open('controls', 'menu'));
+  $('openControls').addEventListener('click', () => { refreshControls(); open('controls', 'menu'); });
   $('loadoutDone').addEventListener('click', () => {
     if (!prematch) { showScreen(loReturn); return; }
     const L = G.profile.lobby;
@@ -572,7 +585,7 @@ export function initMenus(callbacks) {
   $('freeLook').addEventListener('click', () => cb.onFreeLook());
   $('relock').addEventListener('click', () => { input.freeLook = false; cb.onResume(); });
   $('pauseSettings').addEventListener('click', () => { refreshSettings(); open('settings', 'pause'); });
-  $('pauseControls').addEventListener('click', () => open('controls', 'pause'));
+  $('pauseControls').addEventListener('click', () => { refreshControls(); open('controls', 'pause'); });
   $('restart').addEventListener('click', () => confirmPause('restart', () => cb.onRestart()));
   $('redeploy').addEventListener('click', () => cb.onRedeploy());
   $('quit').addEventListener('click', () => confirmPause('quit', () => cb.onQuit()));

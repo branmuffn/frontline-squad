@@ -33,8 +33,16 @@ export const keyName = (action) => input.touch ? (TOUCH_NAMES[action] || '') : c
 export const pressWord = () => (input.touch ? 'Tap' : 'Press');
 // Killstreak "how to" text: "press {streak}" becomes "press F" on computers, "tap Streak" on phones.
 export const howText = (t) => input.touch ? t.replace(/\b([Pp])ress \{streak\}/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' Streak').replace(/\bpress \{use\}/g, 'tap Use') : t.replace('{streak}', keyName('streak')).replace('{use}', keyName('interact')); // {use}: DR-A24, it always said E
-// Menu texts written for keyboards: phones drop the key hints (computers see the text unchanged).
-export const phoneText = (t) => input.touch ? t.replace(/ Press B for the weapon menu\./g, ' Tap Weapons (top right) for the weapon menu.').replace(/ \(B\)/g, ' (Weapons button)').replace(/ \((key 4|V)\)/g, '') : t;
+// Menu texts written for keyboards name a key as {action}: computers read the player's own key, phones drop the hint.
+export const keyText = (t) => t.replace(/\{(\w+)\}/g, (m, a) => codeName(binding(a)));
+export const phoneText = (t) => input.touch ? t.replace(/ Press \{armory\} for the weapon menu\./g, ' Tap Weapons (top right) for the weapon menu.').replace(/ \(\{armory\}\)/g, ' (Weapons button)').replace(/ \((key \{slot4\}|\{equip\})\)/g, '') : keyText(t);
+const sandboxLine = () => (input.touch ? 'Sandbox · tap Weapons' : keyText('Sandbox · press {armory} for weapons'));
+// Lines that stay on the screen and name a key: at the match start and after a key change in Settings (menus.js).
+export function refreshKeyTexts() {
+  $('deathBoard').textContent = keyText('Hold {scoreboard} for the scoreboard'); // phones: styles.css shows their own line
+  vhKeysFor = '';
+  if (G.match && G.match.mode === 'sandbox' && $('scSub')) $('scSub').textContent = sandboxLine();
+}
 
 export function initHud() {
   radarCtx = $('radar').getContext('2d');
@@ -51,13 +59,14 @@ export function startMatch() {
   bannerQ = []; bannerUntil = 0; deathInfo = null; hintWait = null; hintUntil = 0;
   $('death').classList.add('hidden'); $('board').classList.add('hidden'); boardOpen = false;
   $('banner').classList.remove('show');
-  const lim = m.mode === 'sandbox' ? (input.touch ? 'Sandbox · tap Weapons' : 'Sandbox · press B for weapons') : m.mode === 'tdm' ? (isFinite(m.scoreLimit) ? `First team to ${m.scoreLimit}` : 'No score limit') : m.mode === 'ffa' ? (isFinite(m.scoreLimit) ? `First to ${m.scoreLimit}` : 'No kill limit') : 'Three lives';
+  const lim = m.mode === 'sandbox' ? esc(sandboxLine()) : m.mode === 'tdm' ? (isFinite(m.scoreLimit) ? `First team to ${m.scoreLimit}` : 'No score limit') : m.mode === 'ffa' ? (isFinite(m.scoreLimit) ? `First to ${m.scoreLimit}` : 'No kill limit') : 'Three lives';
   $('score').className = 'score mode-' + (m.teams ? 'tdm' : m.mode === 'survival' ? 'survival' : 'ffa');
   $('score').innerHTML = m.mode === 'survival' || m.mode === 'zombies'
     ? `<div class="sc-side"><small id="scAn">Points</small><b id="scA">0</b></div><div class="sc-mid"><small>${m.mode === 'zombies' ? 'Round' : 'Wave'}</small><b id="scT">1</b></div><div class="sc-side"><small id="scBn">Hostiles</small><b id="scB">0</b></div><div class="sc-sub" id="scSub"></div>`
     : `<div class="sc-side a"><small id="scAn">${m.teams ? TEAMS[0].name : 'You'}</small><b id="scA">0</b></div><div class="sc-mid"><b id="scT">--:--</b></div><div class="sc-side b"><small id="scBn">${m.teams ? TEAMS[1].name : 'Leader'}</small><b id="scB">0</b></div><div class="sc-sub" id="scSub">${lim}</div>`;
   $('mapLabel').textContent = `${G.world.def.name} · ${MODES[m.mode].name}`;
   const pips = $('pip0') && $('pip0').parentElement; if (pips) pips.style.visibility = m.hook && m.hook.noStreaks ? 'hidden' : '';
+  refreshKeyTexts();
   setStreaks(0, []);
   scoreChanged();
 }
@@ -74,7 +83,7 @@ export function vehicleHud(v, seat, kmh, heat, over, alt = -1) {
   $('vhHeatWrap').classList.toggle('hidden', seat !== 1);
   if (seat === 1) { $('vhHeat').style.width = (heat * 100).toFixed(1) + '%'; $('vhHeat').classList.toggle('over', !!over); }
   $('hud').classList.toggle('gunner', seat === 1);
-  const kf = v.type + seat; if (vhKeysFor !== kf) { vhKeysFor = kf; $('vhKeys').innerHTML = [`<kbd>${esc(keyName('interact'))}</kbd> Get out`, ...(v.seats.length > 1 ? [`<kbd>1</kbd> ${v.spec.fly ? 'Fly' : 'Drive'}`, '<kbd>2</kbd> Gun'] : []), ...(seat === 0 && v.spec.fly ? ['<kbd>Mouse 1</kbd> Nose guns'] : []), ...(seat === 0 ? v.spec.keys.map(([k, t]) => `<kbd>${k}</kbd> ${t}`) : [])].map((t) => `<span>${t}</span>`).join(''); }
+  const kf = v.type + seat; if (vhKeysFor !== kf) { vhKeysFor = kf; $('vhKeys').innerHTML = [`<kbd>${esc(keyName('interact'))}</kbd> Get out`, ...(v.seats.length > 1 ? [`<kbd>${esc(keyName('primary'))}</kbd> ${v.spec.fly ? 'Fly' : 'Drive'}`, `<kbd>${esc(keyName('secondary'))}</kbd> Gun`] : []), ...(seat === 0 && v.spec.fly ? ['<kbd>Mouse 1</kbd> Nose guns'] : []), ...(seat === 0 ? v.spec.keys.map(([k, t]) => `<kbd>${esc(keyText(k))}</kbd> ${t}`) : [])].map((t) => `<span>${t}</span>`).join(''); }
 }
 export function endMatch() { $('hud').classList.remove('active'); $('scope').classList.remove('on'); set('reddot', 'display', 'none'); $('board').classList.add('hidden'); boardOpen = false; }
 
@@ -148,7 +157,17 @@ export function xpPopup(label, amount) {
   el.innerHTML = `<b>+${amount}</b> ${esc(label)}`;
   const f = $('xpfeed'); f.appendChild(el);
   while (f.children.length > 5) f.firstChild.remove();
-  setTimeout(() => el.remove(), 2100);
+  setTimeout(() => { el.remove(); liftXp(); }, 2100);
+  liftXp();
+}
+// Computers: several points at once ran into the hint box under them. The list moves up just enough while a hint shows
+// (phones show hints at the top, clear of the list).
+function liftXp() {
+  const f = $('xpfeed'), h = $('hint');
+  f.style.transform = '';
+  if (input.touch || !f.children.length || !h.classList.contains('show')) return;
+  const over = f.getBoundingClientRect().bottom + 6 - h.getBoundingClientRect().top;
+  if (over > 0) f.style.transform = `translateY(${-Math.ceil(over)}px)`;
 }
 
 let hintUntil = 0, hintWait = null;
@@ -156,7 +175,7 @@ let hintUntil = 0, hintWait = null;
 // killstreak tips. Phones now show it in the banner's spot (top centre, clear of the thumbs), so on a phone it waits
 // while a banner is up and a new banner waits while it is up: they take turns and never cover each other.
 const bannerBusy = () => G.realTime < bannerUntil || bannerQ.length > 0;
-function showHint(w) { const h = $('hint'); h.innerHTML = `<b>${esc(w.title)}</b>${esc(w.text)}`; h.classList.add('show'); hintUntil = G.realTime + w.secs; }
+function showHint(w) { const h = $('hint'); h.innerHTML = `<b>${esc(w.title)}</b>${esc(w.text)}`; h.classList.add('show'); hintUntil = G.realTime + w.secs; liftXp(); }
 export function hint(title, text, secs = 8) {
   const w = { title, text, secs };
   if (input.touch && bannerBusy()) { hintWait = w; return; }
@@ -264,7 +283,7 @@ export function updateHud(dt) {
   // timers
   if (rt > hitUntil) $('hitmarker').className = '';
   if (rt > noticeUntil) $('notice').classList.remove('show');
-  if (rt > hintUntil) $('hint').classList.remove('show');
+  if (rt > hintUntil && $('hint').classList.contains('show')) { $('hint').classList.remove('show'); liftXp(); }
   if (hintWait && !bannerBusy()) { const w = hintWait; hintWait = null; showHint(w); }
   if (rt > centerUntil) $('center').classList.remove('pop');
   if (rt > bannerUntil) {

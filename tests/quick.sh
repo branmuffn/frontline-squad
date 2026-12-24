@@ -21,6 +21,7 @@ t tests/phonekeys.mjs
 t tests/phonehosttest.mjs
 t tests/menulayout.mjs
 t tests/lobbyfit.mjs
+t tests/menuwords.mjs
 t tests/mappreview.mjs
 t tests/phoneui.mjs
 t tests/phonefit.mjs

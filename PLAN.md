@@ -461,3 +461,9 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] 4 A Small text (`--ink-faint`) is a little lighter: 4.5:1 or more on the panels.
 - [x] 5 B Computers: the kill feed starts under the ping while it shows.
 - [x] 6 B People wear their team's accent in all five team modes. 7 B: the aircraft shadow nobody saw is gone.
+
+## Small menu bugs (look review, 2026-12-24; `tests/menuwords.mjs`)
+- [x] Controls page: your own keys and killstreaks (it always showed the defaults); in a match, that match's kill counts.
+- [x] Every other text that names a key names the player's own: Sandbox and Practice range, Overkill, claymore, grenade, weapon menu, scoreboard, Last weapon, vehicle keys. Phone wording unchanged.
+- [x] Loadout: the weapon-slot line is no longer cut off, and stands only over the guns.
+- [x] Computers: several points at once no longer run into the hint box. Loading screen: FRONTLINE SQUAD. Solo end screen: "MVP YOU" without "that's you".
