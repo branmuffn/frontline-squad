@@ -8,7 +8,7 @@ import { LIMITS, MODES, BOT_NAMES, UNIFORMS, ACCENTS, TEAMS, DIFFICULTY, botSkil
 import { rand, pick, shuffle, chance } from '../core/util.js';
 import { clearInput, exitLock } from '../core/input.js';
 import { loadMap } from '../world/maps/index.js';
-import { buildNav } from '../world/nav.js';
+import { buildNav, aheadNav } from '../world/nav.js';
 import { blocked, supportHeight, losClear } from '../world/physics.js';
 import { createPlayer, spawnPlayer, onPlayerDeath, refillAmmo } from '../entities/player.js';
 import { createBot, disposeBot, resetBotForSpawn } from '../entities/ai.js';
@@ -37,6 +37,10 @@ function pickWeapon() {
   const r = Math.random() * (G.match.bots.snipers ? 1 : 0.9); // no bolt-action snipers when the rule is off
   return r < 0.28 ? 'm4' : r < 0.46 ? 'ak47' : r < 0.62 ? 'mp5' : r < 0.71 ? 'm870' : r < 0.77 ? 'spas12' : r < 0.84 ? 'm249' : r < 0.9 ? 'mk14' : r < 0.96 ? 'l96' : 'barrett';
 }
+
+// The bots' walking grid for the map that is loaded. The loadout screen before a match has it made ahead (menus.js), so
+// Deploy itself is quick; keep() says whether that screen is still open.
+export const prepareNav = (keep) => aheadNav(keep, () => initNavWorker(G.world.nav));
 
 export function startMatch(cfg) {
   const mode = MODES[cfg.mode];

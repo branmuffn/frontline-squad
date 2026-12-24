@@ -1,9 +1,12 @@
 // Offline copy of the game (Brian, 2026-12-20; src/ui/offline.js registers it on the hosted site).
-// The game is one file, so the page itself is the whole game. Each start asks the site first (a new version shows up at
-// once, as before); if nothing answers within 5 s, the copy kept on the device starts instead. Multiplayer, the relay
-// key (/api/...) and anything on other sites are never touched here.
+// The game is one file, so the page itself is the whole game. Each start asks the site first (on a good connection a new
+// version shows up at once); if nothing answers within half a second, the copy kept on the device starts instead (from far
+// away or on a weak signal every start waited seconds for "nothing new"). The answer still counts when it comes: a newer
+// version is kept, and the page is told ('fl-new', src/ui/offline.js). Multiplayer, the relay key (/api/...) and anything
+// on other sites are never touched here.
 const CACHE = 'fl-off-v1';
-const FILES = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/og.jpg'];
+const FILES = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const QUICK = 500;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -29,13 +32,21 @@ self.addEventListener('fetch', (e) => {
   const live = Promise.resolve(e.preloadResponse).then((r) => r || fetch(e.request));
   // DR-E11: an answer that comes after the limit is kept as well, so the next start has the new version. (First in line:
   // the copy is taken before the page reads the answer.) DR-E12: only the game itself is ever kept as the game.
-  if (home || own) e.waitUntil(live.then((r) => { if (!r.ok) return; const c = r.clone(); return caches.open(CACHE).then((x) => x.put(key, c)); }).catch(() => {}));
+  const saved = home || own ? live.then((r) => { if (!r.ok) return null; const c = r.clone(); return caches.open(CACHE).then((x) => x.put(key, c)).then(() => r.headers.get('etag')); }).catch(() => null) : null;
+  if (saved) e.waitUntil(saved);
+  const tell = async (old) => { // the page that started from the kept copy hears that a newer one is here now
+    const now = await saved, c = old && now && now !== old && e.resultingClientId ? await self.clients.get(e.resultingClientId) : null;
+    if (c) c.postMessage('fl-new');
+  };
+  let late; if (home) e.waitUntil(new Promise((r) => { late = r; }).then((old) => tell(old)).catch(() => {}));
   e.respondWith((async () => {
-    const good = (r) => r && (r.ok || !page);
-    const r = await soon(live, page ? 5000 : 8000).catch(() => null); // no connection or too slow: the kept copy
+    const kept = await caches.match(key).catch(() => null);
+    const r = await soon(live, kept ? QUICK : page ? 5000 : 8000).catch(() => null); // no connection or too slow: the kept copy
+    const good = (x) => x && (x.ok || !page), useKept = !good(r) && kept;
+    if (late) late(useKept ? kept.headers.get('etag') : null);
     if (good(r)) return r;
-    const kept = await caches.match(key); if (kept) return kept;
-    const late = await live.catch(() => null); // nothing kept (storage was cleared): waiting is all that's left
-    return good(late) ? late : new Response('Frontline Squad is offline and no copy was kept on this device yet.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (kept) return kept;
+    const last = await live.catch(() => null); // nothing kept (storage was cleared): waiting is all that's left
+    return good(last) ? last : new Response('Frontline Squad is offline and no copy was kept on this device yet.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   })());
 });

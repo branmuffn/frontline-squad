@@ -34,7 +34,7 @@ async function mk(phone, turn) {
   await page.route('**/api/turn', async (r) => { page.asks++; if (turn === 'slow') await sleep(6000); turn === 'on' ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(RELAY) }) : r.fulfill({ status: 204, body: '' }); });
   await page.addInitScript(INIT);
   await page.goto('http://game.local/');
-  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   page.ctx = ctx; page.step = () => page.evaluate(() => { const q = window.__rafq; window.__rafq = []; for (const f of q) f(performance.now()); });
   console.error('page ready', phone ? 'phone' : 'laptop', turn);
   return page;
@@ -88,11 +88,11 @@ async function invite(p) {
 }
 { // phone host gets fewer bots; laptop host keeps its pick
   const set = (p) => p.evaluate(() => { const k = 'frontline_mp_v1', s = JSON.parse(localStorage.getItem(k) || '{}'); s.cfg = { ...(s.cfg || {}), mode: 'ffa', count: 9 }; localStorage.setItem(k, JSON.stringify(s)); });
-  const ph = await mk(true, 'off'); await set(ph); await ph.reload(); await ph.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  const ph = await mk(true, 'off'); await set(ph); await ph.reload(); await ph.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   await host(ph, true);
   const r = await ph.evaluate(() => ({ count: window.__frontline.net.session.cfg.count, msg: document.getElementById('mpStatus') ? document.getElementById('mpStatus').textContent : document.body.innerText.match(/Phone host[^\n]*/)?.[0] }));
   check('phone host: 3 bots and a note', +r.count === 3 && /Phone host: bots set to 3/.test(r.msg || ''), r);
-  const lp = await mk(false, 'off'); await set(lp); await lp.reload(); await lp.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  const lp = await mk(false, 'off'); await set(lp); await lp.reload(); await lp.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   await host(lp, false);
   check('laptop host keeps 9 bots', +(await lp.evaluate(() => window.__frontline.net.session.cfg.count)) === 9, '');
   await ph.ctx.close(); await lp.ctx.close();

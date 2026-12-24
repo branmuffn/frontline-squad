@@ -108,6 +108,7 @@ export function initTouch(o) {
   window.addEventListener('pointerdown', (e) => {
     if (input.touch && !playing && G.state === 'finale' && onKillcamBanner(e.clientX, e.clientY)) skipKillcam();
   }, true);
+  document.addEventListener('touchstart', () => {}, { passive: true }); // iPhones show a button's pressed look only on pages that listen
   setTouch(wantTouch());
 }
 

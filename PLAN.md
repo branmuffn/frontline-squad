@@ -477,3 +477,11 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] Phones: the streak numbers no longer cover the score on narrow phones, and a short message no longer covers the "Hold Use" line.
 - [x] Computers: "+100 Elimination" has a dark background, and the phone banner stands above the "Hold Use" line.
 - [x] `tests/touch.mjs` failed at random: aim assist and auto-fire were tested with a crate between player and enemy, depending on the respawn. The game was right.
+
+## Quick answers (Brian, 2026-12-24: "make sure buttons are fast and snappy"; `tests/snappy.mjs`, `tests/slowstart.mjs`)
+- [x] Start: the menu shows first and the 3D scene behind it is built after it, piece by piece; the loading screen comes before the font in the download; on a slow connection the kept copy starts after half a second instead of 5 (`web/sw.js`), and a newer version is offered when it arrives.
+- [x] Main menu: a map tile lights up at once, and quick taps build only the last map. Loadout opens at once and its gun pictures follow. The bots' walking grid is made while you look over your loadout, so Deploy is quicker.
+- [x] The first tap shows before the sound is started. Every button has a pressed look, on phones too.
+- [x] Multiplayer code (PeerJS) starts with the Multiplayer screen, not with the game. Joining asks the room service and the relay at the same time, and skips one trip for an id.
+- [x] The phone's Back button closes what is open, as Esc does (it left the game, also from Settings or in a match). In a room it stays in the room.
+- [x] Nothing asks the network while the page is hidden and offline. Pause has a bigger touch area; it looks the same.

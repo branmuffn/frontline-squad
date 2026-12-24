@@ -34,7 +34,7 @@ async function mk(tag, phone, room) {
   await page.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.addInitScript(STEP + (room ? (LOOP ? ICE_LOOP : '') + 'window.__NET_OPTS={phoneHost:true};' : `window.__NET_OPTS={phoneHost:true,nostun:true,nobroker:true,loopback:${LOOP}};`));
   await page.goto('http://game.local/');
-  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   await page.evaluate(() => { const r = window.__frontline.G.renderer; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; });
   page.phone = phone; page.ctx = ctx;
   return page;

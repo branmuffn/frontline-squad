@@ -17,12 +17,28 @@ export function canWalk(ax, ay, az, bx, by, bz) {
   return Math.abs(y - by) < 0.25;
 }
 
-export function buildNav() {
-  const w = G.world, b = w.bounds;
+// The grid is made in steps (every `yield` is a place to stop), so it can be made ahead a little at a time while you
+// look over your loadout (aheadNav), or finished in one go when a match starts (buildNav).
+let job = null; // { w: the map it is for, it }
+const jobFor = (w) => (job && job.w === w ? job : (job = { w, it: navSteps(w) }));
+export function buildNav() { const j = jobFor(G.world); while (!j.it.next().done); job = null; return G.world.nav; }
+export function aheadNav(keep, done) {
+  if (!G.world || G.world.nav) return;
+  const j = jobFor(G.world), step = () => {
+    if (job !== j || G.world !== j.w || !keep()) return; // a match took over, another map was picked, or the screen was left
+    const t0 = performance.now();
+    while (performance.now() - t0 < 12) if (j.it.next().done) { job = null; done(); return; }
+    setTimeout(step, 0);
+  };
+  step();
+}
+function* navSteps(w) {
+  const b = w.bounds;
   const x0 = b.minX + 1.1, z0 = b.minZ + 1.1;
   const ni = Math.floor((b.maxX - 1.1 - x0) / S) + 1, nj = Math.floor((b.maxZ - 1.1 - z0) / S) + 1;
   const nodes = [], grid = new Array(ni * nj);
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
+    if (!i) yield;
     const x = x0 + i * S, z = z0 + j * S;
     const hs = [0];
     for (const c of query(x - 0.01, x + 0.01, z - 0.01, z + 0.01)) {
@@ -48,6 +64,7 @@ export function buildNav() {
   }
   // edges
   for (const n of nodes) {
+    if (n.id % 16 === 0) yield;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue;
       const ii = n.i + di, jj = n.j + dj;
@@ -95,6 +112,7 @@ export function buildNav() {
   }
   // cover: a solid at least crouch-height tall right next to the node
   for (const n of nodes) {
+    if (n.id % 64 === 0) yield;
     let mask = 0;
     for (let k = 0; k < 8; k++) {
       const a = k / 8 * Math.PI * 2;
@@ -122,7 +140,6 @@ export function buildNav() {
   const main = [];
   for (const n of nodes) if (fwd[n.id] && rev[n.id]) { n.main = true; main.push(n); }
   w.nav = { nodes, grid, ni, nj, x0, z0, main, covers: main.filter((n) => n.cover) };
-  return w.nav;
 }
 
 export function nearestNode(x, y, z, mainOnly = true) {

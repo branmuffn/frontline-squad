@@ -29,7 +29,7 @@ async function mk(tag) {
   await page.route('**/three.min.js', (r) => r.fulfill({ contentType: 'application/javascript', body: THREE }));
   await page.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.addInitScript(INIT); await page.goto('http://game.local/');
-  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   await ev(page, () => { const F = window.__frontline, r = F.G.renderer; F.G.profile.settings.touchGuide = 1; F.G.profile.settings.killcam = false; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; F.input.freeLook = true; });
   return page;
 }

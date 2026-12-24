@@ -39,7 +39,7 @@ for (const c of cases) {
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: c.state === null ? undefined
       : { query: (d) => d && d.name === 'persistent-storage' ? Promise.resolve({ state: c.state }) : Promise.reject(new Error('no')) } });
   }, c);
-  await page.reload(); await page.waitForFunction(() => window.__frontline);
+  await page.reload(); await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { polling: 50 });
   await page.mouse.click(5, 5); await page.waitForTimeout(400); // the first tap (pointerdown)
   const tap = await page.evaluate(() => window.__persistCalls);
   await page.evaluate(() => document.getElementById('exportProfile').click()); await page.waitForTimeout(400);

@@ -4,6 +4,7 @@
 // what works; tapping it folds it to a thin "📴 Offline" band (remembered), still easy to see at a glance. Multiplayer
 // is greyed out while offline; tapping it opens the strip. Back online, the strip turns green for 3 s, then goes.
 import { G } from '../core/state.js';
+import { toast } from '../engine/power.js';
 const FOLD = 'fl-off-fold';
 let down = !navigator.onLine, back = 0, strip = null, backT = 0;
 
@@ -60,7 +61,7 @@ export function initOffline() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lookOnline(); });
   addEventListener('offline', () => setDown(true));
   addEventListener('online', probe);
-  setInterval(() => { if (down) probe(); }, 20000);
+  setInterval(() => { if (down && !document.hidden) probe(); }, 20000);
   // Multiplayer while offline: show why instead of opening a lobby that can't connect
   document.addEventListener('click', (e) => {   // on the page, before the button's own handler
     if (!down || !e.target.closest || !e.target.closest('#openMp')) return;
@@ -74,5 +75,20 @@ export function initOffline() {
   // install to the home screen: added here, not in index.html, so the downloaded file and the tests load nothing extra
   for (const [tag, attrs] of [['link', { rel: 'manifest', href: '/manifest.webmanifest' }], ['link', { rel: 'apple-touch-icon', href: '/icon-192.png' }],
     ['meta', { name: 'theme-color', content: '#0e1114' }]]) { const el = document.createElement(tag); Object.assign(el, attrs); document.head.appendChild(el); }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'fl-new') { newer = true; offerNew(); } });
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// On a slow connection the kept copy starts right away (web/sw.js). When the site then turns out to have a newer version:
+// nothing touched yet = start that one now; otherwise ask, in the main menu only.
+let newer = false, used = false;
+const RE = 'fl-new-at';
+export function offerNew() {
+  if (!newer || G.state !== 'menu' || G.mp || document.getElementById('menu').classList.contains('hidden')) return;
+  let last = 0; try { last = +sessionStorage.getItem(RE) || 0; } catch (_) {}
+  const go = () => { try { sessionStorage.setItem(RE, String(Date.now())); } catch (_) {} location.reload(); };
+  if (!used && Date.now() - last > 600000) { go(); return; } // at most once in ten minutes, whatever the network says
+  newer = false; toast('A newer version of the game is ready.', [['Start it', go], ['Later', null]]);
 }

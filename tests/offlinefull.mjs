@@ -32,7 +32,7 @@ const career = async () => { await p.evaluate(() => document.getElementById('ope
 const start = async (cfg, brief) => { await p.evaluate((c) => { const F = window.__frontline; F.input.freeLook = true; F.G.profile.settings.killcam = false; F.G.profile.settings.touchGuide = 1; F.deploy(c); }, cfg); if (!brief) await p.waitForFunction(() => window.__frontline.G.state === 'playing' && window.__frontline.G.player.alive); };
 const kill = (n) => p.evaluate((n) => { const F = window.__frontline, G = F.G; G.bots.slice(0, n).forEach((b) => { b.protectUntil = 0; F.damage(b, 999, G.player, { weapon: 'm4', headshot: true, dist: 10 }); }); }, n);
 try {
-  await launch(); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => !!(await caches.match('/og.jpg')));
+  await launch(); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => !!(await caches.match('/icon-512.png')));
   await p.evaluate(() => { const K = 'frontline_solo_ops_v2'; localStorage.setItem(K, JSON.stringify({ settings: { qv: 1, quality: 'custom', renderScale: 0.3, pixelMax: 1, shadowQ: 'off', shadows: false, particles: 'reduced', autoRes: false } })); }); // drawn small: no graphics card here
  
   if (part !== 'signal') { await go(how); await ctx.close(); await launch(); ok('starts from the kept copy', true); }

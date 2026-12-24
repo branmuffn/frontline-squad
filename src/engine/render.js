@@ -24,6 +24,7 @@ export function initRenderer(container) {
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
+  renderer.debug.checkShaderErrors = !!window.__step; // asking the graphics chip for its report after every shader makes it a full stop; only the tests need it
   container.appendChild(renderer.domElement);
   G.renderer = renderer;
 
@@ -60,8 +61,30 @@ export function resize() {
   G.vmCamera.aspect = w / h; G.vmCamera.updateProjectionMatrix();
 }
 
+// The scene behind the menus gets its shaders one after the other, with room for taps in between: all at once they held the
+// page still for a second or more on a phone. Until they are done the last picture stays (render() waits).
+let warmT = 0;
+export function warmScene(done) {
+  const r = G.renderer, t = ++warmT, seen = new Set(), list = [];
+  G.scene.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && !seen.has(m)) { seen.add(m); list.push(o); } });
+  G.warming = true;
+  const end = () => { G.warming = false; if (done) done(); };
+  const step = () => {
+    if (t !== warmT) { if (done) done(); return; } // another map was picked meanwhile
+    if (G.state !== 'menu') list.length = 0; // a match was started already: it never waits
+    const t0 = performance.now();
+    while (list.length && performance.now() - t0 < 24) {
+      const o = list.shift(), one = Object.create(G.scene); one.traverse = (f) => f(o); // compile() takes a scene: this one has all the lights and one object
+      try { r.compile(one, G.camera); } catch (e) { list.length = 0; } // drawing makes them as before
+    }
+    if (list.length) setTimeout(step, 0); else end();
+  };
+  step();
+}
+
 export function render(showViewmodel) {
   const r = G.renderer;
+  if (G.warming) { if (G.state === 'menu') return; G.warming = false; warmT++; } // a match never waits
   r.clear();
   // shadow pacing: the sun's shadow map is redrawn every frame (Max), every 2nd frame (half rate) or not at all in
   // low-power menus (the last map stays on screen, so nothing visibly changes)

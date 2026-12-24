@@ -30,7 +30,7 @@ export async function open({ stub = true, gl = false, guide = false, w = 1280, h
   await page.route('http://game.local/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(html, 'utf8') }));
   await page.addInitScript(STEP);
   await page.goto('http://game.local/');
-  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   // The first-match phone guide (2026-12-16) would cover the controls other tests tap: off unless a test asks for it.
   if (!guide) await page.evaluate(() => { window.__frontline.G.profile.settings.touchGuide = 1; });
   if (stub) await page.evaluate(() => { const r = window.__frontline.G.renderer; r.__orig = { render: r.render, clear: r.clear, clearDepth: r.clearDepth }; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; });

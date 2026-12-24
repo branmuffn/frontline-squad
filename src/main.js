@@ -5,11 +5,11 @@ import { initChat } from './ui/chat.js';
 import { G, isLive } from './core/state.js';
 import { loadProfile, saveProfile, setMapIds } from './core/storage.js';
 import { initTouch, setTouch, wantTouch, phoneGraphics, touchTick, goFullscreen, touchGuideHeld } from './core/touch.js';
-import { $ } from './core/util.js';
+import { $, afterPaint } from './core/util.js';
 import { initInput, input, matches, requestLock, exitLock, isLocked, clearInput } from './core/input.js';
-import { initRenderer, render, resize, onGraphicsLost } from './engine/render.js';
+import { initRenderer, render, resize, onGraphicsLost, warmScene } from './engine/render.js';
 import { initFx, updateFx } from './engine/fx.js';
-import { initAudio, setVolume, ambienceTick } from './engine/audio.js';
+import { initAudio, setVolume, ambienceTick, audioCtx } from './engine/audio.js';
 import { setScene, stinger, setMusicVolume, musicScene } from './engine/music.js';
 import { loadMap, setShadows, setShadowSize, MAP_LIST } from './world/maps/index.js';
 import { doPing, updatePings, clearPings } from './ui/ping.js';
@@ -51,6 +51,7 @@ import { damage, kill } from './entities/units.js';
 import * as net from './net/net.js';
 import { initLobby, openMp } from './net/lobby.js';
 import { initOffline } from './ui/offline.js';
+import { initBack } from './ui/back.js';
 
 let wantResume = false, lastCfg = null;
 
@@ -62,7 +63,6 @@ function boot() {
   onGraphicsLost(graphicsLost);
   initFx();
   initViewmodel();
-  loadMap(G.profile.lobby.map);
   initHud();
   initPower(() => applySetting('quality'), () => { const b = $('exportProfile'); if (b) b.click(); });
   applySetting('crosshair'); applySetting('showFps'); applySetting('scopeToggle'); setNameStyle(G.profile.settings.names);
@@ -76,6 +76,7 @@ function boot() {
   initChat();
   initLobby({ showScreen });
   initOffline();
+  initBack(() => G.state === 'menu' && !$('menu').classList.contains('hidden') && ['matchOpts', 'botOpts'].every((id) => $(id).classList.contains('hidden')), goBack);
   net.init({ deploy: (cfg) => deploy(cfg), abort: (msg) => { leaveMpMatch(); openMp(msg); }, pickSpawn: (u) => pickSpawn(u) });
   initMenus({
     onDeploy: deploy, onResume: resume, onFreeLook: () => { input.freeLook = true; resume(); },
@@ -83,13 +84,16 @@ function boot() {
     onEditorExport: () => { const j = exportMap(); try { navigator.clipboard.writeText(j); } catch (e) { /* no clipboard */ } window.prompt('Your map (copied to the clipboard). Share or keep this text:', j); },
     onEditorImport: () => { const t = window.prompt('Paste a map’s text:'); if (!t) return; try { const m = JSON.parse(t); if (!validCustom(m)) throw new Error('bad'); saveCustom(m); openEditor(); } catch (e) { window.alert('That isn’t a valid map.'); } },
     onSkin: (k) => net.setSkin(k),
-    onMapPreview: (id) => loadMap(id), onArmory, onCamo: (id) => setCamo(id), onSetting: applySetting,
+    onMapPreview: pickMap, onArmory, onCamo: (id) => setCamo(id), onSetting: applySetting,
   });
   // music can only start after the first user gesture (browser autoplay rules)
   const firstGesture = () => {
     window.removeEventListener('pointerdown', firstGesture, true); window.removeEventListener('keydown', firstGesture, true);
-    initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music);
-    setTimeout(() => { if (G.state === 'menu') setScene('menu'); }, 0);
+    // starting the sound takes a moment, so the first tap shows on the screen before it
+    afterPaint(() => { initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music); if (G.state === 'menu') setScene('menu'); });
+    // iPhones only let sound start inside a tap: the end of this one, or the next
+    const wake = () => { const c = audioCtx(); if (!c) return; if (c.state === 'suspended') initAudio(); if (c.state !== 'suspended') { window.removeEventListener('click', wake, true); window.removeEventListener('keyup', wake, true); } };
+    window.addEventListener('click', wake, true); window.addEventListener('keyup', wake, true);
   };
   window.addEventListener('pointerdown', firstGesture, true); window.addEventListener('keydown', firstGesture, true);
   window.addEventListener('beforeunload', (e) => { if (isLive() || G.state === 'paused') { e.preventDefault(); e.returnValue = ''; } });
@@ -104,7 +108,18 @@ function boot() {
   G.state = 'menu';
   showScreen('menu');
   $('loader').classList.add('hidden');
-  requestAnimationFrame(loop);
+  // the menu shows first; the 3D scene behind it is built right after (a slow phone showed neither for seconds)
+  afterPaint(() => { try {
+    if (!G.world) loadMap(G.profile.lobby.map);
+    warmScene(() => { requestAnimationFrame(loop); window.__frontline.ready = true; });
+  } catch (err) { bootFailed(err); } });
+}
+
+// A map tile: it lights up at once, then its scene is built behind the menu. Quick taps along the row build only the last one.
+let mapWant = null;
+function pickMap(id) {
+  if (mapWant === null) afterPaint(() => { const m = mapWant; mapWant = null; if (G.state !== 'menu') return; loadMap(m); warmScene(); });
+  mapWant = id;
 }
 
 function applySetting(k) {
@@ -242,6 +257,16 @@ function onCanvasClick() {
   else if (isLive() && !isLocked() && !input.freeLook && !input.touch) requestLock();
 }
 
+// Back (phone button or gesture, browser button): see ui/back.js
+function goBack() {
+  if (G.state === 'finale') { skipKillcam(); return; }
+  if (isLive() && !G.netPaused) { pause(false); exitLock(); return; }
+  if (armoryOpen) { onArmory({ action: 'close' }); return; }
+  if (escBack()) return;
+  if (G.state === 'ended') { $('endMenu').click(); return; }
+  if (!$('mp').classList.contains('hidden')) $('mpStatus').textContent = 'You are still in the room. To leave it, use the button on this page.';
+}
+
 let finaleVM = false;
 // map editor: sandbox on the custom map; rebuilding keeps you where you stand
 function editorReload() { const P = G.player, p = { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }; loadMap('custom', true); G.world.nav = null; Object.assign(P, p); }
@@ -352,7 +377,7 @@ function loop(t) {
   } else if (G.state === 'finale') { // end-of-match replay
     finaleVM = finaleStep(dt);
     if (!finaleVM) finishFinale();
-  } else if (G.state === 'menu') {
+  } else if (G.state === 'menu' && G.world) {
     menuT += dt;
     const b = G.world.bounds, r = (b.maxX - b.minX) * 0.42, a = menuT * 0.05;
     G.camera.position.set(Math.sin(a) * r, 15 + Math.sin(menuT * 0.11) * 2, Math.cos(a) * r);
@@ -387,7 +412,7 @@ function graphicsLost(lost) {
   }, 3000);
 }
 
-try { boot(); } catch (err) {
+function bootFailed(err) {
   console.error(err);
   const l = $('loader');
   l.classList.remove('hidden');
@@ -400,3 +425,4 @@ try { boot(); } catch (err) {
   } else line('Couldn’t start the game. Reload the page to try again.');
   line(`(${(err && err.message) || String(err)})`, 'small').style.cssText = 'display:block;margin-top:10px;opacity:.6';
 }
+try { boot(); } catch (err) { bootFailed(err); }

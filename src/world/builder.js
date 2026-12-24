@@ -234,7 +234,9 @@ function bboxOf(polys) {
 }
 
 export class MapBuilder {
-  constructor() {
+  // flat: only what the menu's map pictures need (colliders and ramps): no triangles to draw, no materials, no textures
+  constructor(flat = false) {
+    this.flat = flat;
     this.batches = new Map();
     this.colliders = [];
     this.ramps = [];
@@ -248,6 +250,7 @@ export class MapBuilder {
     return b;
   }
   _box(x, y0, z, w, h, d, matKey, rot = 0) {
+    if (this.flat) return;
     const b = this.batch(matKey), uvs = b.mat.userData.uvs;
     const hx = w / 2, hy = h / 2, hz = d / 2, cy = y0 + hy;
     const cs = Math.cos(rot), sn = Math.sin(rot);
@@ -294,6 +297,7 @@ export class MapBuilder {
     const g = geometry.index ? geometry : geometry; const nm = new THREE.Matrix3().getNormalMatrix(m);
     this.lastTris = geomTris(g, m);
     if (globalThis.__recordVis) (this.vis = this.vis || []).push({ k: matKey, tris: this.lastTris }); // tests: visual-vs-collider audit
+    if (this.flat) { geometry.dispose(); return this; }
     const b = this.batch(matKey), base = b.pos.length / 3;
     const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
     const v = new THREE.Vector3();
@@ -335,6 +339,7 @@ export class MapBuilder {
     return this;
   }
   quad(a, b2, c, d, matKey, center) {
+    if (this.flat) return;
     const b = this.batch(matKey), uvs = b.mat.userData.uvs, base = b.pos.length / 3;
     const ux = b2[0] - a[0], uy = b2[1] - a[1], uz = b2[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;

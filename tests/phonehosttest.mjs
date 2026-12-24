@@ -13,7 +13,7 @@ const look = (page) => page.evaluate(() => {
   const vis = (id) => { const e = document.getElementById(id); return !e.classList.contains('hidden') && e.offsetParent !== null; };
   return { host: vis('mpHost'), note: vis('mpPhoneHostNote') ? document.getElementById('mpPhoneHostNote').textContent : null, join: vis('mpJoin') };
 });
-const go = async (page, q) => { await page.goto('http://game.local/' + q); await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 }); await page.waitForTimeout(300); };
+const go = async (page, q) => { await page.goto('http://game.local/' + q); await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 }); await page.waitForTimeout(300); };
 let errs = [];
 for (const [dev, opts] of [['phone', { touch: true, w: 915, h: 412 }], ['computer', { w: 1280, h: 720 }]]) {
   const { browser, page, errors } = await open({ stub: true, ...opts });

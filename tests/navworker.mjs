@@ -6,7 +6,7 @@ import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 640, height: 400 } }), errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('file://' + path.join(HERE, '../dist-standalone/frontline_solo_ops.html')); await page.waitForFunction(() => window.__frontline);
+await page.goto('file://' + path.join(HERE, '../dist-standalone/frontline_solo_ops.html')); await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { polling: 50 });
 await page.evaluate(() => { const F = window.__frontline, s = F.G.profile.settings; s.renderScale = 0.1; s.pixelMax = 1; s.shadowQ = 'off'; s.shadows = false; window.dispatchEvent(new Event('resize')); F.input.freeLook = true; F.deploy({ mode: 'ffa', map: 'outpost', skill: 5, count: 7 }); });
 const t0 = await page.evaluate(() => [window.__frontline.G.now, performance.now()]); await page.waitForTimeout(25000);
 console.log('clock', t0, await page.evaluate(() => [window.__frontline.G.now, performance.now(), window.__frontline.G.fps]));

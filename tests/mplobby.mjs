@@ -36,7 +36,7 @@ async function mk(tag, phone) {
   await page.route('http://game.local/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.addInitScript(INIT);
   await page.goto('http://game.local/');
-  await page.waitForFunction(() => window.__frontline, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { timeout: 30000, polling: 50 });
   await page.evaluate(() => { const r = window.__frontline.G.renderer; r.clear = () => {}; r.clearDepth = () => {}; r.render = (s, c) => { s.updateMatrixWorld(); if (c && !c.parent) c.updateMatrixWorld(); }; });
   page.phone = phone; page.ctx = ctx;
   return page;

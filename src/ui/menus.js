@@ -9,7 +9,7 @@ import { myPicks, killsFor } from '../entities/streaks.js';
 import { touchCapable, phoneGraphics } from '../core/touch.js';
 import { MAP_LIST } from '../world/maps/index.js';
 import { rankProgress, rankFor } from '../game/progression.js';
-import { redeployCosts } from '../game/match.js';
+import { redeployCosts, prepareNav } from '../game/match.js';
 import { badgeSVG } from './badges.js';
 import { showPreview, gunThumb } from './preview.js';
 import { setScene, stinger } from '../engine/music.js';
@@ -17,7 +17,7 @@ import { codeName, keyName } from './hud.js';
 import * as hud from './hud.js';
 import { copyText } from './clip.js';
 import { requestPersist } from '../engine/persist.js';
-import { lookOnline } from './offline.js';
+import { lookOnline, offerNew } from './offline.js';
 import { makeConfirm, CONFIRM_MS } from './confirm.js';
 import { initFocus, leaveScreen, enterScreen, keepFocus, markSel } from './focus.js';
 
@@ -28,7 +28,7 @@ export function showScreen(id) {
   leaveScreen(); input.capture = null; // DR-E16: however a screen changes (the host may end the match meanwhile), "Press a key" is over
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   document.body.classList.toggle('in-menu', !!id);
-  if (id === 'menu') { refreshMenu(); lookOnline(); }
+  if (id === 'menu') { refreshMenu(); lookOnline(); offerNew(); }
   enterScreen(id); // DR-E7: the keyboard focus moves along
 }
 // Esc in the menus (choice 23A): out of a text box first, then shut an open pop-up, then what the screen's Back button does.
@@ -46,7 +46,7 @@ const open = (id, from) => { back = from || 'menu'; showScreen(id); };
 
 // ---------- map previews (collider-only build) ----------
 function previewColliders(def) {
-  const mb = new MapBuilder(); def.build(mb);
+  const mb = new MapBuilder(true); def.build(mb);
   const cols = mb.colliders.filter((c) => !c.rayOnly).map((c) => ({ x0: c.minX, x1: c.maxX, z0: c.minZ, z1: c.maxZ, top: c.maxY, pass: c.pass }));
   const ramps = mb.ramps.map((r) => ({ x0: r.minX, x1: r.maxX, z0: r.minZ, z1: r.maxZ }));
   return { cols, ramps };
@@ -243,7 +243,7 @@ const refreshLoadout = keepFocus(() => {
     const i = +loTab[1], pool = mode === 'classic' ? (i === 0 ? PRIMARIES : SECONDARIES) : ALL_GUNS, cw = WEAPONS[guns[i]];
     $('loDetail').textContent = cw.desc;
     $('loStats').innerHTML = `<div class="ls-name"><b>${cw.name}</b><small>${cw.cls}</small></div>${statBars(cw)}<p class="ls-desc">${esc(cw.desc)}</p>`;
-    pick(pool.map((id) => { const w = WEAPONS[id]; return `<button type="button" class="lo-card ${guns[i] === id ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><img alt="" src="${gunThumb(id)}"><b>${w.name}</b><small>${w.cls}</small></button>`; }), (id) => {
+    pick(pool.map((id) => { const w = WEAPONS[id]; return `<button type="button" class="lo-card ${guns[i] === id ? 'sel' : ''}" data-v="${id}" title="${esc(w.desc)}"><img alt="" data-gun="${id}" src="${gunThumb(id)}"><b>${w.name}</b><small>${w.cls}</small></button>`; }), (id) => {
       if (mode !== 'classic') guns.forEach((g, j) => { lo[keys[j]] = g; }); // a pick keeps the other slots as shown
       const other = guns.indexOf(id); if (other >= 0 && other !== i) lo[keys[other]] = guns[i]; lo[keys[i]] = id;
     });
@@ -530,7 +530,13 @@ export function showPause(lockError) {
 
 export function initMenus(callbacks) {
   cb = callbacks; initFocus();
-  $('deploy').addEventListener('click', () => showLoadout(true));
+  // While you look over your loadout, the bots' walking grid is made, so the second Deploy starts at once. Not for the
+  // practice range (its own map) or your own map (built new for each match).
+  $('deploy').addEventListener('click', () => {
+    showLoadout(true);
+    const L = G.profile.lobby, open = () => G.state === 'menu' && !$('loadout').classList.contains('hidden');
+    setTimeout(() => { if (open() && L.mode !== 'range' && L.map !== 'custom' && G.world && G.world.id === L.map) prepareNav(open); }, 350);
+  });
   $('openLoadout').addEventListener('click', () => showLoadout(false));
   $('mpLoadout').addEventListener('click', () => showLoadout(false, 'g0', 'mp'));
   $('openOperator').addEventListener('click', () => showLoadout(false, 'op'));

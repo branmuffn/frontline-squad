@@ -21,6 +21,9 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font); font-
 #game canvas { display: block; width: 100%; height: 100%; }
 .hidden { display: none !important; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
+/* pressed: every button and switch answers the finger or mouse at once, also when what it opens takes a moment */
+button:active:not(:disabled), .toggle:active { filter: brightness(1.3); }
+.btn-primary:active:not(:disabled) { filter: brightness(0.82); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 h1:focus, h2:focus { outline: none; } /* DR-E7: a new screen's title gets the focus for screen readers; nothing to see */
 /* DR-E6: the main buttons have a cut corner (clip-path), which also cut off a ring drawn outside: theirs goes inside. Keyboard only. */
@@ -728,6 +731,11 @@ body.touch.t-play #touchUI { display: block; }
   .t-nade { width: 44px; height: 44px; bottom: calc(230px + env(safe-area-inset-bottom, 0px)); }
 }
 .t-pause { width: 38px; height: 38px; border-radius: 10px; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
+/* small targets take a finger's width: the area that listens is bigger than what you see (nothing looks different) */
+.t-pause::after { content: ''; position: absolute; inset: -8px -10px -6px -6px; }
+body.touch .flink, body.touch .pop-x { touch-action: manipulation; }
+body.touch .flink { position: relative; } body.touch .flink::after { content: ''; position: absolute; inset: -14px -12px -5px -4px; }
+body.touch .pop-x::after { content: ''; position: absolute; inset: -6px -8px -10px -12px; }
 #touchUI.t-dead .t-btn:not(.t-pause):not(.t-chat), #touchUI.t-dead .t-weapon, #touchUI.t-dead .t-stick { display: none; }
 #touchUI.t-veh .t-aim, #touchUI.t-veh .t-reload, #touchUI.t-veh .t-nade, #touchUI.t-veh .t-weapon { display: none; }
 /* smaller HUD on touch screens, kept clear of the thumbs */

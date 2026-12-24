@@ -13,6 +13,12 @@ export const fmtTime = (s) => {
 };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (id) => document.getElementById(id);
+// Slow work (building a map, 3D pictures) waits until the screen has shown the tap that asked for it. A page in the
+// background draws nothing, so there the clock decides (and after 0.4 s in any case).
+export function afterPaint(fn) {
+  let done = false; const go = () => { if (!done) { done = true; fn(); } };
+  requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, document.hidden ? 0 : 400);
+}
 export function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;

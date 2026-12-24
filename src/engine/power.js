@@ -20,7 +20,7 @@ export function perfTick() {
   } else if (!p.host) upBytes = -1;
 }
 
-function toast(html, buttons) {
+export function toast(html, buttons) {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
   el.innerHTML = `<p>${html}</p><div class="btn-row">${buttons.map((b, i) => `<button type="button" data-i="${i}" class="${i ? 'btn-ghost' : 'btn-primary'}">${b[0]}</button>`).join('')}</div>`;

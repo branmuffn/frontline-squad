@@ -5,7 +5,7 @@ const out = {};
 out.defaults = await page.evaluate(() => { const s = window.__frontline.G.profile.settings; return [s.quality, s.fpsCap, s.pixelMax, s.shadowQ, s.shadowRate, s.lowMenus]; });
 // migration: an old profile (Display cap, no qv) moves to Balanced once; an old 'shadows off' keeps shadows off
 await page.evaluate(() => localStorage.setItem('frontline_solo_ops_v2', JSON.stringify({ settings: { fpsCap: 0, shadows: true, volume: 0.3 }, xp: 5000 })));
-await page.reload(); await page.waitForFunction(() => window.__frontline);
+await page.reload(); await page.waitForFunction(() => window.__frontline && window.__frontline.ready, null, { polling: 50 });
 out.migrated = await page.evaluate(() => { const p = window.__frontline.G.profile, s = p.settings; return [s.quality, s.fpsCap, s.volume, p.xp, s.qv]; });
 // menu frame rate: count renders over 60 steps (1 s at 60 Hz)
 const count = (low) => page.evaluate(async (low) => {
