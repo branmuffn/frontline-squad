@@ -1024,7 +1024,7 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 #mp .panel[data-tab=match] .mpp-pane[data-pane=match], #mp .panel[data-tab=players] .mpp-pane[data-pane=players],
 #mp .panel[data-tab=chat] .mpp-pane[data-pane=chat] { display: block; }
 #mp .panel[data-tab=rules] .mpp-pane[data-pane=rules] { display: grid; }
-.mpp-line { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .mpp-line > .flabel { width: 40px; flex: none; }
+.mpp-line { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .mpp-line > .flabel { width: 40px; flex: none; } body.touch .mpp-line { margin-bottom: 6px; }
 .mpp-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
 .mpp-chips button { flex: none; border: 1px solid var(--line-2); background: none; color: var(--ink); font: 600 15px var(--font); padding: 6px 11px; text-transform: uppercase; }
 .mpp-chips button.sel { background: var(--brass); color: #18160f; border-color: var(--brass); }

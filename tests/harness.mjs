@@ -27,6 +27,7 @@ export async function open({ stub = true, gl = false, guide = false, w = 1280, h
   await page.route('**/three.min.js', r => r.fulfill({ contentType: 'application/javascript', body: THREE + (stub ? STUB : '') }));
   await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('**/fonts.gstatic.com/**', r => r.abort());
+  await page.route('http://game.local/api/turn', r => r.fulfill({ contentType: 'application/json', body: '{"iceServers":[]}' })); // no relay here: the Multiplayer screen asks for it as it opens
   await page.route('http://game.local/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(html, 'utf8') }));
   await page.addInitScript(STEP);
   await page.goto('http://game.local/');
