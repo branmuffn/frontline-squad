@@ -4,7 +4,10 @@ import { within, loadRelay as askRelay, relayServers, iceList, hasTurn, relayWhy
 //  1. Room code: a free public signaling broker (PeerJS cloud, library bundled) introduces the peers, then all
 //     game traffic flows peer to peer. Google public STUN finds a direct route.
 //  2. Manual codes: copy-paste an invite code and a reply code (no server at all; works offline on a LAN).
-import { Peer } from 'peerjs';
+// The library opens a test connection of its own when it starts, so it only starts with the Multiplayer screen (every
+// start of the game paid for that, solo too).
+let lib = null;
+export const peerLib = () => lib || (lib = import('./peerlib.js').then((m) => m.Peer, (e) => { lib = null; throw e; }));
 
 const opts = () => window.__NET_OPTS || {}; // test hook: { signal: 'localhost:9000', nostun: true, nobroker: true, loopback: true }
 // Test-only (__NET_OPTS.loopback): both pages run on one machine, so point our IPv4/mDNS host candidates at 127.0.0.1.
@@ -42,6 +45,8 @@ export async function routeOf(pc) {
 const PREFIX = 'frontline-solo-ops-v1-';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random() * ALPHA.length) | 0]).join('');
+// A joiner's own name at the broker. Asking the broker for one cost an extra trip (two to four seconds from far away).
+const ownId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'p' + newCode() + newCode() + newCode() + newCode());
 const FAST = { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 };
 
 function peerOpts() {
@@ -100,12 +105,14 @@ const brokerMsg = (e) => e && e.type === 'peer-unavailable' ? 'Room not found. C
 
 // Host: register a room code with the broker; every joiner arrives as a Link through onLink.
 export function hostRoom(onLink, onStatus, want) {
-  let peer = null, code = null, dead = false;
+  let peer = null, code = null, dead = false, Peer = null;
+  const relay = loadRelay(), takeover = !!want;
   const start = () => {
     if (dead) return;
     code = want || newCode(); want = null; // a migrating host takes over a known code
+    const mine = code;
     peer = new Peer(PREFIX + code, peerOpts());
-    peer.on('open', () => onStatus('ready', code));
+    peer.on('open', () => relay.then(() => { if (!dead && code === mine) onStatus('ready', code); })); // the code shows once the relay is known too
     peer.on('connection', (conn) => { loadRelay(); fromPeerConn(conn).then(onLink).catch(() => {}); }); // a room open past the reuse window asks for a fresh relay login (MP-9)
     peer.on('error', (e) => {
       if (dead) return;
@@ -115,7 +122,8 @@ export function hostRoom(onLink, onStatus, want) {
     });
     peer.on('disconnected', () => { if (!dead) setTimeout(() => { try { if (!dead && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch {} }, 2000); });
   };
-  loadRelay().then(start);
+  // The relay is asked for while the room opens; only a host who takes over waits for it first (the others come back at once).
+  Promise.all([peerLib(), takeover ? relay : null]).then(([P]) => { Peer = P; start(); }, () => { if (!dead) onStatus('error', brokerMsg()); });
   return { get code() { return code; }, close() { dead = true; try { peer && peer.destroy(); } catch {} } };
 }
 
@@ -128,18 +136,21 @@ export function joinRoom(code, onStep) {
   let peer = null, cancelled = false;
   const fake = opts().fakeRooms && opts().fakeRooms[code.trim().toUpperCase()];
   if (fake) { const p = Promise.reject(brokerErr({ type: fake === 'gone' ? 'peer-unavailable' : 'network' })); p.cancel = () => {}; return p; }
-  const p = loadRelay().then(() => new Promise((resolve, reject) => {
+  const relay = loadRelay(); // asked for while the broker answers; read when the connection is made, just below
+  const p = peerLib().then((Peer) => new Promise((resolve, reject) => {
     if (cancelled) return reject(new Error('Cancelled.'));
-    peer = new Peer(peerOpts());
+    let conn = null;
+    peer = new Peer(ownId(), peerOpts());
     const t = setTimeout(() => reject(new Error('No answer from the host. Check the code, and that the host is still in the lobby.')), 25000);
-    peer.on('open', () => {
+    peer.on('open', () => relay.then(() => {
+      if (cancelled || conn) return; // left meanwhile, or the broker's line came back
       // point 4: was a relay on offer for THIS try? (PeerJS reads the ICE servers when it makes the connection, just below)
       const relayOn = hasTurn(iceServers()), why = relayWhy();
-      const conn = peer.connect(PREFIX + code.trim().toUpperCase(), { serialization: 'raw', reliable: true });
+      conn = peer.connect(PREFIX + code.trim().toUpperCase(), { serialization: 'raw', reliable: true });
       const pc = conn.peerConnection; // made at once by PeerJS; its answer arrives only when the host is really there
       if (pc && onStep) pc.addEventListener('signalingstatechange', () => { if (pc.signalingState === 'stable' && pc.remoteDescription) { try { onStep('found'); } catch {} } });
       fromPeerConn(conn, noRouteMsg(relayOn, why)).then((L) => { clearTimeout(t); L.peer = peer; resolve(L); }).catch((e) => { clearTimeout(t); reject(brokerErr(e)); });
-    });
+    }));
     peer.on('error', (e) => { clearTimeout(t); reject(brokerErr(e)); });
   }));
   p.cancel = () => { cancelled = true; try { peer && peer.destroy(); } catch {} };
@@ -190,7 +201,7 @@ function rawPair() {
 const ACCEPT_WAIT = 30000, REPLY_WAIT = 5 * 60000; // host: from Accept; joiner: the host may take minutes to paste the reply
 // Host side: make an invite code; accept(replyCode) resolves with the Link.
 export async function manualInvite() {
-  await loadRelay();
+  await Promise.all([loadRelay(), peerLib().catch(() => {})]); // peerjs brings the browser fixes for WebRTC along
   const { pc, opened, stop } = rawPair();
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc);
@@ -209,7 +220,7 @@ export async function manualInvite() {
 // Joiner side: take the invite code, return a reply code plus a promise of the Link.
 export async function manualReply(invite) {
   const r = await unpack(invite); if (r.k !== 'o') throw new Error('Paste the INVITE code from the host here.');
-  await loadRelay();
+  await Promise.all([loadRelay(), peerLib().catch(() => {})]); // peerjs brings the browser fixes for WebRTC along
   const { pc, opened, stop } = rawPair();
   await pc.setRemoteDescription({ type: 'offer', sdp: r.sdp });
   await pc.setLocalDescription(await pc.createAnswer());

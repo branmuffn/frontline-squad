@@ -4,6 +4,7 @@ import { $ } from '../core/util.js';
 import { LIMITS, limitDefault, scoreLimitLabel, ruleNote, MODES, DIFFICULTY, skillBand, skillFor, BOT_RULES, botRulesDefault } from '../core/config.js';
 import { MAPS } from '../world/maps/index.js';
 import * as net from './net.js';
+import { peerLib, loadRelay } from './transport.js';
 import { phoneBotCap } from './rules.js';
 import { VEHICLE_MODES } from '../entities/vehicles.js';
 import * as chat from '../ui/chat.js';
@@ -304,6 +305,7 @@ export function initLobby(cb) {
 }
 
 export function openMp(msg) {
+  peerLib().catch(() => {}); loadRelay(); // both are ready by the time you press Host or Join: one trip less to wait for
   phoneLayout(); phoneNoHost(); // touch screens: tabs down the left (re-checked each time: touch controls can be switched in Settings)
   $('mpName').value = saved.name;
   const s = net.session;
