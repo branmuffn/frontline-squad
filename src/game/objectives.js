@@ -16,6 +16,12 @@ const keyE = () => hud.keyName('interact'); // "E" on a computer, the Use button
 const holdingE = (u) => (u.isPlayer ? !!input.keys[G.profile.settings.keys.interact] : u.remote ? !!u.objHold : false);
 const mine = (t) => G.player && t === G.player.team;
 const teamName = (t) => (mine(t) ? 'Your team' : TEAMS[t].name);
+// Signs in the score box (Brian picked C3, 2026-12-24): blue square = yours, red diamond = theirs, dark square = nobody's,
+// gold circle = the bomb. The zones on the ground and on the radar have the same colors (hud.sideOf).
+const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l4.6 4.4L12 4l4.4 6.4L21 6l-2 12H5z"/></svg>';
+const SIGN = { ours: 'yours', theirs: 'theirs', open: 'nobody’s', bomb: 'the bomb is here' };
+const stateOf = (owner) => (owner < 0 ? 'open' : hud.sideOf(owner) === 0 ? 'ours' : 'theirs');
+const sign = (label, name, state) => `<i class="zs ${state}" role="img" aria-label="${name}: ${SIGN[state]}"><b>${label}</b></i>`;
 
 // ---- objective points from the map's own spawns (walkable by construction): A near team 0, B middle, C near team 1
 function centroid(l) { return [l.reduce((a, s) => a + s[0], 0) / l.length, l.reduce((a, s) => a + s[1], 0) / l.length]; }
@@ -46,7 +52,7 @@ function makeZone(p, name, r) {
   G.scene.add(g); return { ...p, name, r, g, ring, beam, lab, owner: -1, prog: 0 };
 }
 const tellZone = (z) => { hud.notice(`${teamName(z.owner)} captured ${z.name}`); play(mine(z.owner) ? 'streak' : 'deny', null, { important: true }); };
-function tintZone(z) { const c = new THREE.Color(z.owner < 0 ? 0xdedede : TEAMS[z.owner].hex); z.ring.material.color.copy(c); z.beam.material.color.copy(c); }
+function tintZone(z) { const c = new THREE.Color(z.owner < 0 ? 0xdedede : TEAMS[hud.sideOf(z.owner)].hex); z.ring.material.color.copy(c); z.beam.material.color.copy(c); }
 function disposeZones(list) { for (const z of list) disposeObject(z.g); list.length = 0; }
 const inZone = (u, z) => u.alive && Math.hypot(u.x - z.x, u.z - z.z) < z.r && Math.abs(u.y - z.y) < 2.5;
 function presence(z) { const n = [0, 0]; for (const u of G.units) if ((u.team === 0 || u.team === 1) && inZone(u, z)) n[u.team]++; return n; }
@@ -54,7 +60,7 @@ const teamResult = (unit) => () => {
   const [a, b] = G.match.teamScores, me = G.player.team, r = a === b ? 'draw' : (a > b) === (me === 0) ? 'victory' : 'defeat';
   return { result: r, title: r === 'draw' ? 'Draw' : r === 'victory' ? 'Victory' : 'Defeat', detail: `${TEAMS[0].name} ${a}  :  ${b} ${TEAMS[1].name} ${unit}` };
 };
-function radarZones(ctx, list) { for (const z of list) { ctx.strokeStyle = z.owner < 0 ? '#dedede' : TEAMS[z.owner].color; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(z.x, z.z, z.r, 0, Math.PI * 2); ctx.stroke(); } }
+function radarZones(ctx, list) { for (const z of list) { ctx.strokeStyle = z.owner < 0 ? '#dedede' : TEAMS[hud.sideOf(z.owner)].color; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(z.x, z.z, z.r, 0, Math.PI * 2); ctx.stroke(); } }
 
 // =========================== DOMINATION ===========================
 let dz = [], domAcc = 0;
@@ -87,7 +93,8 @@ export const dom = {
   },
   netState() { return dz.map((z) => [z.owner, Math.round(z.prog * 100)]); },
   netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); if (o >= 0 && dz.known) tellZone(z); } z.prog = p / 100; }); dz.known = true; }, // DR-C22: joiners hear it too (not what was already captured when they came in)
-  score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${limitText(m.scoreLimit)} · ` + dz.map((z) => `${z.name} ${z.owner < 0 ? '–' : mine(z.owner) ? 'ours' : 'theirs'}`).join(' · ') }; },
+  score() { const m = G.match; return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: dz.map((z) => sign(z.name, z.name, stateOf(z.owner))).join('') + limitText(m.scoreLimit) }; },
+  signs: true,
   radar(ctx) { radarZones(ctx, dz); },
   result: teamResult('points'),
 };
@@ -110,7 +117,8 @@ export const koth = {
   botGoal(u) { return hill ? { x: hill.x + Math.sin(u.id * 2.1) * 2, y: hill.y, z: hill.z + Math.cos(u.id * 2.1) * 2 } : null; },
   netState() { return [hillI, hill ? hill.owner : -1, Math.round(Math.max(0, hillMove - G.now))]; },
   netApply(s) { const [i, o, t] = s; if (!hills.length) return; if (!hill || i !== hillI) placeHill(i); hillMove = G.now + t; if (hill.owner !== o) { hill.owner = o; tintZone(hill); } },
-  score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${limitText(m.scoreLimit)} · hill ${!hill || hill.owner < 0 ? 'open' : mine(hill.owner) ? 'ours' : 'theirs'} · moves in ${t} s` }; },
+  score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${sign(CROWN, 'The hill', stateOf(hill ? hill.owner : -1))}${limitText(m.scoreLimit)} · moves in ${t} s` }; },
+  signs: true,
   radar(ctx) { if (hill) radarZones(ctx, [hill]); },
   result: teamResult('seconds on the hill'),
 };
@@ -251,8 +259,12 @@ export const snd = {
   score() {
     const m = G.match; if (!sd) return { an: TEAMS[0].name, a: '0', bn: TEAMS[1].name, b: '0', sub: '' };
     const t = bomb && bomb.at ? Math.max(0, Math.ceil(bomb.at - G.now)) : Math.max(0, Math.ceil(sd.until - G.now)), me = G.player.team === sd.att;
-    return { an: TEAMS[0].name, a: String(m.teamScores[0]), mid: bomb && bomb.at ? 'Bomb' : 'Round ' + sd.round, t: String(t), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `First to ${m.scoreLimit} rounds · you ${me ? 'attack' : 'defend'} · ${alive(0).length} v ${alive(1).length}` };
+    // the sites belong to the defenders; the one with the bomb turns gold (joiners only know where the bomb lies)
+    const at = bomb && bomb.at ? sites.reduce((o, z) => (Math.hypot(z.x - bomb.x, z.z - bomb.z) < Math.hypot(o.x - bomb.x, o.z - bomb.z) ? z : o)) : null;
+    const signs = sites.map((z) => sign(z.name, `Site ${z.name}`, z === at ? 'bomb' : stateOf(1 - sd.att))).join('');
+    return { an: TEAMS[0].name, a: String(m.teamScores[0]), mid: bomb && bomb.at ? 'Bomb' : 'Round ' + sd.round, t: String(t), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${signs}First to ${m.scoreLimit} rounds · you ${me ? 'attack' : 'defend'} · ${alive(0).length} v ${alive(1).length}` };
   },
   radar(ctx) { radarZones(ctx, sites); if (bomb && bomb.at) { ctx.fillStyle = '#ff3020'; ctx.fillRect(bomb.x - 1.5, bomb.z - 1.5, 3, 3); } },
+  signs: true,
   result: teamResult('rounds'),
 };

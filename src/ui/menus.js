@@ -454,7 +454,7 @@ export function showEnd(r) {
   const coopB = r.mode === 'survival' || r.mode === 'zombies' || r.mode === 'range';
   if (m && m.teams) {
     const names = (m.hook && m.hook.teamNames) || TEAMS.map((t) => t.name), inf = r.mode === 'infection';
-    $('endBoard').innerHTML = [0, 1].map((t) => { const us = G.units.filter((u) => u.team === t && !u.dummy); return `<div class="board-team t${t}"><div class="bt-name">${esc(names[t] && names[t].name ? names[t].name : names[t] || '')}<b>${inf ? us.length : r.teamScores[t]}</b></div><table>${head}${us.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(row).join('')}</table></div>`; }).join('');
+    $('endBoard').innerHTML = [0, 1].map((t) => { const us = G.units.filter((u) => u.team === t && !u.dummy); return `<div class="board-team t${hud.sideOf(t)}"><div class="bt-name">${esc(names[t] && names[t].name ? names[t].name : names[t] || '')}<b>${inf ? us.length : r.teamScores[t]}</b></div><table>${head}${us.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(row).join('')}</table></div>`; }).join('');
   } else if (coopB) $('endBoard').innerHTML = `<table>${head}${G.units.filter((u) => u.isPlayer || u.remote || u.human).sort((a, b) => b.kills - a.kills).map(row).join('')}</table>`;
   else $('endBoard').innerHTML = `<table>${head}${r.standings.filter((u) => !u.dummy).map(row).join('')}</table>`;
   $('endBoard').classList.toggle('teams', !!(m && m.teams)); // E1: the two teams side by side

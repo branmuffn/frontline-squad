@@ -51,6 +51,10 @@ export function initHud() {
   for (let i = 0; i < 3; i++) { const el = document.createElement('div'); el.className = 'nadewarn'; el.innerHTML = '<i></i><span></span>'; $('arcs').appendChild(el); warns.push(el); }
 }
 
+// Blue is your side and red the other one in the modes with signs (Domination, King of the Hill, Search & Destroy). In
+// multiplayer you can be in team 1; spectators see team 0 in blue.
+export const sideOf = (t) => { const h = G.match && G.match.hook; return h && h.signs && G.player && G.player.team === 1 ? 1 - t : t; };
+
 export function startMatch() {
   const m = G.match;
   $('hud').classList.add('active');
@@ -91,6 +95,7 @@ export function scoreChanged() {
   const m = G.match, P = G.player; if (!m || !P) return;
   if (m.hook && m.hook.score) {
     const s = m.hook.score();
+    if (m.hook.signs) $('score').classList.toggle('flip', sideOf(0) === 1);
     set('scAn', 'text', s.an); set('scA', 'text', s.a); set('scBn', 'text', s.bn); set('scB', 'text', s.b); set('scSub', 'html', s.sub);
     if (s.t !== undefined) set('scT', 'text', s.t);
     return;
@@ -236,7 +241,7 @@ function drawBoard() {
     for (const t of [0, 1]) {
       const us = G.units.filter((u) => u.team === t).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
       const tn = m.hook && m.hook.teamNames ? m.hook.teamNames[t].name : TEAMS[t].name, ts = m.mode === 'infection' ? us.length : m.teamScores[t];
-      html += `<div class="board-team t${t}"><div class="bt-name">${tn}<b>${ts}</b></div><table>${head}${us.map(row).join('')}</table></div>`;
+      html += `<div class="board-team t${sideOf(t)}"><div class="bt-name">${tn}<b>${ts}</b></div><table>${head}${us.map(row).join('')}</table></div>`;
     }
   } else if (m.mode === 'survival' || m.mode === 'zombies') {
     html += `<div class="board-surv"><div><small>Points</small><b>${m.points.toLocaleString()}</b></div><div><small>Kills</small><b>${P.kills}</b></div><div><small>Lives</small><b>${m.lives}</b></div><div><small>Hostiles left</small><b>${m.remaining ?? 0}</b></div></div>`;

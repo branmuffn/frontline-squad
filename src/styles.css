@@ -192,9 +192,25 @@ tr.dead td { opacity: 0.5; }
 .sc-mid { display: flex; flex-direction: column; align-items: center; padding: 0 12px; }
 .sc-mid b { font-size: 30px; line-height: 1; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
 .sc-sub { grid-column: 1 / -1; text-align: center; font-size: 13px; color: var(--ink-dim); padding-top: 2px; }
+/* signs for A, B, C, the hill and the bomb sites: yours is a blue square, theirs a red diamond, so color is not needed to tell */
+.sc-sub:has(.zs) { display: flex; align-items: center; justify-content: center; gap: 5px; padding-top: 4px; white-space: nowrap; }
+.zs { position: relative; z-index: 0; display: grid; place-items: center; width: 24px; height: 22px; font-style: normal; font-size: 15px; line-height: 1; color: #fff; }
+.zs::before { content: ''; position: absolute; z-index: -1; inset: 0; background: rgba(14, 19, 21, 0.6); border: 1.5px solid rgba(235, 230, 214, 0.55); }
+.zs.ours::before { background: #2f6fb5; border-color: #6aa6e6; }
+.zs.theirs { width: 28px; }
+.zs.theirs::before { inset: 1px 4px; background: #b23c29; border-color: #f08a78; transform: rotate(45deg); }
+.zs.bomb { color: #18160f; }
+.zs.bomb::before { inset: -1px 0; border-radius: 50%; background: var(--brass); border-color: #ffe2a6; }
+.zs b { font-weight: 800; }
+.zs svg { display: block; width: 14px; height: 14px; fill: currentColor; }
+.zs:last-of-type { margin-right: 4px; }
+body.touch .zs { width: 32px; height: 28px; font-size: 20px; } body.touch .zs.theirs { width: 36px; } body.touch .zs svg { width: 20px; height: 20px; }
+body.touch .sc-sub:has(.zs) { font-size: 17px; }
 .mode-ffa .sc-side.a b { color: var(--brass); }
 .mode-tdm .sc-side.a b, .mode-tdm .sc-side.a small { color: var(--blue); }
 .mode-tdm .sc-side.b b, .mode-tdm .sc-side.b small { color: var(--red); }
+.mode-tdm.flip .sc-side.a :is(b, small) { color: var(--red); }
+.mode-tdm.flip .sc-side.b :is(b, small) { color: var(--blue); }
 .life { display: inline-block; width: 9px; height: 9px; margin-left: 4px; background: var(--red); transform: rotate(45deg); }
 #killfeed { position: absolute; right: 16px; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .kf { display: flex; gap: 8px; align-items: center; padding: 3px 10px; background: rgba(14, 19, 21, 0.72); font-size: 16px; transition: opacity 0.4s; }
