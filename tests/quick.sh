@@ -24,6 +24,7 @@ t tests/lobbyfit.mjs
 t tests/menuwords.mjs
 t tests/mappreview.mjs
 t tests/phoneui.mjs
+t tests/looks2.mjs
 t tests/phonefit.mjs
 t tests/stamina.mjs
 t tests/regress.mjs 6

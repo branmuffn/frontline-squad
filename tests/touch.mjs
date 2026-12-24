@@ -207,11 +207,19 @@ check('tap to fire: on, a quick tap shoots and stops', mT2 < mT && await ev(() =
 
 // aim assist: slower turn while an enemy sits on the crosshair, normal with the setting off
 // (enemy 20 m straight ahead; a short drag keeps the crosshair on it; step 4 frames so the 20 Hz check refreshes)
-const placeEnemy = (assist) => ev((assist) => { const F = window.__frontline, G = F.G, P = G.player, e = G.bots.find((u) => u.team !== P.team);
-  let yaw = 0, bt = -1; // the most open direction, so no wall sits between you and the enemy (cover turns the assist off)
-  for (let i = 0; i < 16; i++) { const y = i * Math.PI / 8, h = F.physics.rayWorld(P.x, P.y + 1.4, P.z, -Math.sin(y), 0, -Math.cos(y), 40); const t = h ? h.t : 40; if (t > bt) { bt = t; yaw = y; } }
+// The player stands on a spawn with a really free line to a chest at 20 and 9 m. These checks used the last (random)
+// respawn and looked for walls at one height only: with a crate in between, the game rightly gives no help and doesn't
+// shoot, so they failed now and then (2026-12-24). Auto-fire is off while turning is measured: its recoil turns you too.
+const lane = await ev(() => { const F = window.__frontline, G = F.G, P = G.player, sp = G.world.spawns, ray = F.physics.rayWorld;
+  for (const b of G.bots) { b.x = 999; b.z = 999; }
+  const clear = (x, y, z, yaw, D) => [-0.5, 0, 0.5].every((o) => [0.4, 1.08, 1.7].every((h) => { const sx = x + Math.cos(yaw) * o, sz = z - Math.sin(yaw) * o, tx = -Math.sin(yaw) * D, ty = h - 1.62, tz = -Math.cos(yaw) * D, d = Math.hypot(tx, ty, tz); return !ray(sx, y + 1.62, sz, tx / d, ty / d, tz / d, d + 1); }));
+  for (const s of [...sp.ffa, ...sp.teams[0], ...sp.teams[1]]) for (let i = 0; i < 16; i++) { const yaw = i * Math.PI / 8, y = s[2] || 0;
+    if (clear(s[0], y, s[1], yaw, 20) && clear(s[0], y, s[1], yaw, 9)) { Object.assign(P, { x: s[0], y, z: s[1], yaw, pitch: 0 }); window.__step(20); G.profile.settings.autoFire = false; return { x: s[0], z: s[1], yaw }; } }
+  return null; });
+check('aim assist: a free line on Steel Yard to test on', !!lane, lane);
+const placeEnemy = (assist) => ev(([assist, yaw]) => { const F = window.__frontline, G = F.G, P = G.player, e = G.bots.find((u) => u.team !== P.team);
   const put = () => { e.x = P.x - Math.sin(yaw) * 20; e.z = P.z - Math.cos(yaw) * 20; e.y = P.y; };
-  P.yaw = yaw; P.pitch = 0; put(); e.alive = true; G.profile.settings.aimAssist = assist; window.__step(4); put(); return bt; }, assist);
+  P.yaw = yaw; P.pitch = 0; put(); e.alive = true; G.profile.settings.aimAssist = assist; window.__step(4); put(); }, [assist, lane.yaw]);
 await placeEnemy(true); const tA = await look(12);
 await placeEnemy(false); const tB = await look(12);
 await ev(() => { window.__frontline.G.profile.settings.aimAssist = true; });
@@ -236,6 +244,7 @@ const aimAt = () => ev(() => { const F = window.__frontline, G = F.G, P = G.play
   const c = G.camera.position; P.pitch = Math.atan2(e.y + e.h * 0.6 - c.y, 9); const s0 = G.match.stats.shots;
   for (let i = 0; i < 40; i++) { e.x = P.x - Math.sin(P.yaw) * 9; e.z = P.z - Math.cos(P.yaw) * 9; window.__step(1); }
   return { shots: G.match.stats.shots - s0, on: G.profile.settings.autoFire, label: document.querySelector('.t-fire small').textContent, w: P.weapons[P.slot] }; });
+await ev((yaw) => { const G = window.__frontline.G; G.player.yaw = yaw; G.profile.settings.autoFire = true; }, lane.yaw);
 const af1 = await aimAt();
 check('auto-fire: on by default, shoots at an enemy under the crosshair', af1.on === true && af1.shots >= 2 && af1.label === 'Auto', af1);
 await ev(() => { window.__frontline.G.profile.settings.autoFire = false; window.__frontline.input.fire = false; });

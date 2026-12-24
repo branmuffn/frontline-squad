@@ -54,6 +54,8 @@ export function initHud() {
 // Blue is your side and red the other one in the modes with signs (Domination, King of the Hill, Search & Destroy). In
 // multiplayer you can be in team 1; spectators see team 0 in blue.
 export const sideOf = (t) => { const h = G.match && G.match.hook; return h && h.signs && G.player && G.player.team === 1 ? 1 - t : t; };
+// The armband on this screen follows the signs; every other mode keeps the color it came with (a player's look goes to the others unchanged).
+export const armband = (t, accent) => (G.match && G.match.hook && G.match.hook.signs && TEAMS[t] ? TEAMS[sideOf(t)].hex : accent);
 
 export function startMatch() {
   const m = G.match;
@@ -231,7 +233,7 @@ function drawBoard() {
   const head = `<tr><th>Operator</th><th>K</th><th>D</th><th>A</th><th>Streak</th>${net ? '<th>Ping</th>' : ''}</tr>`;
   // Two halves side by side: always on phones (a finger holds the score, so nothing can scroll; Brian picked C1, 2026-12-24),
   // on computers only when the list is too tall for the window. The rows shrink to fit (--rows, styles.css).
-  const lists = (us) => { const two = us.length > 8 && (input.touch || tall(us.length)), n = two ? Math.ceil(us.length / 2) : us.length; rows = n; side = two; return (two ? [us.slice(0, n), us.slice(n)] : [us]).map((l) => `<table>${head}${l.map(row).join('')}</table>`).join(''); };
+  const lists = (us) => { const two = us.length > 8 && (input.touch || tall(us.length + (m.mode === 'survival' || m.mode === 'zombies' ? 3 : 0))), n = two ? Math.ceil(us.length / 2) : us.length; rows = n; side = two; return (two ? [us.slice(0, n), us.slice(n)] : [us]).map((l) => `<table>${head}${l.map(row).join('')}</table>`).join(''); };
   const tall = (n) => n * 32 + 110 > window.innerHeight * 0.78;
   let rows = 0, side = false;
   let html = `<div class="board-head"><b>${esc(MODES[m.mode].name)}</b><span>${esc(G.world.def.name)}</span><span>${m.mode === 'survival' ? `Wave ${m.wave}` : m.mode === 'zombies' ? `Round ${m.round}` : m.timed ? fmtTime(m.time) : ''}</span></div>`;

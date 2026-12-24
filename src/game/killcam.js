@@ -8,7 +8,8 @@ import { WEAPONS, TEAMS } from '../core/config.js';
 import { damp, clamp, lerp } from '../core/util.js';
 import { down, input } from '../core/input.js';
 import { losClear } from '../world/physics.js';
-import { makeSoldier, setSoldierGun, poseSoldier, setFlash, startDeath, swipe } from '../entities/soldier.js';
+import { makeSoldier, setSoldierGun, poseSoldier, setFlash, startDeath, swipe, restyleSoldier } from '../entities/soldier.js';
+import { armband } from '../ui/hud.js';
 import * as THREE from 'three';
 import { tracer, blood } from '../engine/fx.js';
 import { play, setListener } from '../engine/audio.js';
@@ -95,8 +96,9 @@ function sample(u, t) {
 }
 
 function ensureBody(P) {
-  const team = TEAMS[P.team], accent = team ? team.hex : 0xd8a23a;
+  const team = TEAMS[P.team], accent = armband(P.team, team ? team.hex : 0xd8a23a);
   if (!body) body = { s: makeSoldier({ uniform: 0x56604c, accent, helmet: 0x3f4a3c }), gun: null, ghost: {} };
+  else if (body.s.opts.accent !== accent) restyleSoldier(body.s, 'soldier', accent); // it kept the color of the first match
   body.s.root.visible = false;
   return body;
 }

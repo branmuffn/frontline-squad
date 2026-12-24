@@ -54,6 +54,11 @@ for (const mode of only ? [only] : ['gungame', 'infection', 'infwatch', 'allytag
   check(mode + ' starts', started, started);
   await ev(H, () => { window.__frontline.G.match.rules = { passive: true }; });
   await run(240);
+  if (['ctf', 'dom', 'koth', 'snd'].includes(mode)) { // 2026-12-24: armbands follow the signs in the score box (blue = your side), also for the joiner in team 1; Capture the Flag keeps the team colors
+    const bands = (p) => ev(p, () => { const G = window.__frontline.G, me = G.player.team, of = (mine) => [...new Set(G.units.filter((u) => u.soldier && (u.team === me) === mine).map((u) => u.soldier.opts.accent.toString(16)))].join(); return { me, ours: of(true), theirs: of(false) }; });
+    const h = await bands(H), c = await bands(C), same = mode === 'ctf' ? h.ours === c.theirs && h.theirs === c.ours : h.ours === c.ours && h.theirs === c.theirs;
+    check(mode + ' armbands: ' + (mode === 'ctf' ? 'the team colors' : 'blue yours, red theirs on both screens'), h.me === 0 && c.me === 1 && /^[0-9a-f]+$/.test(h.ours) && /^[0-9a-f]+$/.test(h.theirs) && h.ours !== h.theirs && same, { h, c });
+  }
   if (mode === 'gungame') {
     const w0 = await ev(C, () => window.__frontline.G.player.weapons[0]);
     const bid = await ev(H, () => window.__frontline.G.bots.find((b) => b.alive).id);

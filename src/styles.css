@@ -205,8 +205,8 @@ tr.dead td { opacity: 0.5; }
 .zs b { font-weight: 800; }
 .zs svg { display: block; width: 14px; height: 14px; fill: currentColor; }
 .zs:last-of-type { margin-right: 4px; }
-body.touch .zs { width: 32px; height: 28px; font-size: 20px; } body.touch .zs.theirs { width: 36px; } body.touch .zs svg { width: 20px; height: 20px; }
-body.touch .sc-sub:has(.zs) { font-size: 17px; }
+body.touch .zs { width: 32px; height: 28px; font-size: 20px; } body.touch .zs.theirs { width: 36px; font-size: 18px; } body.touch .zs.theirs::before { inset: 3px 7px; } body.touch .zs svg { width: 20px; height: 20px; }
+body.touch .sc-sub:has(.zs) { font-size: 17px; padding-top: 6px; }
 .mode-ffa .sc-side.a b { color: var(--brass); }
 .mode-tdm .sc-side.a b, .mode-tdm .sc-side.a small { color: var(--blue); }
 .mode-tdm .sc-side.b b, .mode-tdm .sc-side.b small { color: var(--red); }
@@ -328,7 +328,7 @@ body.touch #board .board-surv b { font-size: 20px; line-height: 1.1; }
 /* The buttons only turn see-through: the finger that holds the score must keep its touch, and a thumb on the stick or Fire goes on. */
 body.touch.board-open #touchUI :is(.t-btn, .t-stick, .t-tip) { opacity: 0; }
 body.touch.board-open #hud:not(.kc-on) > :is(.hud-tl, .score, .hud-health, .hud-ammo, .hud-streak, .net-ping, .hint, .chatlog, .spec-tag, #killfeed, #banner, #notice, #prompt, #aimName, #xpfeed, #vehHud, #death, #fps) { visibility: hidden; }
-#fps { position: absolute; left: 14px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); padding: 0 6px; font-size: 13px; color: var(--hud-dim); background: var(--hud-bg); }
+#fps { position: absolute; left: 14px; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); padding: 0 6px; font-size: 13px; color: var(--hud-dim); background: var(--hud-bg); }
 
 @media (max-height: 860px) {
   .menu-col { gap: 10px; padding-top: 20px; padding-bottom: 18px; }
@@ -747,7 +747,12 @@ body.touch .hud-ammo { right: auto; left: 50%; transform: translateX(-50%); bott
   border: 1.5px solid rgba(235, 230, 214, 0.35); border-radius: 10px; padding: 3px 12px 4px; }
 body.touch .w-row { justify-content: center; } body.touch .w-row span { font-size: 12px; } body.touch .w-row small { font-size: 10px; }
 body.touch .a-row b { font-size: 22px; } body.touch .a-row span { font-size: 12px; } body.touch .nades { justify-content: center; min-height: 0; }
-body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); left: auto; right: calc(200px + env(safe-area-inset-right, 0px)); transform: scale(0.75); transform-origin: top right; }
+body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); left: auto; right: calc(min(200px, 50vw - 208px) + env(safe-area-inset-right, 0px)); transform: scale(0.75); transform-origin: top right; }
+@media (max-width: 739px) { body.touch .hud-streak { right: calc(50vw - 184px); transform: scale(0.6); } } /* small phones: between the score, which it covered, and Weapons */
+/* the name under the crosshair, the prompt and the short message stand under each other (the last two covered each other) */
+body.touch #aimName { top: calc(50% + 24px); } body.touch #prompt { top: calc(50% + 48px); font-size: 16px; } body.touch #notice { top: calc(50% + 75px); font-size: 16px; }
+@media (max-height: 370px) { body.touch #aimName { top: calc(50% - 44px); } body.touch #prompt { top: calc(50% + 22px); } body.touch #notice { top: calc(50% + 47px); } } /* low phones: above the ammo box */
+body.touch #banner { padding-left: 40px; padding-right: 40px; }
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: calc(104px + env(safe-area-inset-left, 0px)); transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch .kf .hs { font-size: 14px; } /* PH-10 A-lite: 10.5 px on screen after the 0.75 scale (was 9) */
@@ -1090,7 +1095,7 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 .chat-quick button:active { background: rgba(235, 230, 214, 0.3); }
 .chat-quick .cq-to { border-color: var(--brass); color: var(--brass); }
 .chat-quick .cq-to.team { border-color: #5b8fc9; color: #8fc2ff; }
-body.touch .chatlog { left: 50%; right: auto; bottom: auto; top: calc(56px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(420px, 56vw); align-items: center; text-align: center; font-size: 13px; }
+body.touch .chatlog { left: 50%; right: auto; bottom: auto; top: calc(68px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(420px, 56vw); align-items: center; text-align: center; font-size: 13px; }
 body.touch .chatlog .cl:nth-last-child(n+3) { display: none; }   /* phones: the last 2 lines only */
 body.touch .chat-in { position: fixed; z-index: 14; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translateX(-50%); width: min(460px, 70vw); }
 

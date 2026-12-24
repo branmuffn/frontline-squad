@@ -455,7 +455,7 @@ export function makeRemoteUnits(mode, only) {
     const team = r.team, look = lookFor(team, r.slot, mode, r.skin);
     const u = makeUnit({ name: r.name, team, remote: true, human: true, maxHealth: 100, health: 100 });
     u.look = look; u.weapon = 'm4'; u.rec = r; u.gg = 0;
-    u.soldier = makeSoldier({ ...look, weapon: 'm4', style: 'soldier' }); u.soldier.root.visible = false;
+    u.soldier = makeSoldier({ ...look, accent: hud.armband(team, look.accent), weapon: 'm4', style: 'soldier' }); u.soldier.root.visible = false;
     r.unit = u; r.buf = []; G.units.push(u); out.push(u);
   }
   return out;
@@ -909,7 +909,7 @@ function syncRoster(list) {
     const l = o.l || {}, st = o.sy || l.style || 'soldier'; // DR-C25: sy is their style right now
     const u = makeUnit({ name: o.n, team: o.tm, maxHealth: o.hp, health: o.hp, proxy: true, hid: o.id, human: !!o.hu });
     u.look = l; u.weapon = o.w; u.buf = [];
-    u.soldier = makeSoldier({ ...l, weapon: st === 'zombie' ? 'none' : o.w, style: st, noHelmet: l.noHelmet || st !== 'soldier' });
+    u.soldier = makeSoldier({ ...l, accent: hud.armband(o.tm, l.accent), weapon: st === 'zombie' ? 'none' : o.w, style: st, noHelmet: l.noHelmet || st !== 'soldier' });
     u.soldier.root.visible = false;
     S.proxies.set(o.id, u); G.units.push(u);
   }

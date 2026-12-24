@@ -9,6 +9,7 @@ import { smoothPath, findPath, randomNode, nearestNode } from '../world/nav.js';
 import { newShot, traceSegment, fireBullet } from './ballistics.js';
 import { makeUnit, damage, applyFall, isEnemy, noise, ladderBlocked, ladderBusy } from './units.js';
 import { drops, dropWeapon, removeDrop } from './worldprops.js';
+import { armband } from '../ui/hud.js';
 import { botUseStreaks } from './streaks.js';
 import { smokeBlocks } from './gear.js';
 import { swipe, makeSoldier, animateSoldier, setFlash, disposeSoldier, setSoldierGun, restyleSoldier } from './soldier.js';
@@ -39,7 +40,7 @@ export function createBot(o) {
   const u = makeUnit({ name: o.name, team: o.team, maxHealth: type.hp, health: type.hp });
   if (!o.type || o.type === 'soldier' || o.type === 'rusher' || o.type === 'marksman') Object.assign(o, { ...operatorLook(OPERATORS[(Math.random() * OPERATORS.length) | 0].id), ...o });
   u.look = { ...(o.body ? { body: o.body, hair: o.hair, hairStyle: o.hairStyle, beard: o.beard, face: o.face } : {}), uniform: o.uniform, accent: o.accent, heavy: type.heavy, noHelmet: type.noHelmet || o.noHelmet, helmet: o.helmet, skin: o.skin, pattern: o.pattern, style: o.type === 'zombie' ? 'zombie' : o.type === 'infected' ? 'infected' : 'soldier' };
-  u.soldier = makeSoldier({ ...u.look, weapon: type.claws ? 'none' : o.weapon }); // DR-C25: u.look goes to joiners (net.js roster), so they build the same soldier
+  u.soldier = makeSoldier({ ...u.look, accent: armband(u.team, o.accent), weapon: type.claws ? 'none' : o.weapon }); // DR-C25: u.look goes to joiners (net.js roster), so they build the same soldier
   u.soldier.root.visible = false;
   const w = WEAPONS[o.weapon];
   u.brain = {

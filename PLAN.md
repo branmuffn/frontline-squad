@@ -467,3 +467,12 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] Every other text that names a key names the player's own: Sandbox and Practice range, Overkill, claymore, grenade, weapon menu, scoreboard, Last weapon, vehicle keys. Phone wording unchanged.
 - [x] Loadout: the weapon-slot line is no longer cut off, and stands only over the guns.
 - [x] Computers: several points at once no longer run into the hint box. Loading screen: FRONTLINE SQUAD. Solo end screen: "MVP YOU" without "that's you".
+
+## Looks and readability (Brian, 2026-12-24; `tests/looks2.mjs`)
+- [x] C1 Phone scoreboard: both sides beside each other in every mode, up to 10 against 10 and 16 players; the touch buttons and the rest of the screen step aside while it shows. Computers get two halves only when the board is too tall for the window (the last rows could not be reached there either).
+- [x] C2 All 8 map tiles at once in two rows: main menu (phone and computer) and the phone room (7, without the custom map).
+- [x] C3 The score box shows who holds A, B and C, the hill and the bomb sites: blue square yours, red diamond theirs, dark square nobody's, gold circle the bomb. In these three modes the armbands and the zones follow it too: blue is always your own side, also for a player in team 1 (Team Deathmatch and Capture the Flag keep the team colors).
+- [x] C4 Dark backgrounds behind health, ammo, streak, messages, map name, ping and FPS; 4.5:1 or more in front of a white sky.
+- [x] C5 All 8 killstreaks on one computer screen.
+- [x] Phones: the streak numbers no longer cover the score on narrow phones, and a short message no longer covers the "Hold Use" line.
+- [x] `tests/touch.mjs` failed at random: aim assist and auto-fire were tested with a crate between player and enemy, depending on the respawn. The game was right.
