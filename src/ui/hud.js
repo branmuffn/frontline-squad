@@ -120,7 +120,7 @@ export function setWeapon(P) {
 export function setAmmo(P) {
   const id = P.weapons[P.slot], w = WEAPONS[id], a = P.ammo[id];
   if (w.melee) { set('wMag', 'text', '—'); set('wRes', 'text', ''); }
-  else { set('wMag', 'text', String(a.mag)); set('wRes', 'text', '/ ' + a.res); set('wMag', 'color', a.mag <= Math.ceil(w.mag * 0.2) ? 'var(--red)' : ''); }
+  else { set('wMag', 'text', String(a.mag)); set('wRes', 'text', '/ ' + a.res); set('wMag', 'color', a.mag <= Math.ceil(w.mag * 0.2) ? 'var(--red-hud)' : ''); }
   set('nades', 'html', Array.from({ length: P.grenades }, () => '<i class="nade"></i>').join(''));
 }
 

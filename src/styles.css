@@ -4,6 +4,7 @@
   --line: rgba(235, 230, 214, 0.13); --line-2: rgba(235, 230, 214, 0.24);
   --brass: #d9a441; --brass-dim: #8f6c2c; --red: #e05a43; --green: #7fbf77; --blue: #6aa6e6;
   --ch: #eaf2e4; --bg: #0e1214;
+  --hud-bg: rgba(14, 19, 21, 0.72); --hud-dim: #d9d4c3; --red-hud: #ff8a70; /* text over the match: 4.5:1 or more, also in front of a white sky */
   --font: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
   color-scheme: dark;
   box-sizing: border-box;
@@ -184,7 +185,7 @@ tr.dead td { opacity: 0.5; }
 #scope .reticle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #e33; }
 .hud-tl { position: absolute; left: 16px; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 #radar { width: 180px; height: 180px; }
-#mapLabel { font-size: 14px; color: var(--ink-dim); padding-left: 4px; }
+#mapLabel { font-size: 14px; color: var(--hud-dim); padding: 1px 7px; background: var(--hud-bg); }
 .score { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 120px auto 120px; align-items: end; gap: 0 4px; background: rgba(14, 19, 21, 0.78); border: 1px solid var(--line); padding: 6px 12px 4px; min-width: 330px; }
 .sc-side { display: flex; flex-direction: column; align-items: center; }
 .sc-side small, .sc-mid small { font-size: 13px; color: var(--ink-dim); white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
@@ -244,6 +245,7 @@ body.touch .sc-sub:has(.zs) { font-size: 17px; }
 @keyframes pulse { to { transform: scale(1.15); } }
 #aimName { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); font-size: 16px; }
 #prompt { position: absolute; left: 50%; top: calc(50% + 62px); transform: translateX(-50%); font-size: 18px; color: var(--ink); white-space: nowrap; }
+:is(#prompt, #notice, #streakCount, #streakReady):not(:empty) { padding: 1px 9px; background: var(--hud-bg); } /* only while there is something to read */
 #prompt kbd { font-size: 14px; margin-right: 4px; }
 #cook { position: absolute; left: calc(50% + 22px); top: calc(50% - 30px); font-size: 20px; font-weight: 800; color: var(--brass); }
 #xpfeed { position: absolute; left: calc(50% + 70px); top: calc(50% + 26px); display: flex; flex-direction: column; gap: 1px; }
@@ -252,7 +254,8 @@ body.touch .sc-sub:has(.zs) { font-size: 17px; }
 @keyframes xpIn { 0% { opacity: 0; transform: translateX(-10px); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 #notice { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); font-size: 19px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #notice.show { opacity: 1; }
-#banner { position: absolute; left: 50%; top: calc(110px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); text-align: center; opacity: 0; }
+#banner { position: absolute; left: 50%; top: calc(110px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: min(640px, 62vw); padding: 4px 60px 8px; text-align: center; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--hud-bg) 50px, var(--hud-bg) calc(100% - 50px), transparent); }
 #banner.show { animation: banner 2.6s ease-out forwards; }
 #banner b { display: block; font-size: 38px; font-weight: 800; color: var(--brass); letter-spacing: 0.02em; }
 #banner span { font-size: 18px; color: var(--ink); }
@@ -260,22 +263,23 @@ body.touch .sc-sub:has(.zs) { font-size: 17px; }
 #center { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); font-size: 88px; font-weight: 800; opacity: 0; color: var(--ink); }
 #center.pop { animation: pop 0.95s ease-out forwards; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-.hud-health { position: absolute; left: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 250px; }
+.hud-health, .hud-ammo { background: var(--hud-bg); padding: 8px 12px 10px; }
+.hud-health { position: absolute; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 274px; }
 .hp-row { display: flex; align-items: baseline; gap: 8px; }
 .hp-row b { font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.hp-row span { color: var(--ink-dim); font-size: 15px; }
+.hp-row span { color: var(--hud-dim); font-size: 15px; }
 .hp-bar { height: 6px; margin-top: 4px; background: rgba(235, 230, 214, 0.15); }
 .hp-bar i { display: block; height: 100%; background: var(--green); transition: width 0.15s; }
 .st-bar { height: 4px; margin-top: 3px; background: rgba(235, 230, 214, 0.15); opacity: 0; transition: opacity 0.3s; } /* sprint stamina (Brian picked A) */
 .st-bar i { display: block; height: 100%; width: 100%; background: var(--brass); }
 body.touch .st-bar { height: 3px; margin-top: 2px; }
-#protect { display: none; margin-top: 6px; font-size: 14px; color: var(--blue); }
-.hud-ammo { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); text-align: right; min-width: 210px; }
+#protect { display: none; margin-top: 6px; font-size: 14px; color: #8fc2ff; }
+.hud-ammo { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); text-align: right; min-width: 210px; }
 .w-row { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; }
 #wName { font-size: 20px; font-weight: 800; }
-#wCls { font-size: 14px; color: var(--ink-dim); }
+#wCls { font-size: 14px; color: var(--hud-dim); }
 .a-row b { font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.a-row span { font-size: 22px; color: var(--ink-dim); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.a-row span { font-size: 22px; color: var(--hud-dim); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .nades { display: flex; justify-content: flex-end; gap: 5px; margin-top: 4px; min-height: 12px; }
 .nade { width: 11px; height: 13px; border-radius: 5px 5px 6px 6px; background: var(--green); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3); }
 #reloadBar { display: none; height: 4px; margin-top: 6px; background: rgba(235, 230, 214, 0.15); }
@@ -284,7 +288,7 @@ body.touch .st-bar { height: 3px; margin-top: 2px; }
 .pips { display: flex; gap: 6px; }
 .pips i { width: 28px; height: 22px; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 800; color: var(--ink-faint); border: 1px solid var(--line-2); background: rgba(14, 19, 21, 0.7); }
 .pips i.on { color: #18160f; background: var(--brass); border-color: var(--brass); }
-#streakCount { font-size: 13px; color: var(--ink-dim); min-height: 16px; }
+#streakCount { font-size: 13px; color: var(--hud-dim); min-height: 16px; }
 #streakReady { font-size: 17px; color: var(--brass); }
 #streakReady kbd { font-size: 13px; }
 #tags { position: absolute; inset: 0; }
@@ -324,7 +328,7 @@ body.touch #board .board-surv b { font-size: 20px; line-height: 1.1; }
 /* The buttons only turn see-through: the finger that holds the score must keep its touch, and a thumb on the stick or Fire goes on. */
 body.touch.board-open #touchUI :is(.t-btn, .t-stick, .t-tip) { opacity: 0; }
 body.touch.board-open #hud:not(.kc-on) > :is(.hud-tl, .score, .hud-health, .hud-ammo, .hud-streak, .net-ping, .hint, .chatlog, .spec-tag, #killfeed, #banner, #notice, #prompt, #aimName, #xpfeed, #vehHud, #death, #fps) { visibility: hidden; }
-#fps { position: absolute; left: 18px; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: var(--ink-dim); }
+#fps { position: absolute; left: 14px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); padding: 0 6px; font-size: 13px; color: var(--hud-dim); background: var(--hud-bg); }
 
 @media (max-height: 860px) {
   .menu-col { gap: 10px; padding-top: 20px; padding-bottom: 18px; }
@@ -530,11 +534,11 @@ body.touch #mp .mp-card .mp-manual { margin: 0; font-size: 12px; } body.touch #m
 }
 #mpStart:disabled { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
 [data-state=choose] #mpStart, [data-state=client] #mpStart { display: none; }
-.net-ping { position: absolute; top: 8px; right: 12px; font-size: 13px; color: var(--ink-dim); text-shadow: 0 1px 2px #000; }
+.net-ping { position: absolute; top: 8px; right: 12px; padding: 0 6px; font-size: 13px; color: var(--hud-dim); background: var(--hud-bg); }
 /* Brian 12-22: left of Pause on phones (2 A), Spawn protection beside Chat there, not under it (3 A); on computers the kill
    feed starts below the ping (5 B). Only while the ping shows, so in multiplayer. */
 body.touch .net-ping { top: calc(19px + env(safe-area-inset-top, 0px)); right: calc(56px + env(safe-area-inset-right, 0px)); }
-body.touch #netPing:not(.hidden) ~ .hud-health #protect { margin: 10px 0 0 46px; white-space: nowrap; }
+body.touch #netPing:not(.hidden) ~ .hud-health #protect { left: 46px; top: calc(100% + 8px); }
 body:not(.touch) #netPing:not(.hidden) ~ #killfeed { top: calc(32px + env(safe-area-inset-top, 0px)); }
 body.touch #netPing:not(.hidden) ~ #killfeed { top: calc(96px + env(safe-area-inset-top, 0px)); } /* below Chat, which it touched */
 
@@ -603,7 +607,7 @@ body.touch #netPing:not(.hidden) ~ #killfeed { top: calc(96px + env(safe-area-in
 .dmgnum { position: absolute; transform: translate(-50%, 0); font-weight: 800; font-size: 20px; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; opacity: 0; white-space: nowrap; }
 .dmgnum.head { color: #ffd36a; font-size: 24px; } .dmgnum.go { animation: dmgup 0.9s ease-out forwards; }
 @keyframes dmgup { 0% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -46px); } }
-.spec-tag { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); font-weight: 700; text-shadow: 0 1px 3px #000; pointer-events: none; } body:not(.spectating) .spec-tag { display: none; }
+.spec-tag { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); padding: 1px 9px; font-weight: 700; background: var(--hud-bg); pointer-events: none; } body:not(.spectating) .spec-tag { display: none; }
 .lo-preview { position: relative; overflow: hidden; } .lo-preview canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 
 /* toast: battery prompt / backup reminder */
@@ -730,10 +734,11 @@ body.touch #hint { top: calc(110px + env(safe-area-inset-top, 0px)); bottom: aut
 body.touch #hint b { font-size: 12px; }
 body.touch .hud-tl { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
 body.touch .score { transform: translateX(-50%) scale(0.67); /* PH-10 A-lite (Brian 2026-12-16): was 0.6 */ transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
-body.touch .hud-health { left: calc(104px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; width: 110px; }
+body.touch .hud-health { left: calc(102px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); bottom: auto; width: 108px; padding: 3px 9px 5px; }
+body.touch #protect { position: absolute; left: 0; top: calc(100% + 3px); margin: 0; padding: 0 6px; background: var(--hud-bg); white-space: nowrap; }
 body.touch .hp-row b { font-size: 22px; } body.touch .hp-row span { font-size: 11px; } body.touch .hp-bar { height: 4px; }
 body.touch .hud-ammo { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); min-width: 0; text-align: center;
-  background: rgba(14, 19, 21, 0.45); border: 1.5px solid rgba(235, 230, 214, 0.35); border-radius: 10px; padding: 3px 12px 4px; }
+  border: 1.5px solid rgba(235, 230, 214, 0.35); border-radius: 10px; padding: 3px 12px 4px; }
 body.touch .w-row { justify-content: center; } body.touch .w-row span { font-size: 12px; } body.touch .w-row small { font-size: 10px; }
 body.touch .a-row b { font-size: 22px; } body.touch .a-row span { font-size: 12px; } body.touch .nades { justify-content: center; min-height: 0; }
 body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); left: auto; right: calc(200px + env(safe-area-inset-right, 0px)); transform: scale(0.75); transform-origin: top right; }
