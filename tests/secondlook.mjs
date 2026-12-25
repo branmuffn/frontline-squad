@@ -45,10 +45,10 @@ check('1: no first-match overlay was added (Brian: pause menu only)', !/first-?m
 check('2: the hint box is no longer hidden on phones', !hiddenOnPhones('hint'));
 {
   const h = rule('body.touch #hint');
-  check('2: phone hint sits top centre in the banner spot, small', /^calc\(110px/.test(h.top || '') && h.bottom === 'auto' && h['font-size'] === '13px' && /60vw/.test(h['max-width'] || ''), h);
+  check('2: phone hint sits top centre in the banner spot, small', /^calc\(60px/.test(h.top || '') && h.bottom === 'auto' && h['font-size'] === '13px' && /60vw/.test(h['max-width'] || ''), h);
   check('2: computers keep the hint where it was', rule('.hint').bottom === '150px', rule('.hint'));
-  // the 2-line phone chat log (top 56 px, 13 px text) ends above 110 px
-  check('2: phone hint is below the phone chat log', /top: calc\(56px/.test(css.slice(css.indexOf('body.touch .chatlog'))) && /nth-last-child\(n\+3\)/.test(css));
+  // Brian 12-24: right under the score, clear of the crosshair; the chat log steps below it meanwhile
+  check('2: the phone chat log steps below the hint and the banner', /body\.touch #hud:has\(> #banner\.show\) \.chatlog \{ top: calc\(110px/.test(css) && /body\.touch #hud:has\(> #hint\.show\) \.chatlog \{ top: calc\(126px/.test(css) && /nth-last-child\(n\+3\)/.test(css));
 }
 check('2: on phones the hint waits while a banner is up', /if \(input\.touch && bannerBusy\(\)\) \{ hintWait = w; return; \}/.test(hud));
 check('2: a waiting hint shows once the banner is done', /if \(hintWait && !bannerBusy\(\)\) \{ const w = hintWait; hintWait = null; showHint\(w\); \}/.test(hud));

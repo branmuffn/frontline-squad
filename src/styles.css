@@ -743,8 +743,8 @@ body.touch #radar { width: 84px; height: 84px; }
 body.touch #mapLabel, body.touch #vhKeys { display: none; } /* #prompt kbd shows the phone button name (Use) */
 /* Second look, point 2 (2026-12): the hint box ("Host paused", "Host is back", killstreak tips) used to be hidden on
    phones. It now sits in the banner's spot at the top centre, small, clear of the thumbs and of the 2-line chat log
-   above it; hud.js makes it and the banner take turns so they never cover each other. */
-body.touch #hint { top: calc(110px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(440px, 60vw); padding: 6px 10px; font-size: 13px; line-height: 1.3; }
+   under it; hud.js makes it and the banner take turns so they never cover each other. */
+body.touch #hint { top: calc(60px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(440px, 60vw); padding: 6px 10px; font-size: 13px; line-height: 1.3; }
 body.touch #hint b { font-size: 12px; }
 body.touch .hud-tl { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
 body.touch .score { transform: translateX(-50%) scale(0.67); /* PH-10 A-lite (Brian 2026-12-16): was 0.6 */ transform-origin: top center; top: calc(4px + env(safe-area-inset-top, 0px)); }
@@ -760,8 +760,10 @@ body.touch .hud-streak { bottom: auto; top: calc(12px + env(safe-area-inset-top,
 /* the name under the crosshair, the prompt and the short message stand under each other (the last two covered each other) */
 body.touch #aimName { top: calc(50% + 24px); } body.touch #prompt { top: calc(50% + 48px); font-size: 16px; } body.touch #notice { top: calc(50% + 75px); font-size: 16px; }
 @media (max-height: 370px) { body.touch #aimName { top: calc(50% - 44px); } body.touch #prompt { top: calc(50% + 22px); } body.touch #notice { top: calc(50% + 47px); } } /* low phones: above the ammo box */
-body.touch #banner { padding-left: 40px; padding-right: 40px; }
-@media (max-height: 370px) { body.touch #banner { top: calc(88px + env(safe-area-inset-top, 0px)); } body.touch #banner b { font-size: 32px; } } /* it lay over "Hold Use" */
+/* Brian 12-24: killstreak messages covered the view while playing. On phones the banner and the tip box sit right under the
+   score, small, well above the crosshair; chat lines step below them while one is up. */
+body.touch #banner { top: calc(62px + env(safe-area-inset-top, 0px)); padding: 1px 32px 3px; }
+body.touch #banner b { font-size: 21px; line-height: 1.15; } body.touch #banner span { display: block; font-size: 13px; line-height: 1.25; }
 /* Q59 C (Brian 2026-12-15): on phones the feed sat over the top-right buttons; now top left, under the health bar */
 body.touch #killfeed { top: calc(86px + env(safe-area-inset-top, 0px)); right: auto; left: calc(104px + env(safe-area-inset-left, 0px)); transform: scale(0.75); transform-origin: top left; align-items: flex-start; }
 body.touch .kf .hs { font-size: 14px; } /* PH-10 A-lite: 10.5 px on screen after the 0.75 scale (was 9) */
@@ -1105,6 +1107,8 @@ body.touch #mp .btn-row #mpStatus { margin: 0 auto 0 0; min-height: 0; font-size
 .chat-quick .cq-to { border-color: var(--brass); color: var(--brass); }
 .chat-quick .cq-to.team { border-color: #5b8fc9; color: #8fc2ff; }
 body.touch .chatlog { left: 50%; right: auto; bottom: auto; top: calc(68px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(420px, 56vw); align-items: center; text-align: center; font-size: 13px; }
+body.touch #hud:has(> #banner.show) .chatlog { top: calc(110px + env(safe-area-inset-top, 0px)); }
+body.touch #hud:has(> #hint.show) .chatlog { top: calc(126px + env(safe-area-inset-top, 0px)); }
 body.touch .chatlog .cl:nth-last-child(n+3) { display: none; }   /* phones: the last 2 lines only */
 body.touch .chat-in { position: fixed; z-index: 14; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translateX(-50%); width: min(460px, 70vw); }
 
