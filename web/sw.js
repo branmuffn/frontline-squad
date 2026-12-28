@@ -1,12 +1,12 @@
 // Offline copy of the game (Brian, 2026-12-20; src/ui/offline.js registers it on the hosted site).
 // The game is one file, so the page itself is the whole game. Each start asks the site first (on a good connection a new
-// version shows up at once); if nothing answers within half a second, the copy kept on the device starts instead (from far
-// away or on a weak signal every start waited seconds for "nothing new"). The answer still counts when it comes: a newer
+// version shows up at once); if nothing answers within a tenth of a second, the copy kept on the device starts instead (from far
+// away or on a weak signal every start waited for "nothing new"; until 2026-12-28 half a second, which he felt each time). The answer still counts when it comes: a newer
 // version is kept, and the page is told ('fl-new', src/ui/offline.js). Multiplayer, the relay key (/api/...) and anything
 // on other sites are never touched here.
 const CACHE = 'fl-off-v1';
 const FILES = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
-const QUICK = 500;
+const QUICK = 100;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
