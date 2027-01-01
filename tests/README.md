@@ -2,6 +2,11 @@
 
 Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Playwright is a devDependency (`npm install`); fetch its browser once with `npx playwright install chromium`.
 
+Commands: `bash tests/node.sh` (seconds, no browser), `bash tests/quick.sh` (the everyday one, starts node.sh first), `bash tests/review.sh`, and
+`bash tests/all.sh [base|phone|online|features]` (everything, long). `listed.mjs` turns red when a new file is in none of them.
+
+Started by no command: `harness.mjs`, `shot.mjs`, `fakedom.mjs` (helpers), `gorgeshot.mjs`, `kcshot.mjs`, `lineup.mjs`, `loshot.mjs`, `mapshot.mjs`, `objshot.mjs`, `readme-shots.mjs`, `skins.mjs`, `spawnshot.mjs`, `uishot.mjs`, `vehshot.mjs`, `vm.mjs` (they only make pictures), `perf.mjs` (numbers to compare).
+
 - `harness.mjs` — `open({ stub, w, h, touch })` (`touch: true` = phone emulation: touch screen, mobile viewport) boots the standalone build at http://game.local/ with three.js served locally.
   `stub: true` (logic tests): renderer.render/clear/clearDepth replaced on the INSTANCE after boot (r128 defines render
   per instance, a prototype patch does nothing) → ~1 ms/frame. requestAnimationFrame is replaced; advance with `window.__step(n)`.

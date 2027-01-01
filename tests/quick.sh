@@ -7,9 +7,9 @@ set -eo pipefail
 cd "$(dirname "$0")/.."
 node scripts/build-standalone.mjs >/dev/null
 failed=()
+bash tests/node.sh || failed+=("node.sh")
 t() { node "$@" | tail -1 || failed+=("${*#tests/}"); }
 t tests/buildlabel.mjs
-t tests/deadcode.mjs
 t tests/review-sw.mjs
 t tests/power.mjs
 t tests/persist.mjs

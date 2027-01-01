@@ -102,7 +102,7 @@ for (const f of ['mplobby', 'mpmatrix']) check(`3: tests/${f}.mjs taps Quit twic
   check('4: relay failed or slow: names it and says to try again', /relay wasn’t available just now/.test(M.noRouteMsg(false, 'failed')) && /Try again in a minute/.test(M.noRouteMsg(false, 'slow')));
   check('4: relay off: names it', /relay is switched off for now/.test(M.noRouteMsg(false, 'off')));
 }
-check('4: the join reads relay on / off for THIS try when it connects', /const relayOn = hasTurn\(iceServers\(\)\), why = relayWhy\(\);\s*const conn = peer\.connect/.test(transport)
+check('4: the join reads relay on / off for THIS try when it connects', /const relayOn = hasTurn\(iceServers\(\)\), why = relayWhy\(\);\s*conn = peer\.connect/.test(transport)
   && /fromPeerConn\(conn, noRouteMsg\(relayOn, why\)\)/.test(transport));
 check('4: the host\'s answer counts as "found the room"', /pc\.signalingState === 'stable' && pc\.remoteDescription/.test(transport) && /onStep\('found'\)/.test(transport));
 check('4: the status changes once the room is found', /joinRoom\(code, \(step\) => \{ if \(step === 'found' && S\.tok === tok && !S\.link\) status\('Found the room, connecting… this can take up to 20 s\.'\); \}\)/.test(net));
@@ -110,7 +110,7 @@ check('4: hosting still uses the general message', /peer\.on\('connection', \(co
 
 // ---- point 5 ----
 check('5: phone death screen says Hold the score', /content: 'Hold the score at the top for the scoreboard'/.test(css) && !/Tap the score at the top/.test(css));
-check('5: Controls names the slot rules that exist (Standard, Overkill)', /Standard: primary, sidearm, knife\. Overkill: three guns, knife on 4/.test(html) && !/Classic:|Two-Gun/.test(html));
+check('5: Controls names the slot rules that exist (Standard, Overkill)', /Standard: primary, sidearm, knife\. Overkill: three guns, then the knife/.test(html) && !/Classic:|Two-Gun/.test(html));
 check('5: Multiplayer first screen says Back, Leave only once in a room', /<button id="mpBack" class="btn-ghost" type="button">Back<\/button>/.test(html) && /\$\('mpBack'\)\.textContent = s === 'choose' \? 'Back' : 'Leave';/.test(lobby));
 
 // ---- no long dashes in what this change wrote ----
