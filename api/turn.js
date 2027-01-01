@@ -7,7 +7,7 @@
 // GET only, and the request must come from the game's own site (checked below), and a login lasts 1 hour, not 6.
 // Per-player limit (Brian 2026-12-15, MP-10 follow-up): at most 20 logins per visitor IP per hour, so one visitor can't
 // use up the month. Vercel functions don't share memory, so the count below is best effort (each warm copy of the
-// function counts on its own and forgets on a cold start); the firm limit is the Vercel Firewall rule in PLAN.md.
+// function counts on its own and forgets on a cold start); the firm limit is the Vercel Firewall rule in docs/PLAN.md.
 // Login length: a login must outlast the game's 30 min reuse window plus the longest timed match (20 min), so 1 hour is
 // about as short as it can be without cutting relayed players off mid-match (tests/turnapi.mjs checks this).
 export const TTL = 3600; // a login lasts 1 hour (the game asks again for rooms opened after that)

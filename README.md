@@ -31,7 +31,7 @@ Desktop browser with a mouse and keyboard (press **Controls** in the main menu f
 - **Build:** a Vite project in `src/`, bundled into the single HTML file by `scripts/build-standalone.mjs` (esbuild).
 - **Tests:** 100+ test scripts (most drive headless Chromium through Playwright, a few run in plain node) cover every mode on every map, multiplayer with 2 to 16 simulated pages, screen fit at four resolutions, a visual-vs-collider audit of every map, spawn separation, vehicles and the editor.
 
-Deeper dives: [architecture](docs/ARCHITECTURE.md) · [decisions and roadmap](docs/ONE_PAGER.md) · [full build log](PLAN.md) · [test guide](tests/README.md)
+Deeper dives: [architecture](docs/ARCHITECTURE.md) · [decisions and roadmap](docs/ONE_PAGER.md) · [full build log](docs/PLAN.md) · [test guide](tests/README.md)
 
 ## Run it locally
 
@@ -68,11 +68,11 @@ I directed this project and Claude (Anthropic) wrote most of the code. I set the
 - **Every fix gets a test.** The test suite is the safety net that let me keep changing a codebase I did not type line by line.
 - **Audits over spot checks.** Writing a test that checks every map found invisible wall gaps nobody had reported, and a spawn audit caught soldiers spawning inside each other.
 
-[`CLAUDE.md`](CLAUDE.md) records the project's rules and pitfalls for the AI. [`PLAN.md`](PLAN.md) is the item-by-item log, and [`docs/ONE_PAGER.md`](docs/ONE_PAGER.md) records key decisions and what building it taught me.
+[`CLAUDE.md`](CLAUDE.md) records the project's rules and pitfalls for the AI. [`docs/PLAN.md`](docs/PLAN.md) is the item-by-item log, and [`docs/ONE_PAGER.md`](docs/ONE_PAGER.md) records key decisions and what building it taught me.
 
 ## Status
 
-It's a hobby project that is playable and tested but not finished. Known issues and ideas for what's next are tracked in [`PLAN.md`](PLAN.md).
+It's a hobby project that is playable and tested but not finished. Known issues and ideas for what's next are tracked in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Made by
 

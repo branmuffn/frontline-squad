@@ -52,15 +52,15 @@ Note anything odd in one list; one message per round of feedback works best.
    change it to a normal `import { chromium } from 'playwright'`).
 3. Run `claude` in the folder. Claude Code reads `CLAUDE.md` automatically (commands, rules, pitfalls).
 4. First prompt to paste:
-   > Read CLAUDE.md, docs/ONE_PAGER.md, PLAN.md and tests/README.md. Run `bash tests/quick.sh` and tell me if anything
+   > Read CLAUDE.md, docs/ONE_PAGER.md, docs/PLAN.md and tests/README.md. Run `bash tests/quick.sh` and tell me if anything
    > fails on this machine (fix the test harness paths if needed). Then wait: I'll give you a list of play-test
    > feedback. Work one item at a time: fix, add/extend a test, run quick.sh, commit, push.
 5. Working style that saves tokens: one or two items per session, `bash tests/quick.sh` before each commit, `git push`
-   to deploy, screenshots only for visual items, keep PLAN.md ticked.
+   to deploy, screenshots only for visual items, keep docs/PLAN.md ticked.
 
 ## 4. If you continue in claude.ai instead
-Attach `frontline-solo-ops-vite.zip` and paste `NEXT_CHAT_PROMPT.md`.
+Attach `frontline-solo-ops-vite.zip` and paste `docs/archive/NEXT_CHAT_PROMPT.md`.
 
 ## 5. What's next (when you want it)
-See `PLAN.md` → "Longer-term". Good next steps: play-test fixes; light polish (map-specific objective points via
+See `docs/PLAN.md` → "Longer-term". Good next steps: play-test fixes; light polish (map-specific objective points via
 `def.objectives` where the automatic ones feel odd); gamepad + touch; installable PWA; weather; daily challenges.

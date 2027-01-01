@@ -1,6 +1,6 @@
 # Frontline Squad — Architecture and Status
 
-Status as of 2026-11-04: Rounds A and B, Phases 1–7 (7a co-op, 7b versus, 7c up to 8 players with ready-up, kick, chat, skins, ping) and extras are built and tested, plus bot skill 1–10 and bot rules, joiner killstreaks, joiner kill cam with slow-mo, killable vehicle crews and vehicles in multiplayer. Decisions in `PLAN.md`; roadmap in `docs/ONE_PAGER.md`.
+Status as of 2026-11-04: Rounds A and B, Phases 1–7 (7a co-op, 7b versus, 7c up to 8 players with ready-up, kick, chat, skins, ping) and extras are built and tested, plus bot skill 1–10 and bot rules, joiner killstreaks, joiner kill cam with slow-mo, killable vehicle crews and vehicles in multiplayer. Decisions in `docs/PLAN.md`; roadmap in `docs/ONE_PAGER.md`.
 
 ## How a frame flows
 
@@ -40,7 +40,7 @@ flowchart TB
 | `dist-standalone/frontline_solo_ops.html` | `node scripts/build-standalone.mjs` | play offline, share, publish |
 | `site/index.html` | `sh scripts/site.sh` | what Vercel builds and deploys on every push to `main` (`vercel.json`) |
 
-The git repository on GitHub (`main`) is the master record: one commit per finished item, and `git push` deploys (`docs/HOSTING.md`). The HTML can always be regenerated from it. `tests/ship.sh` and its zip are from the old claude.ai sandbox (it writes to /mnt/user-data); don't use it locally. Decisions: `PLAN.md`; playing/building: `README.md`; tests: `tests/README.md`.
+The git repository on GitHub (`main`) is the master record: one commit per finished item, and `git push` deploys (`docs/HOSTING.md`). The HTML can always be regenerated from it. `tests/ship.sh` and its zip are from the old claude.ai sandbox (it writes to /mnt/user-data); don't use it locally. Decisions: `docs/PLAN.md`; playing/building: `README.md`; tests: `tests/README.md`.
 
 ## Rev 4 additions (where things live)
 - Touch controls (phones/tablets): `src/core/touch.js` builds the on-screen controls and presses the bound keys / mouse handlers (`input.h`), so every action runs through `main.js` `onKeyDown`; analog stick in `input.moveX/moveY` (read in `player.js`); `input.touch` = no pointer lock; light aim assist in `entities/aimassist.js` (touch only, `AIM_ASSIST` in config).

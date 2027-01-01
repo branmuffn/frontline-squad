@@ -2,7 +2,7 @@
 
 I'm continuing "Frontline Squad", a browser FPS (three.js r128, one offline HTML file, P2P multiplayer). Attached:
 `frontline-solo-ops-vite.zip` (source + full git history + tests + docs). Read `CLAUDE.md` first (commands, rules,
-pitfalls), then `docs/ONE_PAGER.md`, `PLAN.md`, `tests/README.md`, `git log --oneline | head -30`.
+pitfalls), then `docs/ONE_PAGER.md`, `docs/PLAN.md`, `tests/README.md`, `git log --oneline | head -30`.
 
 Setup: unzip to /home/claude/frontline (flatten), `npm install`, `sh tests/setup.sh`, `node scripts/build-standalone.mjs`,
 `bash tests/quick.sh`. Ship with `sh tests/ship.sh "msg"` (copies HTML, frontline_site.zip, docs and the project zip to

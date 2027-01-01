@@ -1,7 +1,7 @@
 # Frontline Squad — project memory for Claude Code
 
 Browser FPS (three.js r128) shipped as ONE offline HTML file; single-player fully offline; P2P multiplayer (PeerJS/WebRTC,
-host-authoritative). Read `docs/ONE_PAGER.md` (what exists), `docs/ARCHITECTURE.md` (how), `PLAN.md` (history + to-do).
+host-authoritative). Read `docs/ONE_PAGER.md` (what exists), `docs/ARCHITECTURE.md` (how), `docs/PLAN.md` (history + to-do).
 
 ## Commands
 - `npm install`, `npx playwright install chromium` (once), then `sh tests/setup.sh` (copies three.min.js for the test harness)
@@ -23,7 +23,7 @@ host-authoritative). Read `docs/ONE_PAGER.md` (what exists), `docs/ARCHITECTURE.
 - Multiplayer: anything with consequences (damage, deaths, rewards, seats, flags, rounds) has exactly ONE owner, the host;
   joiners mirror it (visuals included). New modes need hooks `netState / netApply / netMsg` (+ `netHostMsg` for joiner input).
 - Profile merge keeps only keys that exist in defaults (`src/core/storage.js`); free-form maps need `{ __open: true }`.
-- One commit per finished item; tick `PLAN.md`; add/extend a test in `tests/` for every fix.
+- One commit per finished item; tick `docs/PLAN.md`; add/extend a test in `tests/` for every fix.
 
 ## Pitfalls learned the hard way
 - `G.player` is a new object after each `deploy()`; re-read it. `page.evaluate(fn, arg)`: pass the arg.

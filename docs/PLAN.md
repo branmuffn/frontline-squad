@@ -3,7 +3,7 @@
 Resume note: attach the project zip in a new chat; work top to bottom, checking items off as they ship.
 Always: commit after each item group, rebuild `dist-standalone/frontline_solo_ops.html`, test headless, republish, re-zip.
 Core working rule: be token-efficient (short replies, brief reasoning, targeted file reads with grep/sed instead of whole files, batch edits in one python/sed call), and commit early and often (also mid-item when a big item is half done) so nothing is lost if a session or weekly usage limit is hit.
-Test harness lives in `tests/` (see tests/README.md). Handoff prompt for a new chat: NEXT_CHAT_PROMPT.md.
+Test harness lives in `tests/` (see tests/README.md). Handoff prompt for a new chat: docs/archive/NEXT_CHAT_PROMPT.md.
 
 ## Done
 - [x] v2.0 rebuilt game: Steel Yard + Dust Outpost, FFA/TDM/Survival, killstreaks, XP/ranks, camos, smart bots
@@ -138,7 +138,7 @@ Test harness lives in `tests/` (see tests/README.md). Handoff prompt for a new c
 - [x] 3f complete.
 - [x] Review pass (Rev 4 close-out): one-seat vehicles (pressing 2 froze the game: seat range checks everywhere incl. the MP mirror), power pickups respawn after bots take them, S&D joiners' death text, expired votes, editor preview cleanup, warm-up banner guard. tests/seats.mjs.
 - [x] Hosting moved to Vercel (frontlinesquad.vercel.app, vercel.json; build label = short commit id on Vercel), Netlify retired (2026-11-15)
-- [x] Hand-off: CLAUDE.md, docs/HANDOFF.md (Netlify, play-test checklist, GitHub + auto-deploy + Claude Code), netlify.toml, scripts/site.sh, NEXT_CHAT_PROMPT.md, one-pager + infographic refreshed.
+- [x] Hand-off: CLAUDE.md, docs/archive/HANDOFF.md (Netlify, play-test checklist, GitHub + auto-deploy + Claude Code), netlify.toml, scripts/site.sh, docs/archive/NEXT_CHAT_PROMPT.md, one-pager + infographic refreshed.
 **STATUS: Rev 4 complete — clean break point.**
 - Longer-term: Claude Code locally, Host-only mode, MP Custom/Sandbox, spray patterns, match demos, accounts (later, not now), gamepad + touch, PWA, colour-blind, light tank, weather, destructible cover, ragdolls, daily challenges, prestige, weapon levels, full-state host migration. Removed by choice: coin shop, buy phase, economy/loss bonus, voice chat.
 
