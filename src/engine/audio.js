@@ -6,7 +6,7 @@ let voices = 0;
 const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 
 export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {}); return; }
+  if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = G.profile.settings.volume;
@@ -33,7 +33,7 @@ export function initAudio() {
 function syncHidden() {
   if (!ctx) return;
   if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); }
-  else if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  else if (ctx.state !== 'running') ctx.resume().catch(() => {}); // also 'interrupted': iPhones after a call or Siri
 }
 document.addEventListener('visibilitychange', syncHidden);
 window.addEventListener('pagehide', () => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); });

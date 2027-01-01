@@ -92,7 +92,7 @@ function boot() {
     // starting the sound takes a moment, so the first tap shows on the screen before it
     afterPaint(() => { initAudio(); setVolume(G.profile.settings.volume); setMusicVolume(G.profile.settings.music); if (G.state === 'menu') setScene('menu'); });
     // iPhones only let sound start inside a tap: the end of this one, or the next
-    const wake = () => { const c = audioCtx(); if (!c) return; if (c.state === 'suspended') initAudio(); if (c.state !== 'suspended') { window.removeEventListener('click', wake, true); window.removeEventListener('keyup', wake, true); } };
+    const wake = () => { const c = audioCtx(); if (!c) return; if (c.state !== 'running') initAudio(); else { window.removeEventListener('click', wake, true); window.removeEventListener('keyup', wake, true); } };
     window.addEventListener('click', wake, true); window.addEventListener('keyup', wake, true);
   };
   window.addEventListener('pointerdown', firstGesture, true); window.addEventListener('keydown', firstGesture, true);

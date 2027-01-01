@@ -41,7 +41,12 @@ export function initInput(canvas, handlers) {
     input.keys[e.code] = true;
     handlers.onKeyDown(e.code, e);
   });
-  window.addEventListener('keyup', (e) => { input.keys[e.code] = false; handlers.onKeyUp(e.code, e); });
+  const up = (code, e) => { input.keys[code] = false; handlers.onKeyUp(code, e); };
+  window.addEventListener('keyup', (e) => {
+    up(e.code, e);
+    // A Mac never tells about a key let go while Cmd is down: W stayed on and you kept walking. So Cmd lets go of them all.
+    if (e.key === 'Meta') for (const c in input.keys) if (input.keys[c]) up(c, e);
+  });
   window.addEventListener('blur', () => { input.keys = Object.create(null); input.fire = false; input.aim = false; handlers.onBlur && handlers.onBlur(); });
   document.addEventListener('mousemove', (e) => {
     // Only a locked (or free-look) mouse turns the camera. Phones look with touch (touch.js); Android also sends a mouse

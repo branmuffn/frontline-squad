@@ -5,6 +5,7 @@ import { G } from '../core/state.js';
 import { TEAMS } from '../core/config.js';
 import { input } from '../core/input.js';
 import { supportHeight, blocked } from '../world/physics.js';
+import { nearestNode } from '../world/nav.js';
 import { damage } from '../entities/units.js';
 import { explode } from '../entities/grenades.js';
 import { play } from '../engine/audio.js';
@@ -54,6 +55,14 @@ function makeZone(p, name, r) {
 const tellZone = (z) => { hud.notice(`${teamName(z.owner)} captured ${z.name}`); play(mine(z.owner) ? 'streak' : 'deny', null, { important: true }); };
 function tintZone(z) { const c = new THREE.Color(z.owner < 0 ? 0xdedede : TEAMS[hud.sideOf(z.owner)].hex); z.ring.material.color.copy(c); z.beam.material.color.copy(c); }
 function disposeZones(list) { for (const z of list) disposeObject(z.g); list.length = 0; }
+// Where a bot goes: a little off the middle of a zone, each its own way. That spot, or the middle itself (Radar's A and C lie
+// in a fuel tank), can be inside something. No path leads there and the bots ran straight at the walls: then a place in
+// the zone one can walk to.
+function spot(u, z, dx, dz) {
+  const x = z.x + dx, d = z.z + dz; if (nearestNode(x, z.y, d)) return { x, y: z.y, z: d };
+  const near = z.walk || (z.walk = z.r ? G.world.nav.main.filter((n) => Math.hypot(n.x - z.x, n.z - z.z) < z.r - 0.8 && Math.abs(n.y - z.y) < 2) : []);
+  return near.length ? near[u.id % near.length] : z;
+}
 const inZone = (u, z) => u.alive && Math.hypot(u.x - z.x, u.z - z.z) < z.r && Math.abs(u.y - z.y) < 2.5;
 function presence(z) { const n = [0, 0]; for (const u of G.units) if ((u.team === 0 || u.team === 1) && inZone(u, z)) n[u.team]++; return n; }
 const teamResult = (unit) => () => {
@@ -89,7 +98,7 @@ export const dom = {
   botGoal(u) { // go for the nearest zone your team doesn't own; every third bot guards an owned one
     const want = dz.filter((z) => z.owner !== u.team), own = dz.filter((z) => z.owner === u.team), pool = (u.id % 3 === 0 && own.length) ? own : want.length ? want : dz;
     const z = pool.slice().sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[(u.id % 2) && pool.length > 1 ? 1 : 0];
-    return z ? { x: z.x + Math.sin(u.id) * 1.5, y: z.y, z: z.z + Math.cos(u.id) * 1.5 } : null;
+    return z ? spot(u, z, Math.sin(u.id) * 1.5, Math.cos(u.id) * 1.5) : null;
   },
   netState() { return dz.map((z) => [z.owner, Math.round(z.prog * 100)]); },
   netApply(s) { s.forEach(([o, p], i) => { const z = dz[i]; if (!z) return; if (z.owner !== o) { z.owner = o; tintZone(z); if (o >= 0 && dz.known) tellZone(z); } z.prog = p / 100; }); dz.known = true; }, // DR-C22: joiners hear it too (not what was already captured when they came in)
@@ -113,7 +122,7 @@ export const koth = {
     if (lead >= 0) { hillAcc += dt; if (hillAcc >= 1) { hillAcc -= 1; m.teamScores[lead]++; hud.scoreChanged(); } }
     if (m.scoreLimit && (m.teamScores[0] >= m.scoreLimit || m.teamScores[1] >= m.scoreLimit)) return 'end';
   },
-  botGoal(u) { return hill ? { x: hill.x + Math.sin(u.id * 2.1) * 2, y: hill.y, z: hill.z + Math.cos(u.id * 2.1) * 2 } : null; },
+  botGoal(u) { return hill ? spot(u, hill, Math.sin(u.id * 2.1) * 2, Math.cos(u.id * 2.1) * 2) : null; },
   netState() { return [hillI, hill ? hill.owner : -1, Math.round(Math.max(0, hillMove - G.now))]; },
   netApply(s) { const [i, o, t] = s; if (!hills.length) return; if (!hill || i !== hillI) placeHill(i); hillMove = G.now + t; if (hill.owner !== o) { hill.owner = o; tintZone(hill); } },
   score() { const m = G.match, t = Math.max(0, Math.ceil(hillMove - G.now)); return { an: TEAMS[0].name, a: String(m.teamScores[0]), bn: TEAMS[1].name, b: String(m.teamScores[1]), sub: `${sign(CROWN, 'The hill', stateOf(hill ? hill.owner : -1))}${limitText(m.scoreLimit)} · moves in ${t} s` }; },
@@ -243,9 +252,9 @@ export const snd = {
   botGoal(u) {
     if (!sd || sd.state !== 'live') return null;
     if (bomb && bomb.at && u === doer()) return { x: bomb.x, y: bomb.y, z: bomb.z };
-    if (bomb && bomb.at) return { x: bomb.x + (u.team === sd.att ? Math.sin(u.id) * 4 : 0), y: bomb.y, z: bomb.z + (u.team === sd.att ? Math.cos(u.id) * 4 : 0) };
+    if (bomb && bomb.at) return u.team === sd.att ? spot(u, bomb, Math.sin(u.id) * 4, Math.cos(u.id) * 4) : { x: bomb.x, y: bomb.y, z: bomb.z };
     const s = u.team === sd.att ? sites[sd.site] : sites[u.id % 2];
-    return s ? { x: s.x + Math.sin(u.id * 1.7) * 1.2, y: s.y, z: s.z + Math.cos(u.id * 1.7) * 1.2 } : null;
+    return s ? spot(u, s, Math.sin(u.id * 1.7) * 1.2, Math.cos(u.id * 1.7) * 1.2) : null;
   },
   netState() { return [sd ? sd.round : 0, sd ? sd.att : 0, sd ? ['live', 'over'].indexOf(sd.state) : 0, sd ? Math.round(Math.max(0, sd.until - G.now)) : 0, bomb && bomb.at ? [Math.round(bomb.x * 50) / 50, Math.round(bomb.y * 50) / 50, Math.round(bomb.z * 50) / 50, Math.round((bomb.at - G.now) * 10) / 10] : 0]; },
   netApply(s) {

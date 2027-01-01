@@ -117,7 +117,7 @@ function earn(s) {
 export function grantStreak(id) {
   if (id === 'uav') { streakState.uavUntil = G.now + streakDef('uav').duration; hud.banner('RECON UAV', 'Enemy positions on your radar'); play('radio'); }
   else if (id === 'cuav') { jam(G.player, streakDef(id).duration); hud.banner(streakDef(id).name, 'Enemy radar jammed'); play('radio'); } // DR-A12: starts by itself; it waited for F, and F did nothing
-  else if (!streakState.ready.includes(id)) streakState.ready.push(id);
+  else if (streakDef(id) && !streakState.ready.includes(id)) streakState.ready.push(id); // an unknown one (a host's 'gift') broke every kill and streak after it
   hud.setStreaks(G.player ? G.player.streak : 0, streakState.ready);
 }
 

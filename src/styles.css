@@ -349,7 +349,10 @@ body.touch.board-open #hud:not(.kc-on) > :is(.hud-tl, .score, .hud-health, .hud-
   #menu { background: rgba(9, 12, 14, 0.9); }
 }
 @media (max-width: 560px) { .maps { grid-template-columns: 1fr 1fr; } .row2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } .keys { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { #banner.show, #center.pop, .xp, .nadewarn i, .load-bar i { animation-duration: 0.01s; } .rp-bar i { transition: none; } }
+/* "Reduce motion" on the device: nothing slides, but everything still shows as long as before. (A duration of 0.01 s hid
+   the messages, the countdown and the XP lines at once, and made the grenade warning flicker.) */
+@media (prefers-reduced-motion: reduce) { #banner.show, #center.pop, .xp { animation-name: still; } .nadewarn i, .load-bar i { animation: none; } .rp-bar i { transition: none; } }
+@keyframes still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (hover: hover) { .btn-ghost:disabled:hover { background: transparent; border-color: var(--line-2); } }
 

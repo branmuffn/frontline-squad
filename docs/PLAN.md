@@ -485,3 +485,14 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] Multiplayer code (PeerJS) starts with the Multiplayer screen, not with the game. Joining asks the room service and the relay at the same time, and skips one trip for an id.
 - [x] The phone's Back button closes what is open, as Esc does (it left the game, also from Settings or in a match). In a room it stays in the room.
 - [x] Nothing asks the network while the page is hidden and offline. Pause has a bigger touch area; it looks the same.
+
+## Check of 2027-01-01 (branch duet/check-0101; `tests/check0101.mjs`, no browser needed)
+- [x] CK-1 Domination, King of the Hill and Search & Destroy: every bot gets a spot in the zone it can walk to. On Radar the middles of A and C lie in a fuel tank, and on Harbour and Steelyard some spots were in a crate or wall, so those bots ran straight at the walls.
+- [x] CK-2 Macs: a key let go while Cmd is down no longer stays on (walking by itself, a grenade that was never thrown).
+- [x] CK-3 Copy-paste codes: a friend who presses Leave really says goodbye. The host used to wait 15 seconds for them to come back.
+- [x] CK-4 iPhones: the sound comes back after a phone call or Siri.
+- [x] CK-5 "Reduce motion" on the device: banners, the countdown and XP lines show as long as for everyone else (they were gone at once), and the grenade warning no longer flickers.
+- [x] CK-6 A blue driver who brushes a teammate isn't slowed down.
+- [x] CK-7 Bots wait 5 seconds for a busy ladder at any frame rate.
+- [x] CK-8 Joiner messages: a barrel takes one bullet's worth at the gun's rate, only from someone alive; a door opens only for someone near it; asking for the start or pressing Ready over and over can't flood the room.
+- [x] CK-9 A killstreak reward with an unknown name from a host is ignored.
