@@ -72,6 +72,14 @@ const hasTurn = (list) => list.some((s) => [].concat(s.urls).some((u) => /^turns
   const M = await fresh(); await M.loadRelay(false, 50); await M.loadRelay(false, 50);
   check('MP-9: 204 (no relay set up) is asked once', asks === 1 && M.relayServers().length === 0, asks);
 }
+{ // the relay is off for a moment (204 with a note): asked again a minute later, not before; the free limit waits ten
+  const off = (note) => ({ status: 204, headers: { get: () => note }, json: async () => null }), real = Date.now;
+  for (const [note, wait] of [['off, usage check failed', 61e3], ['off, free limit reached', 601e3]]) {
+    store.clear(); asks = 0; let k = 0; answer = () => Promise.resolve(++k === 1 ? off(note) : res(200, TURN));
+    const M = await fresh(); await M.loadRelay(false, 50); await M.loadRelay(false, 50); const early = asks;
+    try { Date.now = () => real() + wait; await M.loadRelay(false, 50); check(`relay ${note}: asked again after a while`, early === 1 && asks === 2 && hasTurn(M.relayServers()), { early, asks }); } finally { Date.now = real; }
+  }
+}
 { // a cached answer from earlier in the session is used without asking; an expired one is asked again
   store.clear(); asks = 0; answer = () => Promise.resolve(res(200, { ...TURN, expires: Date.now() + 3600e3 }));
   store.set('frontline_relay_v1', JSON.stringify({ ...TURN, expires: Date.now() + 600e3 }));

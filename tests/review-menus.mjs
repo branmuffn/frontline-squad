@@ -141,6 +141,12 @@ await ev(HELP);
     const r = await ev(() => [document.getElementById('mpCode').value, document.getElementById('mpStatus').textContent, document.getElementById('mp').classList.contains('hidden')]);
     check(`DR-E19 invite link, ${who}: ${name ? 'joins by itself' : 'asks for a name'}`, r[0] === 'ABCDE' && !r[2] && (name ? r[1] !== '' && !/Type your name/.test(r[1]) : r[1] === 'Type your name, then press Join.') && (name || errors.length === n), [r, errors.slice(n)]);
     if (name) errors.length = n; // this join has no room to find
+    if (who === 'first visit') { // the link pasted while the game is already open (only the # part changes)
+      const again = await ev(async () => { const o = [], wait = () => new Promise((r) => setTimeout(r, 120)), $ = (i) => document.getElementById(i), G = window.__frontline.G, was = G.state;
+        $('mpCode').value = ''; G.state = 'play'; location.hash = '#join=ABCDF'; await wait(); o.push($('mpCode').value);
+        history.replaceState(null, '', '/'); G.state = 'menu'; location.hash = '#join=ABCDG'; await wait(); o.push($('mpCode').value, location.hash); G.state = was; return o; });
+      check('invite link while the game is open: read in the menu, left alone in a match', again[0] === '' && again[1] === 'ABCDG' && again[2] === '', again);
+    }
   }
 }
 //--next

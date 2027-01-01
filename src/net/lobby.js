@@ -208,8 +208,13 @@ export function initLobby(cb) {
   // invite link: hosted copies open straight into the host's lobby (#join=CODE)
   $('mpCopyLink').addEventListener('click', (e) => copy(location.href.split('#')[0] + '#join=' + $('mpRoomCode').textContent.trim(), e.target));
   $('mpCopyLink').classList.toggle('hidden', !/^https?:/.test(location.protocol));
-  const jm = /#join=([A-Z0-9]{5})/i.exec(location.hash);
-  if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (known) $('mpJoin').click(); /* DR-E19: not read here, site data may be blocked */ else status('Type your name, then press Join.', 'ok'); }, 300);
+  const readInvite = (wait) => {
+    const jm = /#join=([A-Z0-9]{5})/i.exec(location.hash);
+    if (jm) setTimeout(() => { history.replaceState(null, '', location.href.split('#')[0]); openMp(); $('mpCode').value = jm[1].toUpperCase(); if (known) $('mpJoin').click(); /* DR-E19: not read here, site data may be blocked */ else status('Type your name, then press Join.', 'ok'); }, wait);
+  };
+  readInvite(300);
+  // the link pasted while the game is already open only changes the address: read it then too, but never out of a match or a room
+  window.addEventListener('hashchange', () => { if (G.state === 'menu' && !net.session.role) readInvite(0); });
   load();
   net.setUi({
     status,

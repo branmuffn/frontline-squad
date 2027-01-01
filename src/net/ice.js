@@ -15,7 +15,7 @@ export function within(ready, ms, msg, late) {
 // the relay in for the next connection. A failed or broken answer is forgotten, so the next room asks again (it used to
 // be cached as "no relay" for the whole page session). 204 (relay not set up) is a real answer: not asked again.
 const KEY = 'frontline_relay_v1';
-let RELAY = [], until = 0, none = false, asking = null;
+let RELAY = [], until = 0, offUntil = 0, none = false, asking = null;
 // Second look, point 4 (2026-12): why there is no relay right now, so a join that fails can name the real cause.
 // 'unset' = this copy of the game has no relay (204, no X-Relay note); 'off' = the relay is switched off for now (204 with
 // an "off, ..." X-Relay note: its free limit was reached, or its usage check failed); 'failed' = the last ask failed
@@ -42,13 +42,18 @@ export const iceList = (stun, custom, relay) => (hasStun(relay) ? [] : stun).con
 const STILL_GOOD = 25 * 60e3;
 export const relayServers = () => (Date.now() < until + STILL_GOOD ? RELAY : []); // read when each connection is made
 export function loadRelay(skip, cap = 2500) {
-  if (none || Date.now() < until) return Promise.resolve();
+  if (none || Date.now() < until || Date.now() < offUntil) return Promise.resolve();
   try { const c = JSON.parse(sessionStorage.getItem(KEY)); if (c && c.expires > Date.now() && Array.isArray(c.iceServers)) { RELAY = trimRelay(c.iceServers); until = c.expires; return Promise.resolve(); } } catch {}
   if (skip) { none = true; return Promise.resolve(); } // offline file, tests: direct links only
   if (!asking) {
     asking = fetch('/api/turn', { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
       .then((r) => {
-        if (r.status === 204) { none = true; const note = (r.headers && r.headers.get && r.headers.get('X-Relay')) || ''; why = /^off/.test(note) ? 'off' : 'unset'; return null; }
+        if (r.status === 204) {
+          const note = (r.headers && r.headers.get && r.headers.get('X-Relay')) || '';
+          // 'off' passes (a usage check that failed, or the free limit): ask again later; no note: no relay here, never ask again
+          if (/^off/.test(note)) { why = 'off'; offUntil = Date.now() + (/limit/.test(note) ? 600e3 : 60e3); } else { none = true; why = 'unset'; }
+          return null;
+        }
         if (r.status !== 200) throw new Error('relay ' + r.status); return r.json();
       })
       .then((j) => {

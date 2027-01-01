@@ -111,7 +111,7 @@ G.player = U.makeUnit({ name: 'YOU', isPlayer: true, team: 0 }); G.units = [G.pl
   G.match = { ...G.match, mode: 'ffa', teams: false, timed: true, time: 100 }; G.world = { def: { name: 'STEEL YARD' } };
   G.mp = { live: true }; const p = U.makeUnit({ name: 'BOB', team: 4, remote: true, human: true }); p.ping = NaN; G.units = [G.player, p]; G.player.gg = 0;
   const b = tryRun(() => H.toggleBoard(true)), html = dom.board ? dom.board.innerHTML : '';
-  check('SW-4 scoreboard: a bad ping reads "–", not "NaN ms"', !b.err && /BOB/.test(html) && !BAD.test(html), b.err || html.slice(-300));
+  check('SW-4 scoreboard: a bad ping reads "–", not "NaN ms"', !b.err && /BOB/.test(html) && !BAD.test(html) && +dom.board.style['--rows'] >= 1, b.err || html.slice(-300));
   G.mp = null; H.toggleBoard(false);
 }
 // ---- SW-5: source checks (these live in modules that need PeerJS or a page to run)
