@@ -196,7 +196,7 @@ function setGoal(u, x, y, z, force) {
   if (!b.path) b.path = [[x, y, z]];
 }
 
-function followPath(u) {
+function followPath(u, dt) {
   const b = u.brain;
   if (b.pathReq && G.now - b.pathReq.at > 0.4) { const g = b.pathReq.goal; b.pathReq = null; b.path = findPath(u.x, u.y, u.z, g.x, g.y, g.z) || [[g.x, g.y, g.z]]; b.pathI = 0; } // worker too slow: do it here
   if (!b.path) return null;
@@ -207,7 +207,7 @@ function followPath(u) {
     if (p.ladder && nx && nx.ladder === p.ladder && Math.abs(nx[1] - p[1]) > 1) {
       // reached a ladder end with the other end next: climb it
       if (d < 0.7) {
-        if (ladderBusy(u, p.ladder) && (b.ladderWait = (b.ladderWait || 0) + 1 / 60) < 5) return null; // wait for the ladder to clear
+        if (ladderBusy(u, p.ladder) && (b.ladderWait = (b.ladderWait || 0) + dt) < 5) return null; // wait for the ladder to clear
         b.ladderWait = 0; b.climb = { L: p.ladder, up: nx[1] > p[1], exit: nx, until: G.now + 8 }; b.pathI += 2; return null;
       }
       return [(p[0] - u.x) / d, (p[2] - u.z) / d, d];
@@ -470,13 +470,13 @@ export function updateBots(dt) {
     } else if (b.state === 'engage' && t) {
       const d = Math.hypot(t.x - u.x, t.z - u.z), st = b.style;
       const tx = (t.x - u.x) / (d || 1), tz = (t.z - u.z) / (d || 1);
-      if (b.path && (d > st.max || b.T.aggro >= 1 || b.melee)) { const fp = followPath(u); if (fp) { mvx = fp[0]; mvz = fp[1]; } speed = b.T.aggro >= 1 || b.melee ? sprint : baseSpeed * 0.8; }
+      if (b.path && (d > st.max || b.T.aggro >= 1 || b.melee)) { const fp = followPath(u, dt); if (fp) { mvx = fp[0]; mvz = fp[1]; } speed = b.T.aggro >= 1 || b.melee ? sprint : baseSpeed * 0.8; }
       else if (d < st.min && WEAPONS[b.weapon].pellets <= 1) { mvx = -tx; mvz = -tz; speed = baseSpeed * 0.55; }
       if (!b.melee && (!b.scoped || !b.wantCrouch)) { mvx += -tz * b.strafeDir * 0.8; mvz += tx * b.strafeDir * 0.8; }
       const l = Math.hypot(mvx, mvz); if (l > 1e-3) { mvx /= l; mvz /= l; }
       if (!b.melee) speed = Math.min(speed, baseSpeed * 0.75); else if (!b.path || d < 3) { mvx = tx; mvz = tz; speed = sprint; }
     } else if (b.state === 'cover' && b.cover) {
-      const fp = followPath(u);
+      const fp = followPath(u, dt);
       if (fp && fp[2] > 0.5) { mvx = fp[0]; mvz = fp[1]; speed = sprint; b.wantCrouch = false; }
       else {
         // at cover: crouch, then peek by standing up
@@ -484,7 +484,7 @@ export function updateBots(dt) {
         b.wantCrouch = G.now > b.peekUntil || G.now < b.reloadUntil;
       }
     } else {
-      const fp = followPath(u);
+      const fp = followPath(u, dt);
       if (fp) { mvx = fp[0]; mvz = fp[1]; }
       speed = b.state === 'patrol' ? baseSpeed * 0.75 : sprint; // hunting, investigating, healing and looting are done at a run
       b.wantCrouch = false;

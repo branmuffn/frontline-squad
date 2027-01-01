@@ -24,7 +24,7 @@ import { succOrder, phoneBotCap, shiftTimers, killParties } from './rules.js';
 import * as chat from '../ui/chat.js';
 import { vehSnap, vehApplySnap, vehInterp, vehLocal, vehHostApply, vehHostMsg, vehOk, vehRequest } from './netveh.js';
 import { vehicles, exitVehicle } from '../entities/vehicles.js';
-import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg, clayOk } from './guard.js';
+import { selfDamage, hitOk, spawnOk, shotFrom, newLife, hostGave, seen, tookGun, dropOk, isIdx, own, strs, num, lobbyList, stateOk, hitPaced, heard, quietFor, railOk, spawnMsg, clayOk, rate, vehHitOk } from './guard.js';
 import { placeClaymore, netClaymore, claymoreMsgs, noGear } from '../entities/gear.js';
 import { onDeathCam, recordNetShot } from '../game/killcam.js';
 import { checkStreak, netStreak, netSentryShot, remoteUseStreak, remoteOpenCrate, remoteChopperDamage, grantStreak, refillPlayer, streakMsgs } from '../entities/streaks.js';
@@ -103,7 +103,7 @@ export async function hostAccept(reply) {
 }
 function addLink(L) {
   if (!S.host || S.remotes.length >= maxPlayers() - 1) { L.send({ t: 'full', why: 'Room is full.' }); setTimeout(() => L.close(), 500); return; }
-  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {}, at: Date.now() };
+  const r = { link: L, slot: S.nextSlot++, name: 'PLAYER', rtt: 0, buf: [], unit: null, seq: 0, hello: false, ready: false, skin: cleanSkin(null), route: '', chatT: -9, team: 0, line: {}, calm: {}, at: Date.now() };
   if (L.pc) setTimeout(() => routeOf(L.pc).then((k) => { r.route = k; refreshUi(); bcast({ t: 'lobby', p: players(), cfg: S.cfg }); }), 1500);
   S.remotes.push(r);
   L.onmsg = (m) => hostMsg(r, m);
@@ -296,14 +296,14 @@ function attach(L) {
 
 export function leave(silent) {
   if (S.live && S.cb) { S.live = false; }
-  if (S.link) { S.link.send({ t: 'bye' }); const l = S.link; S.link = null; setTimeout(() => l.close(), 200); }
+  const linked = !!S.link; if (linked) { S.link.send({ t: 'bye' }); const l = S.link; S.link = null; setTimeout(() => l.close(), 200); }
   for (const r of S.remotes) { r.link.send({ t: 'closed' }); clearInterval(r.pingT); const l = r.link; setTimeout(() => l.close(), 200); }
   S.remotes = []; S.vote = null;
   if (S.room) { S.room.close(); S.room = null; }
   if (S.invite) { S.invite.close(); S.invite = null; }
   if (S.pending && S.pending.cancel) S.pending.cancel();
   S.pending = null; S.tok = (S.tok || 0) + 1; // MP-3: a join still on its way when we leave is dropped when it arrives (joinCode)
-  if (S.reply) { if (!S.link) S.reply.close(); S.reply = null; }
+  if (S.reply) { if (!linked) S.reply.close(); S.reply = null; } // linked: closed above, once the 'bye' is out
   clearProxies();
   Object.assign(S, { role: null, host: false, client: false, live: false, joined: null, succ: null, code: null, hostPaused: false, why: '' }); // MP-3: no old succession list or room code in the next room
   if (!silent) { S.reconnecting = false; S.liveCtx = null; } // a real Quit / Back ends a reconnect (joinCode's own leave(true) doesn't)
@@ -571,7 +571,7 @@ function hostMsg(r, m) {
     case 'pi': r.link.send({ t: 'po', c: m.c }); return;
     case 'po': if (!Number.isFinite(m.c)) return; r.rtt = r.rtt ? r.rtt * 0.7 + (now() - m.c) * 0.3 : now() - m.c; return;
     case 'bye': dropRemote(r, 'left'); return;
-    case 'ready': r.ready = !!m.on; bcast({ t: 'lobby', p: players(), cfg: S.cfg }); refreshUi(); return;
+    case 'ready': if (!rate(r.calm, now(), 4, 12)) return; /* each one goes to the whole room; a lost one comes again (watchdog) */ r.ready = !!m.on; bcast({ t: 'lobby', p: players(), cfg: S.cfg }); refreshUi(); return;
     case 'skin': r.skin = cleanSkin(m.k); return;
     case 'chat': {
       const t = now(); if (t - r.chatT < 0.4) return; r.chatT = t;
@@ -583,7 +583,7 @@ function hostMsg(r, m) {
       return;
     }
     case 'quit': if (u) { removeRemoteUnit(r); sendSuccession(); hud.notice(`${r.name} left the match`); } else if (r.spec) r.out = true; return;
-    case 'need': resendStart(r); if (S.live && (r.unit || (r.spec && !r.out))) catchUp(r); return;
+    case 'need': if (!rate(r.calm, now(), 4, 12, 6)) return; /* asked every 2 s at most; the answer is long and goes to everyone */ resendStart(r); if (S.live && (r.unit || (r.spec && !r.out))) catchUp(r); return;
     case 'go': r.go = true; return; // the joiner confirms it got its start
   }
   if (!S.live || !u) return;
@@ -603,8 +603,8 @@ function hostMsg(r, m) {
     case 'self': { const a = selfDamage(m.a); if (u.alive && a !== null) damage(u, a, null, { weapon: 'fall', claim: true }); break; } // MP-11: no heals
     case 'sh': { const s = shotFrom(u, m.s); if (s) replayShot(s, r); break; } // MP-11: only the sender's own shots
     case 'gr': case 'rk': if (!noGear(u) && spawnOk(u, m, now(), !!(G.match.rules && G.match.rules.infAmmo))) { m = spawnMsg(m); m.o = u.id; replaySpawn(m, u); bcast(m, r); } break; // MP-11: counted, paced, near the sender, in its name
-    case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d) toggleDoor(d); break; } // MP-12: range-checked
-    case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; if (c && typeof m.a === 'number' && m.a > 0 && m.a < 500) damageBarrel(c, m.a, u); break; } // MP-12
+    case 'door': { const d = isIdx(m.i, G.world.doors) ? G.world.doors[m.i] : null; if (d && u.alive && Math.hypot(d.x - u.x, d.z - u.z) < 5 && rate(r.calm, now(), 4, 12)) toggleDoor(d); break; } // MP-12: range-checked. In reach (1.9 m, and some for lag), like E itself
+    case 'brl': { const c = isIdx(m.i, G.world.barrelCols) ? G.world.barrelCols[m.i] : null; const t = now(), a = c && u.alive ? vehHitOk(u, m.a, t, NET_LIMITS.vehBurst + quietFor(r.line, t)) : 0; if (a > 0) damageBarrel(c, a, u); break; } // MP-12. One bullet's worth at the gun's rate, as on a vehicle
     case 'take': {
       const d = drops.find((x) => x.key === m.k);
       if (!d || !u.alive || Math.hypot(d.x - u.x, d.z - u.z) > 2.5) { r.link.send({ t: 'deny', msg: '' }); break; }
