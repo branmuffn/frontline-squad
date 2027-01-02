@@ -40,7 +40,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
           npx playwright install --with-deps ${{ matrix.browser }} > /dev/null
           which xvfb-run
-          if [ ${{ matrix.browser }} = firefox ]; then sudo apt-get install -y -q libgl1-mesa-dri libegl-mesa0 libegl1 libgl1 > /dev/null; fi
+          if [ ${{ matrix.browser }} = firefox ]; then sudo apt-get install -y -q libgl1-mesa-dri libegl-mesa0 libegl1 libgl1 pulseaudio pulseaudio-utils > /dev/null; pulseaudio --start --exit-idle-time=-1; sleep 1; pactl load-module module-null-sink; fi
           sh tests/setup.sh && sh scripts/site.sh
           mkdir -p .github && cp -r ../.github/browser-run .github/
       - name: Tests
