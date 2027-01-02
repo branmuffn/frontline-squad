@@ -16,7 +16,7 @@ const r = await page.evaluate(() => {
   F.throwGrenade(P, b.x, b.y + 1.0, b.z, 0, 0, 0, 2, 'sticky'); window.__step(5); o.stuck = !!F.grenades.find((g) => g.kind === 'sticky' && g.stuck);
   window.__step(150); o.stickyHurt = !b.alive || b.health < 100;
   // claymore: face +x toward a bot 2 m ahead
-  F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(240); G.match.rules = { passive: true }; P = G.player;
+  F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(240); G.match.rules = { passive: true }; P = G.player; Object.assign(P, { x: 0, y: 0, z: 30 });
   P.yaw = -Math.PI / 2; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })); window.__step(80);
   const v = G.bots.find((q) => q.alive); v.protectUntil = 0; v.x = P.x + 2.6; v.z = P.z; v.y = P.y; window.__step(30); o.claymore = !v.alive || v.health < 60;
   Object.assign(lo, { vest: 'light', belt: 'bandolier' }); F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(30); P = G.player;
