@@ -1,12 +1,13 @@
 // Rev 3b gear: flashbang stuns bots + whites out the player, smoke blocks bot sight, sticky sticks to a bot,
 // claymore trips on an enemy in front, heavy vest cuts body damage, light vest is faster, bandolier/grenadier.
+// From a fixed open spot: from a chance start a wall could stand between the claymore and the bot.
 import { open } from './harness.mjs';
 const { browser, page, errors } = await open({ w: 320, h: 240 });
 const r = await page.evaluate(() => {
   const F = window.__frontline, G = F.G, o = {}; F.input.freeLook = true;
   const lo = G.profile.loadout; Object.assign(lo, { vest: 'heavy', belt: 'grenadier', grenade: 'frag', equip: 'claymore' });
   F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(240); G.match.rules = { passive: true };
-  let P = G.player; o.heavy = [P.vest, P.grenades, +P.speedMul.toFixed(2)];
+  let P = G.player; Object.assign(P, { x: 0, y: 0, z: 30 }); o.heavy = [P.vest, P.grenades, +P.speedMul.toFixed(2)];
   P.protectUntil = 0; const b0 = G.bots[0]; F.damage(P, 50, b0, { weapon: 'm4', sx: b0.x, sz: b0.z }); o.heavyHp = Math.round(P.health);
   const b = G.bots.find((q) => q.alive); b.protectUntil = 0; b.x = P.x + 4; b.z = P.z; b.y = P.y; b.yaw = Math.atan2(-(P.x - b.x), -(P.z - b.z));
   F.throwGrenade(P, b.x - 1, P.y + 1.2, b.z, 0, 0, 0, 0.3, 'flash'); window.__step(110); o.flashStun = (b.brain.stunUntil || 0) > G.now; o.whiteout = +getComputedStyle(document.getElementById('flashbang')).opacity > 0 || document.getElementById('flashbang').style.opacity !== '';
