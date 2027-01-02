@@ -7,7 +7,7 @@ const r = await page.evaluate(() => {
   F.deploy({ mode: 'tdm', map: 'yard', skill: 5, count: 3 }); window.__step(240);
   const key = (c) => { window.dispatchEvent(new KeyboardEvent('keydown', { code: c })); window.dispatchEvent(new KeyboardEvent('keyup', { code: c })); };
   const P = G.player, e = G.bots.find((b) => b.team !== P.team && b.alive); Object.assign(P, { x: 0, y: 0, z: 30 }); e.x = P.x; e.z = P.z - 10; e.y = P.y; e.brain.target = null; G.match.rules = { passive: true };
-  Object.assign(e, { crouch: false }); Object.assign(e.brain, { wantCrouch: false, crouchUntil: 1e9 }); P.yaw = 0; P.pitch = -0.05; window.__step(2); key('KeyH'); window.__step(2);
+  Object.assign(e, { crouch: false }); Object.assign(e.brain, { wantCrouch: false, crouchUntil: 1e9 }); P.yaw = 0; P.pitch = -0.07; window.__step(2); key('KeyH'); window.__step(2);
   o.n1 = G.scene.children.filter((c) => c.isSprite && c.renderOrder === 20).length; o.chat1 = document.querySelector('#chatLog') ? document.querySelector('#chatLog').textContent.slice(-80) : '';
   e.x = P.x + 40; P.pitch = -0.4; window.__step(30); key('KeyH'); window.__step(5); key('KeyH'); window.__step(2);
   o.n2 = G.scene.children.filter((c) => c.isSprite && c.renderOrder === 20).length;
