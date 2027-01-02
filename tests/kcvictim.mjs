@@ -10,7 +10,8 @@ for (const [far, gun] of [[+process.argv[2] || 60, process.argv[3] || 'l96'], [1
     F.deploy({ mode: 'survival', map: 'yard', skill: 5 }); window.__step(260);
     const P = G.player; let n = 0;
     while (G.bots.filter((b) => b.alive).length < 1 && n++ < 600) window.__step(1);
-    const b = G.bots.find((q) => q.alive); b.x = P.x + far; b.z = P.z + 1; b.y = P.y; b.weapon = gun; b.brain.weapon = gun;
+    const b = G.bots.find((q) => q.alive); Object.assign(P, { x: 0, y: 0, z: 30 }); b.x = P.x + 1; b.z = P.z - far; b.y = P.y; // Yard's long open line: 60 m from a chance start was often outside the map
+    b.weapon = gun; b.brain.weapon = gun;
     for (let i = 0; i < 60; i++) { b.yaw = Math.atan2(-(P.x - b.x), -(P.z - b.z)); window.__step(1); }
     P.protectUntil = 0; P.health = 1;
     const ey = b.y + 1.5, dx = P.x - b.x, dy = P.y + 1.3 - ey, dz = P.z - b.z, L = Math.hypot(dx, dy, dz);

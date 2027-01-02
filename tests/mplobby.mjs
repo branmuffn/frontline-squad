@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mk(tag, phone) {
   const ctx = await browser.newContext(phone ? { viewport: { width: 915, height: 356 }, hasTouch: true, isMobile: true } : { viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/0\.peerjs\.com/.test(m.text())) errors.push(tag + ' ' + m.text()); }); // a joiner who is dropped asks the real room service once; Firefox reports that line as an error when the page moves on
   page.on('pageerror', (e) => errors.push(tag + ' PAGEERR ' + e.message));
   await page.route('**/three.min.js', (r) => r.fulfill({ contentType: 'application/javascript', body: THREE }));
   await page.route('**/fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));

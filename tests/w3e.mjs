@@ -9,7 +9,7 @@ const r = await page.evaluate(() => {
   let P, T, T2; const pins = [];
   const setup = () => { pins.length = 0; F.deploy({ mode: 'sandbox', map: 'yard', skill: 5, count: 2 }); window.__step(220); G.match.rules = { ...(G.match.rules || {}), passive: true };
     P = G.player; T = G.bots[0]; T2 = G.bots[1]; Object.assign(P, { x: 0, y: 0, z: 30, yaw: 0, pitch: -0.03 }); F.input.aim = true; window.__step(30); };
-  window.__pin = () => { for (const [t, d] of pins) if (t.alive) Object.assign(t, { x: 0, y: 0, z: 30 - d, protectUntil: 0 }); };
+  window.__pin = () => { for (const [t, d] of pins) if (t.alive) { Object.assign(t, { x: 0, y: 0, z: 30 - d, protectUntil: 0, crouch: false }); Object.assign(t.brain, { wantCrouch: false, crouchUntil: 1e9 }); } }; // standing: now and then the near one ducked, and the rail went over its head
   const place = (t, d) => { Object.assign(t, { x: 0, y: 0, z: 30 - d, health: 100, maxHealth: 100, protectUntil: 0 }); t.brain.target = null; pins.push([t, d]); };
   for (const id of ['scarh', 'vector', 'crossbow']) { setup(); place(T, 12); place(T2, 40); fire(id, id === 'crossbow' ? 2 : 6); window.__step(60); o[id] = P.kills > 0 || T.health < 100; o[id + 'St'] = [+G.player.x.toFixed(1), +G.player.z.toFixed(1), +G.player.yaw.toFixed(2), +T.x.toFixed(1), G.state, G.match.stats.shots, G.match.stats.hits, +T.z.toFixed(1), G.player.weapons[0]]; }
   setup(); place(T, 10); P.pitch = -0.06; fire('gl', 1); window.__step(120); o.gl = T.health < 100 || !T.alive;
