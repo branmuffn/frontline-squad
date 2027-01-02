@@ -1,1 +1,1 @@
-{ "ref": "duet/browser-tests-0102", "parts": [1,2], "of": 2, "browsers": ["chromium","firefox"], "only": "medals,vehcrew,touch,fullscreen,looks,finale", "times": 12, "lines": 12 }
+{ "ref": "duet/browser-tests-0102", "parts": [1,2,3,4,5,6], "of": 6, "browsers": ["chromium","firefox"], "only": "", "times": 1, "lines": 12 }
