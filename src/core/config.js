@@ -111,7 +111,7 @@ export const WEAPONS = {
     recoil: { v: 0.016, h: 0.006, drift: 0.0016, recover: 6 },
     reload: 2.2, reloadEmpty: 2.7, draw: 0.6, speed: 0.95, adsZoom: 0.78, adsTime: 0.18,
     sound: 'ak', noise: 40, tracer: 1, sight: 'iron',
-    desc: 'Hard-hitting full-auto rifle. Kicks harder than the {m4}, kills faster.',
+    desc: 'Full-auto rifle. Hits harder than the {m4}, but kicks more and fires slower.',
     stats: { damage: 0.66, rate: 0.62, accuracy: 0.6, range: 0.7, mobility: 0.56 },
   },
   m249: {
@@ -396,13 +396,13 @@ export const LIMITS = {
 // label of the score limit in Match rules and the multiplayer lobby (DR-A13: every mode but two said "Kills to win")
 export const scoreLimitLabel = (mode) => ({ tdm: 'Team score to win', ctf: 'Captures to win', dom: 'Points to win', koth: 'Hill seconds to win', snd: 'Rounds to win' }[mode] || 'Kills to win');
 // One line of plain rules for Match rules and the lobby (choices 11A and 19A). l = { score, time } as picked there.
-export const ruleNote = (mode, l) => mode === 'survival' || mode === 'zombies' ? 'If the host leaves, the new host restarts at wave 1.'
+export const ruleNote = (mode, l) => mode === 'survival' || mode === 'zombies' ? `If the host leaves, the new host restarts at ${mode === 'zombies' ? 'round' : 'wave'} 1.`
   : mode === 'snd' ? 'If the host leaves: round 1 again, the score stays.'
     : ['ffa', 'tdm', 'ctf', 'dom', 'koth'].includes(mode) && l.score === 0 && l.time === 0 ? 'No limits: it ends only when you quit, with no XP.' : '';
 export const limitDefault = (mode, k) => k === 'score' ? (mode === 'tdm' ? -1 : MODES[mode].scoreLimit || 0) : Math.round((MODES[mode].time || 0) / 60);
 export const MODES = {
   ffa: {
-    id: 'ffa', name: 'FREE FOR ALL', desc: 'Everyone is a target. First to 20 eliminations wins.',
+    id: 'ffa', name: 'FREE FOR ALL', desc: 'Everyone is a target. First to the kill limit wins (normally 20).',
     time: 480, scoreLimit: 20, counts: [3, 5, 7, 9], defaultCount: 5, countLabel: 'Opponents',
   },
   tdm: {
@@ -414,7 +414,7 @@ export const MODES = {
     counts: null, lives: 3,
   },
   gungame: {
-    id: 'gungame', name: 'GUN GAME', desc: 'Every kill swaps your gun for the next one. Knife kills knock the victim back a tier.',
+    id: 'gungame', name: 'GUN GAME', desc: 'Each kill with your gun or knife gives you the next gun. A knife kill also knocks the victim back a tier.',
     time: 600, counts: [3, 5, 7, 9], defaultCount: 5, countLabel: 'Opponents',
   },
   infection: {
@@ -422,11 +422,11 @@ export const MODES = {
     time: 300, counts: [5, 7, 9, 11], defaultCount: 7, countLabel: 'Bots',
   },
   ctf: {
-    id: 'ctf', name: 'CAPTURE THE FLAG', desc: 'Steal their flag and bring it home while yours is safe. Three captures win.',
+    id: 'ctf', name: 'CAPTURE THE FLAG', desc: 'Steal their flag and bring it home while yours is safe. First to the capture limit wins (normally 3).',
     time: 600, scoreLimit: 3, teamSize: true, counts: [3, 4, 5, 6], defaultCount: 4, countLabel: 'Squad size',
   },
   dom: {
-    id: 'dom', name: 'DOMINATION', desc: 'Hold zones A, B and C. Every zone you own scores. First to 150.',
+    id: 'dom', name: 'DOMINATION', desc: 'Hold zones A, B and C. Every zone you own scores. First to the point limit wins (normally 150).',
     time: 600, scoreLimit: 150, teamSize: true, counts: [3, 4, 5, 6], defaultCount: 4, countLabel: 'Squad size',
   },
   koth: {
@@ -434,7 +434,7 @@ export const MODES = {
     time: 600, scoreLimit: 120, teamSize: true, counts: [3, 4, 5, 6], defaultCount: 4, countLabel: 'Squad size',
   },
   snd: {
-    id: 'snd', name: 'SEARCH & DESTROY', desc: 'One life per round. Plant the bomb at A or B, or stop it. First to 4 rounds.',
+    id: 'snd', name: 'SEARCH & DESTROY', desc: 'One life per round. Plant the bomb at A or B, or stop it. First to the round limit wins (normally 4).',
     time: 0, scoreLimit: 4, teamSize: true, counts: [2, 3, 4, 5], defaultCount: 4, countLabel: 'Squad size',
   },
   zombies: {
@@ -499,7 +499,7 @@ export const STREAKS = [
     how: 'Starts on its own. For 25 seconds enemy players only see static on their radar.' },
   { kills: 6, id: 'care', name: 'CARE PACKAGE', desc: 'Supply crate from the sky', how: 'Aim at open ground and press {streak}. A crate drops there; walk up and press {use}: a random reward (ammo and health, or another killstreak).' },
   { kills: 9, id: 'chopper', name: 'ATTACK CHOPPER', desc: 'Gunship helicopter circles and hunts', duration: 40, how: 'Press {streak}. A helicopter circles the map for 40 seconds and shoots enemies it sees. It can be shot down.' },
-  { kills: 11, id: 'air', name: 'AIRSTRIKE', desc: 'Bombs in a line where you look', how: 'Look along the line you want hit and press {streak}. Jets drop six bombs along it.' },
+  { kills: 11, id: 'air', name: 'AIRSTRIKE', desc: 'Bombs in a line where you look', how: 'Look along the line you want hit and press {streak}. Six bombs land along it, from about ten metres in front of you.' },
   { kills: 15, id: 'gunship', name: 'GUNSHIP', desc: 'Heavy cannon from above', duration: 30, how: 'Press {streak}. For 30 seconds a gunship fires heavy rounds at enemies out in the open.' },
 ];
 export const STREAK_PICKS = ['uav', 'mortar', 'sentry']; // default picks (bots always use these)
@@ -507,7 +507,7 @@ export const streakDef = (id) => STREAKS.find((s) => s.id === id);
 
 export const STREAK_RULES = [
   'Killstreaks count kills in one life. Dying resets the count to zero.',
-  'Kills made by your mortar or sentry don’t add to your streak.',
+  'Kills made by your killstreaks don’t add to your streak.',
   'An earned reward waits until you use it, even if you die, until the match ends.',
   'Bots earn and use Recon UAV, Mortar strike and Sentry gun.',
 ];
@@ -539,12 +539,12 @@ export function skinLook(sk) {
 
 // Rev 3b gear (free for now; price fields ready for a later shop)
 export const NADES = {
-  frag: { name: 'Frag', desc: 'Bounces, cook it with a held G. Big blast.', price: 0 },
-  flash: { name: 'Flashbang', desc: 'Blinds anyone looking at it and stuns bots for a few seconds. No damage.', price: 0 },
+  frag: { name: 'Frag', desc: 'Bounces. Hold it to shorten the fuse, let go to throw. Big blast.', price: 0 },
+  flash: { name: 'Flashbang', desc: 'Blinds anyone near it, most if they look at it, and stuns bots for a few seconds. No damage.', price: 0 },
   smoke: { name: 'Smoke', desc: 'Thick cloud for 13 s. Bots cannot see through it.', price: 0 },
   sticky: { name: 'Sticky', desc: 'Sticks to the first thing it touches (people too). Short fuse.', price: 0 },
 };
-export const EQUIPMENT = { none: { name: 'None', desc: 'Travel light.', price: 0 }, claymore: { name: 'Claymore', desc: 'Directional mine ({equip}). Trips on enemies in front of it. Two at a time.', price: 0 } };
+export const EQUIPMENT = { none: { name: 'None', desc: 'Travel light.', price: 0 }, claymore: { name: 'Claymore', desc: 'Directional mine ({equip}). Trips on enemies in front of it. One per life, two set at most.', price: 0 } };
 export const VESTS = {
   light: { name: 'Light vest', desc: '7% faster on foot. No armour.', speed: 1.07, price: 0 },
   standard: { name: 'Standard vest', desc: 'Balanced.', speed: 1, price: 0 },

@@ -82,10 +82,10 @@ export function hostOpen(name, cfg, skin, wantCode, note) {
   chat.reset();
   G.mp = S; awake(true);
   status('Opening room…');
-  if ((window.__NET_OPTS || {}).nobroker) { status('Room ready (manual codes only).' + (note ? ' ' + note : ''), 'ok'); refreshUi(); return; }
+  if ((window.__NET_OPTS || {}).nobroker) { status('Room ready (copy-paste codes only).' + (note ? ' ' + note : ''), 'ok'); refreshUi(); return; }
   S.room = hostRoom(addLink, (st, v) => {
     if (st === 'ready') { S.code = v; status('Room open. Share the code; your friend presses Join and types it.' + (note ? ' ' + note : ''), 'ok'); if (S.ui) S.ui.code(v); }
-    else status(v + ' (Manual codes still work.)', 'warn');
+    else status(v + ' (The copy-paste codes still work.)', 'warn');
   }, wantCode);
   refreshUi();
 }
@@ -234,7 +234,7 @@ function rejoin(tries) {
     const run = joinCode(name, j.code, j.skin, j.spec), tok = S.tok;
     run.then(() => { if (wasReady) setReady(true); refreshUi(); })
       .catch(() => { if (!S.client || S.tok !== tok) return; // DR-C19: we're in another room by now
-         if (tries < 5) { S.joined = j; rejoin(tries + 1); } else { status('Lost the host. Press Back, then Join again.', 'warn'); refreshUi(); } });
+         if (tries < 5) { S.joined = j; rejoin(tries + 1); } else { status('Lost the host. Leave this room, then join again.', 'warn'); refreshUi(); } });
   }, 1500);
 }
 // lost the host mid-match (MP-1): rejoin the same room code; the host lets us back in with our score (lateJoin). If the

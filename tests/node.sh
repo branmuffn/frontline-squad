@@ -23,6 +23,7 @@ t tests/secondlook.mjs
 t tests/storage.mjs
 t tests/guard.mjs
 t tests/check0101.mjs
+t tests/helptexts.mjs
 t tests/deadcode.mjs
 if [ ${#failed[@]} -gt 0 ]; then echo "node.sh: FAILED: ${failed[*]}"; exit 1; fi
 echo "node.sh: all passed"

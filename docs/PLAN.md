@@ -496,3 +496,6 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] CK-7 Bots wait 5 seconds for a busy ladder at any frame rate.
 - [x] CK-8 Joiner messages: a barrel takes one bullet's worth at the gun's rate, only from someone alive; a door opens only for someone near it; asking for the start or pressing Ready over and over can't flood the room.
 - [x] CK-9 A killstreak reward with an unknown name from a host is ignored.
+
+## Help texts (2027-01-02, branch duet/help-texts-0102; `tests/helptexts.mjs`)
+- [x] HT-1 Every help text in the game was compared with the code, and the wrong ones were reworded; nothing else changed. Mode descriptions say a limit is the normal one (Match rules can change it), the AK-47 isn't called the faster killer, grenades and the range line name your own key or phone button, and the Controls page names prone, the claymore and everything Use does.

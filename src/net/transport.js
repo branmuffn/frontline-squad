@@ -100,7 +100,7 @@ function fromPeerConn(conn, noRoute = NO_ROUTE) {
 }
 
 const brokerMsg = (e) => e && e.type === 'peer-unavailable' ? 'Room not found. Check the code (and that the host is still in the lobby).'
-  : e && ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(e.type) ? 'Can’t reach the matchmaking server. Use manual codes below.'
+  : e && ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(e.type) ? 'Can’t reach the matchmaking server. Use the copy-paste codes.'
   : e && e.type === 'browser-incompatible' ? 'This browser doesn’t support WebRTC.' : (e && e.message) || 'Connection failed';
 
 // Host: register a room code with the broker; every joiner arrives as a Link through onLink.

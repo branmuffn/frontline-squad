@@ -37,7 +37,7 @@ async function batteryCheck(onQuality) {
     const ask = () => {
       if (asked || b.charging || G.profile.settings.quality === 'battery' || isLive()) return;
       asked = true;
-      toast('You’re on battery. Switch to the <b>Battery saver</b> graphics preset? (Settings → Display → Quality to change it back.)',
+      toast('You’re on battery. Switch to the <b>Battery saver</b> graphics preset? (Settings → Graphics → Graphics quality to change it back.)',
         [['Switch', () => { applyQuality(G.profile.settings, 'battery'); saveProfile(); onQuality(); }], ['Not now', null], ['Don’t ask again', () => { G.profile.settings.batteryAsk = false; saveProfile(); }]]);
     };
     ask(); b.addEventListener('chargingchange', ask);

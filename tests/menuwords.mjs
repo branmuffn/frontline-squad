@@ -75,7 +75,7 @@ for (const [w, h] of [[1280, 720], [1440, 860], [1024, 768]]) {
     o.mvp = $('endMvp').textContent; return o;
   });
   const at = `${w}x${h} `;
-  check(at + '1 default keys', r.keys === 'forward left back right=W A S D|sprint=Shift|crouch=C|crouchAlt=Ctrl|jump=Space|reload=R|primary=1|secondary=2|melee=3|slot4=4|swap=Q|grenade=G|streak=F|scoreboard=Tab|armory=B|interact=E', r.keys);
+  check(at + '1 default keys', r.keys === 'forward left back right=W A S D|sprint=Shift|crouch=C|crouchAlt=Ctrl|prone=X|jump=Space|reload=R|primary=1|secondary=2|melee=3|slot4=4|swap=Q|grenade=G|equip=V|streak=F|scoreboard=Tab|armory=B|interact=E', r.keys);
   check(at + '1 own keys', /reload=P\|/.test(r.keys2) && /=Up arrow A S D\|/.test(r.keys2), r.keys2);
   check(at + '2 default killstreaks', r.streaks === 'Killstreaks: Recon UAV at 3 kills, Mortar strike at 5, Sentry gun at 7.', r.streaks);
   check(at + '2 own killstreaks', r.streaks2 === 'Killstreaks: Counter-UAV at 6 kills, Gunship at 15.', r.streaks2);
