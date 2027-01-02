@@ -49,6 +49,8 @@ jobs:
           PART: ${{ matrix.part }}
           PARTS: ${{ fromJSON(needs.plan.outputs.plan).of }}
           ONLY: ${{ fromJSON(needs.plan.outputs.plan).only }}
+          TIMES: ${{ fromJSON(needs.plan.outputs.plan).times }}
+          LINES: ${{ fromJSON(needs.plan.outputs.plan).lines }}
         run: |
           if [ "$ONLY" = probe ]; then node .github/browser-run/probe.mjs; exit; fi
           ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} node .github/browser-run/run.mjs "$BROWSER" "$PART" "$PARTS" "$ONLY"

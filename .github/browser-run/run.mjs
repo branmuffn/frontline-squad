@@ -5,7 +5,8 @@ const ONE = 15 * 60e3;
 const list = fs.readFileSync('.github/browser-run/list.txt', 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const want = only.split(',').filter(Boolean);
 const mine = want.length ? list.filter((l) => want.includes(l.split(' ')[0])) : list;
-const jobs = mine.filter((_, i) => i % +of === +part - 1);
+const times = +(process.env.TIMES || 1);
+const jobs = mine.flatMap((l) => Array(times).fill(l)).filter((_, i) => i % +of === +part - 1);
 fs.mkdirSync('out', { recursive: true }); const rows = [];
 for (const line of jobs) {
   const own = line.includes('BROWSER'), args = line.replace('BROWSER', browser).split(' '), name = args[0];
@@ -20,7 +21,7 @@ for (const line of jobs) {
   rows.push({ test: line, browser, ok, code, late, secs }); const file = args.join('_').replace(/[^\w.-]/g, '-');
   fs.writeFileSync(`out/${browser}-${file}.txt`, text);
   console.log(`@@ ${ok ? 'PASS' : late ? 'LATE' : 'FAIL'} ${browser} ${line.replace('BROWSER', browser)} ${secs}s`);
-  if (!ok) console.log(text.split('\n').filter(Boolean).slice(-12).map((l) => '   | ' + l.slice(0, 900)).join('\n'));
+  if (!ok) console.log(text.split('\n').filter(Boolean).slice(-(+process.env.LINES || 12)).map((l) => '   | ' + l.slice(0, 1500)).join('\n'));
 }
 fs.writeFileSync(`out/rows-${browser}-${part}.json`, JSON.stringify(rows));
 console.log(`@@ SUM ${browser} part ${part}: ${rows.filter((r) => r.ok).length} passed, ${rows.filter((r) => !r.ok).length} failed`);

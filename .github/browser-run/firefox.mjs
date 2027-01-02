@@ -5,6 +5,7 @@ export const PREFS = {
   'webgl.force-enabled': true,
   'media.peerconnection.ice.loopback': true, // the two pages of a multiplayer test are on one computer
   'media.peerconnection.ice.obfuscate_host_addresses': false,
+  'full-screen-api.enabled': false, // full screen here is the whole 1366x768 screen, not the phone's size the test asked for
 };
 const real = pw.firefox.launch.bind(pw.firefox);
 // Firefox has no CDP: fingers become the pointer, touch and click events a phone would send
