@@ -27,10 +27,15 @@ const play = (skill, map, camp) => page.evaluate(([skill, map, camp]) => {
 }, [skill, map, camp]);
 const maps = ['yard', 'harbour', 'outpost', 'radar'];
 for (const [name, skill] of [['recruit', 1], ['easy', 3], ['normal', 5], ['elite', 9]]) {
-  const you = [], bots = []; for (let i = 0; i < N; i++) { you.push(...(await play(skill, maps[i % 4], true)).filter((r) => r.you)); bots.push(...await play(skill, maps[i % 4], false)); }
-  const sum = (l) => ({ rounds: l.length, planted: l.filter((r) => r.planted).length, wiped: l.filter((r) => r.wiped).length, defused: l.filter((r) => r.defused).length, timeouts: l.filter((r) => r.timeout).length }), a = sum(you), b = sum(bots);
-  check(`${name}: with you defending, bots plant unless a side is wiped out first`, a.rounds > 3 && a.planted >= 0.75 * (a.rounds - a.wiped) && a.planted >= 0.25 * a.rounds, a);
-  check(`${name}: bots only: planted, defused too, and hardly a round runs out`, b.planted >= 0.7 * (b.rounds - b.wiped) && (skill > 5 || b.defused > 0) && b.timeouts <= 0.15 * b.rounds, b);
+  const you = [], bots = []; let a, b, okYou, okBots, n = 0;
+  const more = async (to) => {
+    for (; n < to; n++) { you.push(...(await play(skill, maps[n % 4], true)).filter((r) => r.you)); bots.push(...await play(skill, maps[n % 4], false)); }
+    const sum = (l) => ({ rounds: l.length, planted: l.filter((r) => r.planted).length, wiped: l.filter((r) => r.wiped).length, defused: l.filter((r) => r.defused).length, timeouts: l.filter((r) => r.timeout).length }); a = sum(you); b = sum(bots);
+    okYou = a.rounds > 3 && a.planted >= 0.75 * (a.rounds - a.wiped) && a.planted >= 0.25 * a.rounds; okBots = b.planted >= 0.7 * (b.rounds - b.wiped) && (skill > 5 || b.defused > 0) && b.timeouts <= 0.15 * b.rounds;
+  };
+  await more(N); if (!okYou || !okBots) await more(3 * N); // about ten rounds are few: by chance one in four runs said no, so a no is asked again over three times as many
+  check(`${name}: with you defending, bots plant unless a side is wiped out first`, okYou, a);
+  check(`${name}: bots only: planted, defused too, and hardly a round runs out`, okBots, b);
 }
 check('no page errors', !errors.length, errors.slice(0, 2));
 console.log(fail.length ? 'FAILED: ' + fail.join(', ') : 'ALL OK sndplant'); process.exitCode = fail.length ? 1 : 0; await browser.close();

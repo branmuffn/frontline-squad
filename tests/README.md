@@ -5,6 +5,8 @@ Setup: `sh tests/setup.sh` (fetches three.js r128 into tests/three.min.js). Play
 Commands: `bash tests/node.sh` (seconds, no browser), `bash tests/quick.sh` (the everyday one, starts node.sh first), `bash tests/review.sh`, and
 `bash tests/all.sh [base|phone|online|features]` (everything, long). `listed.mjs` turns red when a new file is in none of them.
 
+In Firefox: `node --import ./tools/in-firefox.mjs tests/fit.mjs` runs any of them there (once: `npx playwright install firefox`).
+
 Started by no command: `harness.mjs`, `shot.mjs`, `fakedom.mjs` (helpers), `gorgeshot.mjs`, `kcshot.mjs`, `lineup.mjs`, `loshot.mjs`, `mapshot.mjs`, `objshot.mjs`, `readme-shots.mjs`, `skins.mjs`, `spawnshot.mjs`, `uishot.mjs`, `vehshot.mjs`, `vm.mjs` (they only make pictures), `perf.mjs` (numbers to compare).
 
 - `harness.mjs` — `open({ stub, w, h, touch })` (`touch: true` = phone emulation: touch screen, mobile viewport) boots the standalone build at http://game.local/ with three.js served locally.

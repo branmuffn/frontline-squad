@@ -496,3 +496,8 @@ Kept as they are: 10, 12, 17, 22, 25. 1 to 7 and 26: see Look choices below.
 - [x] CK-7 Bots wait 5 seconds for a busy ladder at any frame rate.
 - [x] CK-8 Joiner messages: a barrel takes one bullet's worth at the gun's rate, only from someone alive; a door opens only for someone near it; asking for the start or pressing Ready over and over can't flood the room.
 - [x] CK-9 A killstreak reward with an unknown name from a host is ignored.
+
+## Every browser test in Chromium and Firefox, 2027-01-02 (branch duet/browser-tests-0102)
+- [x] Computers at 1280 x 720: the main menu scrolled by 8 px, because "Search & Destroy" stands on two lines and made its row taller. It fits now (`tests/fit.mjs`).
+- [x] Tests that failed by chance: `kcvictim` (the shooter could stand outside the map), `ping` (the enemy behind a wall), `w3e` (the near bot ducked under the rail), `gear` and `medals` (a wall or a duck in the way), `vehcrew` (bots had taken every helicopter), `sndplant` (ten rounds are too few to judge, a no is now asked again over thirty). The game was right.
+- [x] `tools/in-firefox.mjs` runs any test in Firefox. `mplobby` no longer counts a broken line to the room service as an error.
