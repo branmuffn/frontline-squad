@@ -81,7 +81,7 @@ function boot() {
   initMenus({
     onDeploy: deploy, onResume: resume, onFreeLook: () => { input.freeLook = true; resume(); },
     onRestart: () => { if (G.mp) { if (G.mp.host && !net.hostStart()) { const w = net.notReady(); leaveMpMatch(); openMp(w.length ? 'Waiting for ' + w.join(', ') + ' to press Ready.' : 'Wait for a player to join first.'); } return; } if (lastCfg) deploy(lastCfg); }, onQuit: quit, onRedeploy: redeploy, onEndWarmup: endWarmup, onOpenEditor: () => openEditor(), editorOn,
-    onEditorExport: () => { const j = exportMap(); try { navigator.clipboard.writeText(j); } catch (e) { /* no clipboard */ } window.prompt('Your map (copied to the clipboard). Share or keep this text:', j); },
+    onEditorExport: () => { const j = exportMap(); try { navigator.clipboard.writeText(j); } catch (e) { /* no clipboard */ } window.prompt('Your map as text. Copy it from here to share or keep it:', j); },
     onEditorImport: () => { const t = window.prompt('Paste a map’s text:'); if (!t) return; try { const m = JSON.parse(t); if (!validCustom(m)) throw new Error('bad'); saveCustom(m); openEditor(); } catch (e) { window.alert('That isn’t a valid map.'); } },
     onSkin: (k) => net.setSkin(k),
     onMapPreview: pickMap, onArmory, onCamo: (id) => setCamo(id), onSetting: applySetting,

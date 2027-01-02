@@ -120,7 +120,7 @@ await T('11A 19A Match rules and the lobby say what a match with no limits and a
   set('mpMode', 'zombies'); o.lobby = [lob()]; set('mpMode', 'snd'); o.lobby.push(lob()); set('mpMode', 'tdm'); o.lobby.push(lob()); set('mpScore', '0'); set('mpTime', '0'); o.lobby.push(lob()); K.$('mpBack').click(); K.$('mpBack').click(); return o;
 }, (r) => { const no = 'No limits: it ends only when you quit, with no XP.', w = 'f the host leaves, the new host restarts at wave 1.', s = 'f the host leaves: round 1 again, the score stays.';
   return ['ffa', 'tdm'].every((m) => JSON.stringify(r[m]) === JSON.stringify(['', '', no, ''])) && r.gungame[0] + r.infection[0] + r.sandbox[0] === '' && r.snd[0] === 'Multiplayer: i' + s
-    && r.survival[0] === 'Multiplayer: i' + w && r.zombies[0] === r.survival[0] && JSON.stringify(r.lobby) === JSON.stringify(['I' + w, 'I' + s, '', no]); });
+    && r.survival[0] === 'Multiplayer: i' + w && r.zombies[0] === r.survival[0].replace('wave', 'round') && JSON.stringify(r.lobby) === JSON.stringify(['I' + w.replace('wave', 'round'), 'I' + s, '', no]); });
 
 // ---- more
 
