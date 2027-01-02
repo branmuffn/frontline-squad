@@ -1,1 +1,1 @@
-{ "ref": "duet/check-0101", "parts": [1], "of": 1, "browsers": ["firefox"], "only": "probe", "times": 1, "lines": 12 }
+{ "ref": "duet/check-0101", "parts": [1,2], "of": 2, "browsers": ["chromium"], "only": "w3e,kcvictim,sndplant", "times": 8, "lines": 4 }
