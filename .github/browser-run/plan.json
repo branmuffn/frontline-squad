@@ -1,1 +1,1 @@
-{ "ref": "duet/browser-tests-0102", "parts": [1,2,3], "of": 3, "browsers": ["chromium","firefox"], "only": "w3e,ping,gear", "times": 60, "lines": 6 }
+{ "ref": "duet/browser-tests-0102", "parts": [1,2,3], "of": 3, "browsers": ["chromium","firefox"], "only": "gear", "times": 120, "lines": 6 }
