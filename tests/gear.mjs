@@ -17,8 +17,9 @@ const r = await page.evaluate(() => {
   window.__step(150); o.stickyHurt = !b.alive || b.health < 100;
   // claymore: face +x toward a bot 2 m ahead
   F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(240); G.match.rules = { passive: true }; P = G.player; Object.assign(P, { x: 0, y: 0, z: 30 });
+  for (const q of G.bots) Object.assign(q, { x: 0, y: 0, z: -30 }); window.__step(2); // nobody near who could set it off first, and both feet on the ground
   P.yaw = -Math.PI / 2; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })); window.__step(80);
-  const v = G.bots.find((q) => q.alive); v.protectUntil = 0; v.x = P.x + 2.6; v.z = P.z; v.y = P.y; window.__step(30); o.claymore = !v.alive || v.health < 60;
+  const v = G.bots.find((q) => q.alive); v.protectUntil = 0; v.x = P.x + 2.6; v.z = P.z; v.y = P.y; v.crouch = false; v.brain.wantCrouch = false; v.brain.crouchUntil = 1e9; o.mines = F.claymores.length; window.__step(30); o.claymore = !v.alive || v.health < 60;
   Object.assign(lo, { vest: 'light', belt: 'bandolier' }); F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 3 }); window.__step(30); P = G.player;
   o.light = [+P.speedMul.toFixed(2), P.ammo[P.weapons[0]].res];
   Object.assign(lo, { vest: 'standard', belt: 'none', grenade: 'frag' });
