@@ -12,7 +12,7 @@ for (const line of jobs) {
   const own = line.includes('BROWSER'), args = line.replace('BROWSER', browser).split(' '), name = args[0];
   const t0 = Date.now(); let text = '', late = false;
   const code = await new Promise((done) => {
-    const c = spawn('node', [...(browser === 'firefox' && !own ? ['--import', process.cwd() + (fs.existsSync('tests/firefox.mjs') ? '/tests/firefox.mjs' : '/.github/browser-run/firefox.mjs')] : []), `tests/${name}.mjs`, ...args.slice(1)], { detached: true });
+    const c = spawn('node', [...(browser === 'firefox' && !own ? ['--import', process.cwd() + (fs.existsSync('tools/in-firefox.mjs') ? '/tools/in-firefox.mjs' : '/.github/browser-run/firefox.mjs')] : []), `tests/${name}.mjs`, ...args.slice(1)], { detached: true });
     const timer = setTimeout(() => { late = true; try { process.kill(-c.pid, 'SIGKILL'); } catch {} }, ONE);
     c.stdout.on('data', (d) => (text += d)); c.stderr.on('data', (d) => (text += d));
     c.on('close', (k) => { clearTimeout(timer); try { process.kill(-c.pid, 'SIGKILL'); } catch {} done(k ?? 1); });
