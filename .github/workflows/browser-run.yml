@@ -1,0 +1,57 @@
+# Runs the tests that need a browser in Chromium and Firefox. Only on this side branch, which is never merged.
+# What and how much: .github/browser-run/plan.json. Reads the code, holds no secrets, publishes nothing.
+name: Browser tests
+on:
+  push:
+    branches: [duet/browser-run-0102]
+permissions:
+  contents: read
+concurrency:
+  group: browser-run
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      plan: ${{ steps.p.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: p
+        run: echo "plan=$(jq -c . .github/browser-run/plan.json)" >> "$GITHUB_OUTPUT"
+  tests:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(needs.plan.outputs.plan).browsers }}
+        part: ${{ fromJSON(needs.plan.outputs.plan).parts }}
+    name: ${{ matrix.browser }} ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, ref: "${{ fromJSON(needs.plan.outputs.plan).ref }}", path: code, fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Packages and the browser
+        working-directory: code
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
+          npx playwright install --with-deps ${{ matrix.browser }} > /dev/null
+          sh tests/setup.sh && sh scripts/site.sh
+          mkdir -p .github && cp -r ../.github/browser-run .github/
+      - name: Tests
+        working-directory: code
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ fromJSON(needs.plan.outputs.plan).of }}
+          ONLY: ${{ fromJSON(needs.plan.outputs.plan).only }}
+        run: node .github/browser-run/run.mjs "$BROWSER" "$PART" "$PARTS" "$ONLY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "out-${{ matrix.browser }}-${{ matrix.part }}", path: code/out, retention-days: 5 }

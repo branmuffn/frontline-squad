@@ -1,0 +1,128 @@
+# every test that needs a browser, with the arguments tests/all.sh gives it
+power
+persist
+touch
+touchguide
+respawnstance
+touchrecoil
+phonekeys
+phonehosttest
+menulayout
+lobbyfit
+menuwords
+mappreview
+phoneui
+looks2
+phonefit
+stamina
+regress 6
+mp
+relay
+review-modes
+review-combat
+review-vehicles
+review-combat-mp
+review-session 1
+review-session 2
+review-session 3
+review-session 4
+choices
+infection
+sndplant
+lobbynote
+looks
+review-messages
+review-menus
+review-perf
+touchcancel
+fullscreen
+usehold
+snappy BROWSER
+slowstart BROWSER
+offline BROWSER
+offlinefull BROWSER cut pages
+offlinefull BROWSER hang pages
+mpdrop
+mpguard
+mpmigrate
+mpsession
+mplobby
+mplate
+mpmodes
+mpstreaks
+mpveh
+mpvote
+mpwarm
+mpmatrix a
+mp3
+mp12
+mapsmoke gorge
+p5 ctf gorge
+a1
+a4
+bots
+doorways
+drill
+editor
+endboard
+finale
+fire
+fit
+gear
+gorge
+gpumem
+graphics
+heli
+hitbox
+kcrespawn
+kcscope
+kcvictim
+kczombie
+killcam
+ladder
+lostable
+medals
+navworker
+ping
+profile
+prone
+rack
+range
+rev3a
+scope
+seats
+sndout
+spawnsep
+streaks3c
+veh3f
+vehbots
+vehcrew
+vehicles
+w3e
+walls
+wheelswitch
+xhmvp
+zsurvive
+mpmatrix b
+mpmatrix c
+offlinefull BROWSER cut progress
+offlinefull BROWSER cut maps
+offlinefull BROWSER cut signal
+offlinefull BROWSER hang progress
+offlinefull BROWSER hang maps
+offlinefull BROWSER hang signal
+mpmodes zombies
+# these only make pictures or numbers: they must run through
+gorgeshot
+kcshot
+lineup
+loshot
+mapshot
+objshot
+perf
+readme-shots
+skins
+spawnshot
+uishot
+vehshot
+vm

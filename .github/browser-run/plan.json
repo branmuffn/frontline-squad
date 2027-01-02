@@ -1,0 +1,1 @@
+{ "ref": "duet/check-0101", "parts": [1], "of": 1, "browsers": ["chromium", "firefox"], "only": "power,mp,touch,snappy,mapshot" }
