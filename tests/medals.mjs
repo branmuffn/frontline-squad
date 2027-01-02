@@ -5,7 +5,8 @@ const r = await page.evaluate(() => {
   const F = window.__frontline, G = F.G, o = {}; F.input.freeLook = true;
   F.deploy({ mode: 'ffa', map: 'yard', skill: 5, count: 5 }); window.__step(240); G.match.rules = { passive: true };
   const P = G.player, labels = () => [...G.match.xp.keys()];
-  const shootAt = (b, wid, dy = 0.55, set = {}) => { b.protectUntil = 0; b.health = 1; b.x = P.x + 6; b.z = P.z; b.y = P.y; Object.assign(P, set); const ey = P.y + 1.55, dx = b.x - P.x, ty = b.y + b.h * dy, L = Math.hypot(dx, ty - ey); const s = F.ballistics.newShot(P, wid, P.x, ey, P.z, 1); F.ballistics.traceSegment(s, dx / L, (ty - ey) / L, 0, 60); window.__step(30); return s; };
+  const shootAt = (b, wid, dy = 0.55, set = {}) => { Object.assign(P, { x: 0, y: 0, z: 30 }); Object.assign(b, { crouch: false, crouchT: 0, h: P.h }); b.brain.wantCrouch = false; // a fixed open spot, a standing bot: from a chance start a wall or a duck could be in the way
+    b.protectUntil = 0; b.health = 1; b.x = P.x + 6; b.z = P.z; b.y = P.y; Object.assign(P, set); const ey = P.y + 1.55, dx = b.x - P.x, ty = b.y + b.h * dy, L = Math.hypot(dx, ty - ey); const s = F.ballistics.newShot(P, wid, P.x, ey, P.z, 1); F.ballistics.traceSegment(s, dx / L, (ty - ey) / L, 0, 60); window.__step(30); return s; };
   const bots = () => G.bots.filter((b) => b.alive);
   shootAt(bots()[0], 'l96', 0.6, { adsT: 0, spinAcc: 0 }); o.noscope = labels().includes('No-scope');
   shootAt(bots()[0], 'l96', 0.6, { adsT: 0, spinAcc: 6 }); o.spin = labels().includes('360 No-scope');

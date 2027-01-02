@@ -6,8 +6,10 @@ const r = await page.evaluate(() => {
   G.profile.lobby.vehicles = true; F.deploy({ mode: 'tdm', map: 'gorge', skill: 5, count: 3 }); window.__step(240);
   G.match.rules = { passive: true };
   const out = {};
+  // one with nobody in it: now and then bots had taken every one of a kind
+  const empty = (type) => { const v = F.vehicles.find((q) => q.type === type && q.alive); v.seats.forEach((u, i) => { if (u) { u.vehicle = null; v.seats[i] = null; } }); return v; };
   for (const type of ['jeep', 'heli']) {
-    const v = F.vehicles.find((q) => q.type === type && q.alive && !q.seats[0]), b = G.spawnBot({ name: 'CREW', team: 1 - G.player.team, weapon: 'm4' });
+    const v = empty(type), b = G.spawnBot({ name: 'CREW', team: 1 - G.player.team, weapon: 'm4' });
     b.vehicle = v; v.seats[0] = b; b.seat = 0; b.protectUntil = 0; b.health = b.maxHealth; window.__step(2);
     const hp0 = v.hp; let n = 0;
     while (b.alive && n < 60) {
@@ -18,7 +20,7 @@ const r = await page.evaluate(() => {
     v.seats[0] = null; b.vehicle = null;
   }
   // a frag next to a crewed jeep hurts the crew
-  const v = F.vehicles.find((q) => q.type === 'jeep' && q.alive && !q.seats[0]), b = G.spawnBot({ name: 'CREW', team: 1 - G.player.team, weapon: 'm4' });
+  const v = empty('jeep'), b = G.spawnBot({ name: 'CREW', team: 1 - G.player.team, weapon: 'm4' });
   b.vehicle = v; v.seats[0] = b; b.seat = 0; b.protectUntil = 0; b.health = b.maxHealth; window.__step(2);
   F.throwGrenade(G.player, v.x + 2.2, v.y + 0.3, v.z, 0, 0, 0, 0.02); window.__step(6);
   out.blast = Math.round(b.health);

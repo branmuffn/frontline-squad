@@ -7,7 +7,6 @@ const PREFS = {
   'webgl.force-enabled': true,
   'media.peerconnection.ice.loopback': true, // the two pages of a multiplayer test are on one computer
   'media.peerconnection.ice.obfuscate_host_addresses': false,
-  'full-screen-api.enabled': false, // full screen here is the whole 1366x768 screen, not the phone's size the test asked for
 };
 const real = pw.firefox.launch.bind(pw.firefox);
 // Firefox has no CDP: fingers become the pointer, touch and click events a phone would send
@@ -25,12 +24,15 @@ const TOUCH = ([type, pts]) => {
     if (!cancel && ok && s.ok && Math.hypot(s.p.x - s.p0.x, s.p.y - s.p0.y) < 10 && s.el.isConnected) s.el.click();
   }
 };
+// full screen in name only: really done, the page gets the whole screen of the test computer and not the phone's size the test asked for
+const FULL = () => { let el = null; const set = (e) => { el = e; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => el }); Element.prototype.requestFullscreen = function () { return set(this); }; document.exitFullscreen = () => set(null); };
 const wrapContext = (ctx) => { ctx.newCDPSession = async (page) => ({ send: async (m, a) => { if (m !== 'Input.dispatchTouchEvent') throw new Error('Firefox stand-in has no ' + m); await page.evaluate(TOUCH, [a.type, a.touchPoints]); }, detach: async () => {} }); return ctx; };
 const opts = ({ isMobile, ...o } = {}) => o; // Firefox has no isMobile
 pw.chromium.launch = async (o = {}) => {
   const b = await real({ headless: o.headless, firefoxUserPrefs: PREFS });
   const nc = b.newContext.bind(b), np = b.newPage.bind(b);
-  b.newContext = async (c) => wrapContext(await nc(opts(c)));
+  b.newContext = async (c) => { const x = wrapContext(await nc(opts(c))); if (c && c.hasTouch) await x.addInitScript(FULL); return x; };
   b.newPage = async (c) => { const p = await np(opts(c)); wrapContext(p.context()); return p; };
   return b;
 };
